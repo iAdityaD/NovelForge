@@ -1,0 +1,33 @@
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.iml
+
+# Flutter / Dart
+app/.dart_tool/
+app/.flutter-plugins
+app/.flutter-plugins-dependencies
+app/build/
+app/.pub-cache/
+app/android/.gradle/
+app/android/local.properties
+app/android/key.properties
+app/android/app/upload-keystore.jks
+app/ios/Pods/
+app/ios/.symlinks/
+*.g.dart.bak
+
+# Engine (TypeScript)
+engine/node_modules/
+engine/dist/
+engine/test-results/
+engine/playwright-report/
+engine/coverage/
+
+# Secrets
+.env
+.env.*
+*.keystore
+*.jks

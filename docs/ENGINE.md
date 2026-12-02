@@ -1,0 +1,172 @@
+# Website Engine
+
+The engine is the heart of NovelForge. It runs inside every page and answers three questions:
+
+1. **What is this page?** (classification)
+2. **What is the content, in order, without junk?** (extraction)
+3. **Where are the previous/next chapters?** (navigation)
+
+Resolution order on every analysis:
+
+```
+1. User site rule for this domain/path (if it still matches the DOM)
+2. Heuristic engine (generic)
+3. Ask the user (picker) when confidence is low
+```
+
+Built-in per-site adapters (data-only JSON) are a later addition and slot in between 1 and 2.
+
+---
+
+## 1. Lifecycle
+
+- Injected at `DOCUMENT_START`, main frame only (v1).
+- Boots lazily: registers observers, does nothing heavy until `DOMContentLoaded`.
+- Hooks `history.pushState/replaceState` + `popstate` + `hashchange` to detect SPA navigation → resets state.
+- `MutationObserver` on `document.body` collects mutations; analysis is **debounced** (≈250 ms idle, max wait ≈1 s) and only runs if mutations touched image/text-heavy regions.
+- Image `load` events (captured at document level) trigger incremental `EXTRACTION_UPDATED` messages instead of full re-analysis.
+- Heavy work is chunked with `requestIdleCallback` (fallback `setTimeout`) to stay off the critical path.
+
+## 2. Classification
+
+Weighted heuristic scorer. Each page gets a score per kind: `chapter_images`, `chapter_text`, `title_details`, `listing`, `other`. Scores are normalized to confidences.
+
+### Signals (features)
+
+| Group | Signal |
+|---|---|
+| URL | keywords (`chapter`, `ch-`, `episode`, `ep`, `read`, `viewer`, `manga`, `manhwa`, `webtoon`, `novel`), trailing numbers, numeric query params |
+| Images | count of "large" images (natural width ≥ 400 or rendered width ≥ 60% of viewport), share of viewport-width images, vertical stacking ratio, common parent, width consistency |
+| Text | main-block text length, paragraph count, link density (text vs. links), average paragraph length |
+| Navigation | presence of next/prev links (text, `rel=next`, arrows, `chapter` in href), chapter `<select>` dropdowns |
+| Metadata | JSON-LD types (`ComicIssue`, `Chapter`, `Book`, `CreativeWorkSeries`), Open Graph type, `<title>` patterns like "Chapter 12" |
+| Structure | a list of ≥ 10 links whose texts look like chapter labels → `title_details` / `listing` |
+
+Weights live in one config file (`classify/weights.ts`) so they are easy to tune and later replace with a trained model.
+
+### Thresholds (initial, tunable)
+
+- `≥ 0.80` → chip shows "Reader ready"; auto-open if the user enabled auto-reader for this site
+- `0.50–0.80` → chip shows "Open in reader?"
+- `< 0.50` → nothing shown (user can still force reader from the page sheet)
+
+## 3. Image extraction (manga / manhwa)
+
+### 3.1 Find the content container
+
+1. Collect all `<img>`, `<picture>`, `<canvas>` (flag only), and elements with CSS `background-image` that are large.
+2. Group candidates by ancestor. Score each ancestor by: number of large descendant images × width consistency × vertical stacking, minus penalties for being `header/nav/aside/footer`, having high link density or being inside comment sections.
+3. Pick the **lowest common ancestor that contains the dominant sequence** (not simply `<body>`).
+
+### 3.2 Resolve URLs
+
+For each image, in order of preference:
+`currentSrc` → best `srcset` candidate → `data-src`, `data-original`, `data-lazy-src`, `data-url`, `data-srcset`, other `data-*` attributes that look like image URLs → `src` (skip tiny placeholders, `data:` GIFs, spinner images).
+
+All URLs are made absolute against `document.baseURI`.
+
+### 3.3 Separate real pages from ads and junk — without losing content
+
+This is the key requirement: **ads in the middle of a chapter must be dropped, and everything after them must be kept.**
+
+The engine never "stops at the first non-page". It builds a **profile of the dominant sequence**, then classifies every candidate against it:
+
+Dominant profile (computed from the majority of large images in the container):
+- typical rendered width (median)
+- image host / path prefix (most common)
+- filename pattern (e.g. numeric `001.jpg`, `p_12.webp`)
+- tag/class signature of the image and its parent
+
+A candidate is **dropped** (with a reason recorded) if any strong ad signal is present:
+- Inside `<iframe>`, `<ins class="adsbygoogle">`, elements matching cosmetic ad selectors, or elements with ids/classes like `ad-`, `ads`, `banner`, `sponsor`, `promo`
+- Host is on the ad/tracker blocklist
+- Exact standard ad sizes (IAB: 300×250, 728×90, 320×50, 320×100, 336×280, 160×600, 300×600, 970×250 …) while the dominant sequence is not that size
+- Wrapped in a link to an external domain (pages are rarely links to other sites)
+
+A candidate is **kept** if it fits the profile, even if it sits after junk:
+- similar width to the median (± tolerance) **or** same host/path prefix **or** fits the filename numbering sequence
+
+Weak-evidence candidates (neither clearly ad nor clearly page) are kept but marked `uncertain`; the developer overlay highlights them and the reader still shows them. False negatives (lost pages) are worse than a stray ad, so the tie-breaker is **keep**.
+
+Duplicates (same resolved URL or same URL minus resizing query params) are removed.
+
+### 3.4 Ordering
+
+1. DOM order is the default.
+2. If explicit page numbers exist (`data-page`, `alt="Page 12"`, filename numbers that form a consistent sequence), verify DOM order against them; use the explicit order when they disagree and the sequence is complete.
+3. Filename sorting uses **natural numeric sort** (1, 2, 10 — never 1, 10, 2).
+4. Never sort alphabetically without evidence.
+
+### 3.5 Lazy loading
+
+- Prefer reading `data-*` attributes (no scrolling needed).
+- If many images are still placeholders, report `pendingCount` and let the user tap "Load all" (or auto when entering the reader): the engine scrolls the **container** in steps with `IntersectionObserver` feedback, waits for `load`, and restores the original scroll position. Bounded by a step count and timeout. No aggressive full-page scrolling by default.
+
+### 3.6 Canvas / scrambled images
+
+Some readers draw pages on `<canvas>` or scramble tiles. v1 detects this and reports `unsupported_reason: "canvas"`; the in-page reader fallback (clean layout around the site's own rendering) is offered instead. No attempt to bypass protection.
+
+## 4. Navigation detection
+
+Candidates: `<a>` and `<button>` elements, `rel="next|prev"` links, `<select>` chapter dropdowns.
+
+Score each by:
+- text/aria-label/title (`next`, `prev`, `previous`, `›`, `»`, `→`, `次`, `다음`, `下一`, `siguiente`, …) — multilingual list in `extract/nav/lexicon.ts`
+- href similarity to current URL (same path with chapter number ± 1)
+- position (near top/bottom of the content container)
+- duplicate links pointing to the same href (strong signal)
+
+Also derive candidates by **incrementing/decrementing the chapter number in the URL** and only accept if a link to that URL exists on the page (no blind URL guessing).
+
+Output: `next`, `prev`, `chapterList` (link to the title page) with confidences.
+
+## 5. Text chapters (v1 minimal)
+
+v1 classifies text chapters and extracts the main block using text-density scoring (paragraph length, link density, depth). Output is sanitized HTML (only `p, h1–h4, em, strong, br, img, blockquote, hr`). The full novel reader and Mozilla Readability integration come in v2.
+
+## 6. Metadata
+
+- Title name: JSON-LD → Open Graph `og:title` → breadcrumbs → `<h1>` → `<title>` minus site name and chapter part.
+- Chapter label/number: from headings, `<title>`, URL, selected `<option>` in chapter dropdowns. Parse `Chapter 10.5`, `Ch. 10 Part 2`, `Episode 3`, `第10話`, `10화`.
+
+## 7. Site rules (user-assisted)
+
+When heuristics fail or are uncertain, the user opens **Fix this page**:
+1. Engine enters picker mode: tapping highlights elements; a slider expands the selection to parent containers.
+2. User confirms "This is the chapter content". Optionally picks next/prev buttons.
+3. Engine generates **robust selectors**: prefers stable ids/classes, avoids hashed class names (e.g. `css-1x2y3z`), avoids `nth-child` when possible, and verifies the selector matches exactly one container.
+4. Rule saved per domain (optional path pattern). Next visit, the rule is tried first; if it no longer matches, the engine falls back to heuristics and flags the rule as stale.
+
+Every fix is also logged in `corrections` (engine output vs. user fix) for future model training.
+
+## 8. Developer overlay
+
+Toggle in More → Developer. Shows on the page:
+- container outline + score
+- each image badge: `#index`, kept/dropped/uncertain, reason
+- detected next/prev links
+- classification scores and top signals
+- timing (ms per stage)
+Also lists engine errors from `ENGINE_ERROR`.
+
+## 9. Testing strategy
+
+- **Fixtures:** `engine/fixtures/<name>/page.html` (saved with assets stripped or stubbed) + `expected.json` (kind, ordered page URLs, next/prev). Use synthetic pages too: ads between pages, lazy loading, nested containers, RTL, numbered filenames out of DOM order, SPA chapter switch.
+- **Unit tests (Vitest):** scoring functions, URL resolution, natural sort, selector generation, chapter-number parsing.
+- **E2E (Playwright, Chromium):** load each fixture, inject `dist/engine.js`, assert messages.
+- **Regression rule:** every bug found on a real site becomes a fixture before the fix.
+- Fixture pages are for local testing only; keep them minimal and do not commit copyrighted page images (replace with placeholder images of the same dimensions).
+
+## 10. Machine learning — later, not now
+
+v1 ships no model. Reasons: heuristics + profile-based outlier filtering already handle ads between pages; models add size, latency and opaque failures.
+
+Planned path, driven by data from the `corrections` table:
+
+| Stage | Model | Where it runs | Size |
+|---|---|---|---|
+| v2 | Gradient-boosted trees (LightGBM / XGBoost) on per-image + per-page features, exported to plain JSON trees evaluated in TypeScript | Inside the engine | a few KB |
+| v3 (optional) | Small image classifier (MobileNet-class, int8, TFLite or ONNX) for "comic page vs ad/banner", run **only on uncertain images** | Native side (Dart/Kotlin), not in the page | a few MB |
+| Research only | Markup models (e.g. MarkupLM) | Too heavy for real-time on mobile | 100M+ params |
+
+Training happens offline on the developer's machine with data the user explicitly exports. Nothing is uploaded automatically.

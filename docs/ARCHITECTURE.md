@@ -1,0 +1,175 @@
+# Architecture
+
+## Principles
+
+1. **Local-first.** Everything works with no account and no server.
+2. **The engine is a separate product.** It is a TypeScript library with its own tests; the Flutter app only hosts it.
+3. **The page the user opened is the source of truth.** Extraction runs on the live DOM in the user's session. We never re-scrape behind the user's back in v1.
+4. **Strict bridge.** Web pages never talk to the app directly; only typed, validated engine messages cross the bridge.
+5. **Lightweight by default.** No heavy dependencies without a measured reason.
+
+## Tech stack
+
+| Layer | Choice | Why |
+|---|---|---|
+| App framework | **Flutter (stable)** + Dart | One codebase, iOS later, fast UI |
+| WebView | **`flutter_inappwebview`** | User scripts at document start, JS handlers, cookie manager, content blockers, multi-window |
+| State | **Riverpod** (with code generation) | Testable, no BuildContext coupling |
+| Navigation | **go_router** with `StatefulShellRoute` | Bottom tabs that keep their own stacks |
+| Database | **Drift** (SQLite) | Type-safe, reactive queries, migrations |
+| Key-value prefs | `shared_preferences` (small settings only) | Simple |
+| Image loading (reader) | `extended_image` (or `cached_network_image`) with custom headers + disk cache | Zoom/gesture support, header injection |
+| Engine language | **TypeScript** (strict) | Runs inside every page |
+| Engine bundling | **esbuild** → single IIFE file, minified | Tiny, fast builds |
+| Engine tests | **Vitest** (+ happy-dom/jsdom for unit) and **Playwright** (real Chromium on fixtures) | Fast loop on desktop |
+| Ad blocking | EasyList / EasyPrivacy compiled to a domain set + cosmetic selectors | Cheap lookups |
+| CI | GitHub Actions | analyze, test, build APK, run engine tests |
+
+No backend in v1. When sync arrives (v3), Spring Boot + PostgreSQL is acceptable, but a managed option (e.g. Supabase) should be re-evaluated first.
+
+## High-level flow
+
+```
+User opens URL
+  → WebView loads page
+  → engine.js injected at DOCUMENT_START (all frames: main frame only in v1)
+  → engine observes DOM + navigation, debounced analysis
+  → engine posts typed message over bridge: PAGE_ANALYZED { classification, confidence, extraction? }
+  → Dart EngineService validates + stores result in TabState
+  → Browser chrome shows "Reader" chip (auto-open if confidence ≥ threshold and user enabled it)
+  → User opens Reader → ReaderScreen receives normalized Chapter model
+  → Images fetched with WebView cookies + Referer; progress saved to Drift
+```
+
+## Modules (Flutter app)
+
+```
+app/lib/
+  main.dart
+  app/                 # App widget, router, theme, DI bootstrap
+  core/                # result types, logging, utils, constants, errors
+  data/
+    db/                # Drift database, tables, DAOs, migrations
+    repositories/      # HistoryRepo, BookmarkRepo, SiteRuleRepo, ProgressRepo, CorrectionRepo, SettingsRepo
+  engine_host/         # Everything that talks to the injected engine
+    bridge/            # message schemas (Dart mirrors of engine/src/protocol.ts), validation
+    engine_service.dart
+    adblock/           # filter list loading, request interception, cosmetic CSS
+  features/
+    browser/           # tabs, address bar, tab switcher, page sheet, private mode
+    reader/            # vertical + paged readers, controls, settings sheet
+    history/
+    bookmarks/
+    site_rules/        # element picker flow, rule list/editor
+    settings/          # settings hub + sub-screens
+    dev_tools/         # developer overlay host, engine logs
+  ui/                  # design system: tokens, components, sheets, chips
+```
+
+Rules:
+- `features/*` may depend on `data`, `engine_host`, `ui`, `core`; never on each other directly (share via providers/routes).
+- `engine_host` is the only place that knows about JavaScript.
+
+## Engine package
+
+```
+engine/
+  src/
+    index.ts           # entry: boot, observers, scheduler
+    protocol.ts        # message types + version (single source of truth)
+    observe/           # MutationObserver batching, history API hooks, load tracking
+    classify/          # feature extraction + weighted scorer
+    extract/
+      images/          # candidate collection, URL resolution, lazy-load, ordering, outlier filter
+      text/            # basic text chapter extraction (v1 minimal)
+      nav/             # next/prev/chapter-list link detection
+      meta/            # title, chapter label, JSON-LD, Open Graph
+    rules/             # applying user site rules (selectors) before heuristics
+    devtools/          # overlay rendering (only when enabled)
+    util/
+  fixtures/            # saved HTML pages + expected.json per fixture
+  tests/
+    unit/              # Vitest
+    e2e/               # Playwright against fixtures
+  build.mjs            # esbuild script → dist/engine.js
+```
+
+The built `dist/engine.js` is copied into `app/assets/engine/engine.js` by a build step (script in `scripts/`), and its version hash is checked at runtime.
+
+## Bridge protocol
+
+- Engine → app via `window.flutter_inappwebview.callHandler('nf', message)`.
+- Every message: `{ v: <protocolVersion>, type, tabNonce, payload }`.
+- `tabNonce` is a random value injected with the script per page load; messages with the wrong nonce are dropped (stops random page scripts from spoofing the engine).
+- Payloads have size limits (e.g. max 2,000 image entries, max string lengths) and are validated in Dart before use.
+- App → engine only through `evaluateJavascript` calling a fixed API: `__nf.analyze()`, `__nf.setRules(json)`, `__nf.startPicker()`, `__nf.devOverlay(bool)`, `__nf.scrollLoad()`.
+
+Message types (v1):
+
+| Type | Direction | Purpose |
+|---|---|---|
+| `READY` | engine → app | engine booted, protocol version |
+| `PAGE_ANALYZED` | engine → app | classification + confidence + optional extraction |
+| `EXTRACTION_UPDATED` | engine → app | more images resolved (lazy load) |
+| `PICKER_RESULT` | engine → app | user picked an element; returns robust selector candidates |
+| `ENGINE_ERROR` | engine → app | caught error with context (for dev tools) |
+
+## Normalized models
+
+```text
+PageAnalysis { url, canonicalUrl?, kind, confidence: {kind: score}, signals[], extraction? }
+ChapterExtraction {
+  titleName?, chapterLabel?, chapterNumber?, readingDirectionHint?,
+  pages: [{ index, url, srcset?, width?, height?, sourceSelector }],
+  dropped: [{ url, reason }],            // for dev overlay + debugging
+  nav: { next?, prev?, chapterList? },
+  ruleUsed?: siteRuleId, engineVersion
+}
+```
+
+## Data model (Drift, v1 tables)
+
+| Table | Purpose |
+|---|---|
+| `history` | url, title, visited_at, favicon |
+| `bookmarks` | url, title, folder, created_at |
+| `site_rules` | domain, path_pattern?, container_selector, next_selector?, prev_selector?, mode_pref, version, created_at, updated_at |
+| `site_prefs` | domain, adblock_enabled, auto_reader, reading_mode, direction |
+| `reading_progress` | chapter_url (canonical), domain, page_index, scroll_offset, updated_at |
+| `corrections` | url, domain, engine_version, engine_output_json, user_fix_json, created_at |
+| `tabs` | id, url, title, private, position (restore session) |
+
+The canonical title / source entry / library entry model from the original spec arrives with the library in v2. `reading_progress` is keyed by canonical chapter URL so it can be migrated later.
+
+## Image loading in the reader
+
+Many sites reject image requests that don't look like they came from their own page. The reader therefore:
+1. Reads cookies for the image host from the WebView `CookieManager`.
+2. Sends `Referer: <chapter page URL>` and the WebView's `User-Agent`.
+3. Falls back to **in-page reader mode** (engine re-renders the extracted images inside the WebView with a clean layout) if native fetching fails for a site. This keeps the site's own session and is a safe universal fallback.
+
+## Ad blocking
+
+- Lists: EasyList + EasyPrivacy, downloaded/updated at most weekly, compiled on-device to a domain hash set + generic cosmetic selectors.
+- Network blocking: first implementation through `flutter_inappwebview` request interception. **Measure latency.** If per-request Dart round-trips cost too much, move the matcher into a small native Kotlin plugin (`shouldInterceptRequest` with an in-memory set).
+- Never block the active chapter's image host or same-site XHR; the engine reports the chapter image hosts so they are allow-listed for that tab.
+- Per-site toggle and "blocked N requests" badge in the page sheet.
+
+## Performance budgets (targets)
+
+| Metric | Target |
+|---|---|
+| Cold start to usable browser | < 1.5 s on a mid-range device |
+| Engine script size (minified) | < 60 KB |
+| Engine analysis per run | < 30 ms main-thread on typical chapter page |
+| Chip shown after images load | < 500 ms |
+| Reader open | < 300 ms to first frame |
+| Scrolling | 60 fps, no frame > 32 ms in reader |
+| Reader memory | bounded decoded-image cache (decode at display size) |
+
+## Security & privacy
+
+- History, rules, corrections stay on device. No analytics in v1.
+- Engine never reads form fields, passwords or cookies.
+- Private tabs: no history, no progress writes, cookies cleared on close.
+- Remote rule/adapter updates (future) are data-only JSON, schema-validated, never executable code.
