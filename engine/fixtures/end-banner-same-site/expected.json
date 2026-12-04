@@ -1,0 +1,19 @@
+{
+  "description": "A same-site end-of-chapter banner after the pages is kept: never lose a page.",
+  "url": "https://mangasite.test/manga/hero/chapter-12",
+  "kind": "chapter_images",
+  "pages": [
+    "https://cdn.mangasite.test/manga/hero/ch-12/001.jpg",
+    "https://cdn.mangasite.test/manga/hero/ch-12/002.jpg",
+    "https://cdn.mangasite.test/manga/hero/ch-12/003.jpg",
+    "https://cdn.mangasite.test/manga/hero/ch-12/004.jpg",
+    "https://cdn.mangasite.test/manga/hero/ch-12/005.jpg",
+    "https://mangasite.test/static/end-of-chapter.jpg"
+  ],
+  "next": "https://mangasite.test/manga/hero/chapter-13",
+  "prev": "https://mangasite.test/manga/hero/chapter-11",
+  "chapterList": "https://mangasite.test/manga/hero",
+  "titleName": "Hero Academy",
+  "chapterLabel": "Chapter 12",
+  "chapterNumber": 12
+}

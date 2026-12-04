@@ -6,7 +6,7 @@ A browser-first manga, manhwa, webtoon and novel reader for Android (iOS later).
 
 Instead of a fixed catalogue or per-site extensions, NovelForge ships a real browser with a built-in **website engine** that detects chapter pages on (almost) any reading site, extracts the content cleanly (ads and junk removed), and hands it to a fast native reader.
 
-> Status: **M1 (browser)**. Tabs, address bar, history, bookmarks, private tabs and desktop mode are in place; the engine core (M2) is next. The docs below are the source of truth for the build.
+> Status: **M2 (engine core)**. The browser (M1) is in place, and the engine's classifier, image extraction, ad filtering, ordering and navigation pass 35 fixtures in happy-dom and Chromium. Wiring the engine into the browser (M3) is next. The docs below are the source of truth for the build.
 
 ## Documents
 

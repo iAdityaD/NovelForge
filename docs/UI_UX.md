@@ -16,7 +16,7 @@
 
 ## Navigation map
 
-Bottom navigation (4 destinations). v1 ships **Browse, History, More**; **Library** appears in v2 (hidden in v1, not a dead tab).
+Bottom navigation (4 destinations). v1 ships **Browse, History, More** until M4.5 adds a basic **Library** tab (saved titles, resume, chapter state); categories and sort/filter arrive in v2. No dead tab before then.
 
 ```
 Bottom nav

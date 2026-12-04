@@ -1,0 +1,19 @@
+{
+  "description": "Common WordPress manga theme: page-break wrappers, lazy data-src with whitespace, Prev/Next buttons.",
+  "url": "https://mangasite.test/manga/hero/chapter-12/",
+  "kind": "chapter_images",
+  "pages": [
+    "https://mangasite.test/wp-content/uploads/WP-manga/data/manga_5f1/ch12/001.jpg",
+    "https://mangasite.test/wp-content/uploads/WP-manga/data/manga_5f1/ch12/002.jpg",
+    "https://mangasite.test/wp-content/uploads/WP-manga/data/manga_5f1/ch12/003.jpg",
+    "https://mangasite.test/wp-content/uploads/WP-manga/data/manga_5f1/ch12/004.jpg",
+    "https://mangasite.test/wp-content/uploads/WP-manga/data/manga_5f1/ch12/005.jpg",
+    "https://mangasite.test/wp-content/uploads/WP-manga/data/manga_5f1/ch12/006.jpg",
+    "https://mangasite.test/wp-content/uploads/WP-manga/data/manga_5f1/ch12/007.jpg"
+  ],
+  "next": "https://mangasite.test/manga/hero/chapter-13/",
+  "prev": "https://mangasite.test/manga/hero/chapter-11/",
+  "titleName": "Hero Academy",
+  "chapterLabel": "Chapter 12",
+  "chapterNumber": 12
+}

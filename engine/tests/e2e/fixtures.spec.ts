@@ -14,9 +14,14 @@ const fixturesDir = join(import.meta.dirname, '..', '..', 'fixtures');
 const bundlePath = join(import.meta.dirname, '..', '..', 'dist', 'engine.js');
 const nonce = 'e2e-nonce-0123456789abcdef';
 
+// Boot fixtures are the ones that list expected bridge messages.
 const fixtureNames = readdirSync(fixturesDir, { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
-  .map((entry) => entry.name);
+  .map((entry) => entry.name)
+  .filter((name) => {
+    const expected = JSON.parse(readFileSync(join(fixturesDir, name, 'expected.json'), 'utf8')) as Partial<Expected>;
+    return expected.messages !== undefined;
+  });
 
 for (const name of fixtureNames) {
   test(`fixture: ${name}`, async ({ page }) => {

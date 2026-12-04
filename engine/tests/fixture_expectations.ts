@@ -1,0 +1,86 @@
+/** Shared fixture loading and checks for the unit and e2e fixture runners. */
+
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { PageAnalysis, PageKind } from '../src/model';
+
+export interface FixtureExpectation {
+  readonly description?: string;
+  readonly url: string;
+  readonly kind: PageKind;
+  /** Exact ordered page URLs (kept + uncertain). */
+  readonly pages?: readonly string[];
+  /** URLs that must be dropped. */
+  readonly mustDrop?: readonly string[];
+  /** URLs that must be kept but marked uncertain. */
+  readonly uncertain?: readonly string[];
+  readonly next?: string;
+  readonly prev?: string;
+  readonly chapterList?: string;
+  readonly titleName?: string;
+  readonly chapterLabel?: string;
+  readonly chapterNumber?: number;
+  readonly pendingCount?: number;
+  readonly unsupported?: 'canvas';
+  readonly minParagraphs?: number;
+  /** Legacy smoke fixtures: expected bridge messages. */
+  readonly messages?: ReadonlyArray<{ readonly type: string }>;
+}
+
+export interface Fixture {
+  readonly name: string;
+  readonly html: string;
+  readonly expected: FixtureExpectation;
+}
+
+export const fixturesDir = join(import.meta.dirname, '..', 'fixtures');
+
+/** Every fixture folder that has an analysis expectation (a `kind`). */
+export function loadFixtures(): Fixture[] {
+  return readdirSync(fixturesDir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => ({
+      name: entry.name,
+      html: readFileSync(join(fixturesDir, entry.name, 'page.html'), 'utf8'),
+      expected: JSON.parse(readFileSync(join(fixturesDir, entry.name, 'expected.json'), 'utf8')) as FixtureExpectation,
+    }))
+    .filter((fixture) => fixture.expected.kind !== undefined);
+}
+
+type Expect = (value: unknown, message?: string) => {
+  toBe(expected: unknown): void;
+  toEqual(expected: unknown): void;
+  toContain(expected: unknown): void;
+  toBeUndefined(): void;
+  toBeGreaterThanOrEqual(expected: number): void;
+  not: { toContain(expected: unknown): void };
+};
+
+export function checkAnalysis(analysis: PageAnalysis, expected: FixtureExpectation, expect: Expect): void {
+  expect(analysis.kind, `kind (confidence ${JSON.stringify(analysis.confidence)})`).toBe(expected.kind);
+  const extraction = analysis.extraction;
+
+  if (expected.pages !== undefined) {
+    const pages = extraction?.pages.map((page) => page.url) ?? [];
+    expect(pages, 'pages in order').toEqual(expected.pages);
+  }
+  for (const url of expected.mustDrop ?? []) {
+    expect(extraction?.dropped.map((item) => item.url) ?? [], `dropped ${url}`).toContain(url);
+  }
+  for (const url of expected.uncertain ?? []) {
+    const page = extraction?.pages.find((item) => item.url === url);
+    expect(page?.uncertain, `uncertain ${url}`).toBe(true);
+  }
+  const nav = extraction?.nav;
+  if (expected.next !== undefined) expect(nav?.next?.url, 'next').toBe(expected.next);
+  if (expected.prev !== undefined) expect(nav?.prev?.url, 'prev').toBe(expected.prev);
+  if (expected.chapterList !== undefined) expect(nav?.chapterList?.url, 'chapter list').toBe(expected.chapterList);
+  if (expected.titleName !== undefined) expect(extraction?.titleName, 'title').toBe(expected.titleName);
+  if (expected.chapterLabel !== undefined) expect(extraction?.chapterLabel, 'chapter label').toBe(expected.chapterLabel);
+  if (expected.chapterNumber !== undefined) expect(extraction?.chapterNumber, 'chapter number').toBe(expected.chapterNumber);
+  if (expected.pendingCount !== undefined) expect(extraction?.pendingCount, 'pending').toBe(expected.pendingCount);
+  if (expected.unsupported !== undefined) expect(extraction?.unsupportedReason, 'unsupported').toBe(expected.unsupported);
+  if (expected.minParagraphs !== undefined) {
+    expect(analysis.text?.paragraphCount ?? 0, 'paragraphs').toBeGreaterThanOrEqual(expected.minParagraphs);
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "description": "Explicit data-page numbers in reverse DOM order (RTL layout).",
+  "url": "https://mangasite.test/manga/hero/chapter-12",
+  "kind": "chapter_images",
+  "pages": [
+    "https://cdn.mangasite.test/hash/c5d0.jpg",
+    "https://cdn.mangasite.test/hash/9e4f.jpg",
+    "https://cdn.mangasite.test/hash/a001.jpg",
+    "https://cdn.mangasite.test/hash/77cd.jpg",
+    "https://cdn.mangasite.test/hash/0b12.jpg",
+    "https://cdn.mangasite.test/hash/f3a9.jpg"
+  ],
+  "next": "https://mangasite.test/manga/hero/chapter-13",
+  "prev": "https://mangasite.test/manga/hero/chapter-11",
+  "chapterList": "https://mangasite.test/manga/hero",
+  "titleName": "Hero Academy",
+  "chapterLabel": "Chapter 12",
+  "chapterNumber": 12
+}

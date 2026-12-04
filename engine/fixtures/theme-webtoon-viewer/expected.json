@@ -1,0 +1,20 @@
+{
+  "description": "Webtoon-style viewer: query-string episode URLs, data-url strips, Previous/Next Episode links.",
+  "url": "https://mangasite.test/en/action/hero/viewer?title_no=99&episode_no=12",
+  "kind": "chapter_images",
+  "pages": [
+    "https://cdn.mangasite.test/20261201_12/1_IMAG01_1.jpg?type=q90",
+    "https://cdn.mangasite.test/20261201_12/2_IMAG01_2.jpg?type=q90",
+    "https://cdn.mangasite.test/20261201_12/3_IMAG01_3.jpg?type=q90",
+    "https://cdn.mangasite.test/20261201_12/4_IMAG01_4.jpg?type=q90",
+    "https://cdn.mangasite.test/20261201_12/5_IMAG01_5.jpg?type=q90",
+    "https://cdn.mangasite.test/20261201_12/6_IMAG01_6.jpg?type=q90",
+    "https://cdn.mangasite.test/20261201_12/7_IMAG01_7.jpg?type=q90"
+  ],
+  "next": "https://mangasite.test/en/action/hero/viewer?title_no=99&episode_no=13",
+  "prev": "https://mangasite.test/en/action/hero/viewer?title_no=99&episode_no=11",
+  "chapterList": "https://mangasite.test/en/action/hero/list?title_no=99",
+  "titleName": "Hero Academy",
+  "chapterLabel": "Episode 12",
+  "chapterNumber": 12
+}
