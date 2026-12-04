@@ -6,19 +6,38 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/url/address_input.dart';
 import '../../../data/repositories/bookmark_repository.dart';
+import '../../../data/repositories/browser_settings_repository.dart';
+import '../../../ui/components/section_header.dart';
 import '../../../ui/components/sheet_header.dart';
+import '../../../ui/components/soon_row.dart';
 import '../../../ui/components/tinted_icon.dart';
 import '../../../ui/theme/tokens.dart';
 import '../state/bookmark_status.dart';
 import '../state/browser_tab.dart';
 
-/// Actions the page sheet hands back to the browser screen.
-enum PageAction { reload, stop, forward, newTab, newPrivateTab, menu }
+/// Actions the page menu hands back to the browser screen.
+enum PageAction {
+  reload,
+  stop,
+  share,
+  readerMode,
+  openExternal,
+  tabs,
+  newTab,
+  newPrivateTab,
+  menu,
+  clearHistory,
+  clearSiteData,
+}
 
-/// Contextual options for the current page (UI_UX.md, Page sheet).
+/// The ⋮ page menu (UI_UX.md, Page menu): actions for this page, this
+/// site's choices, the browser-wide switches and the clear rows. Switches
+/// apply in place; everything else closes the sheet with a [PageAction].
 Future<PageAction?> showPageSheet(
   BuildContext context,
   BrowserTab tab, {
+  required int tabCount,
+  required String? readerSummary,
   required ValueChanged<bool> onDesktopModeChanged,
 }) {
   return showModalBottomSheet<PageAction>(
@@ -26,125 +45,219 @@ Future<PageAction?> showPageSheet(
     useRootNavigator: true,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (context) =>
-        _PageSheet(tab: tab, onDesktopModeChanged: onDesktopModeChanged),
+    builder: (context) => DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.62,
+      maxChildSize: 0.95,
+      builder: (context, scrollController) => _PageSheet(
+        tab: tab,
+        tabCount: tabCount,
+        readerSummary: readerSummary,
+        scrollController: scrollController,
+        onDesktopModeChanged: onDesktopModeChanged,
+      ),
+    ),
   );
 }
 
 class _PageSheet extends ConsumerWidget {
-  const _PageSheet({required this.tab, required this.onDesktopModeChanged});
+  const _PageSheet({
+    required this.tab,
+    required this.tabCount,
+    required this.readerSummary,
+    required this.scrollController,
+    required this.onDesktopModeChanged,
+  });
 
   final BrowserTab tab;
+  final int tabCount;
+
+  /// "24 pages found", or null when the engine found nothing to read.
+  final String? readerSummary;
+  final ScrollController scrollController;
   final ValueChanged<bool> onDesktopModeChanged;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final hasPage = !tab.isStartPage;
-    final bookmarked =
-        hasPage && (ref.watch(isBookmarkedProvider(tab.url)).value ?? false);
+    final host = displayHost(tab.url);
+    final bookmarked = ref.watch(isBookmarkedProvider(tab.url)).value ?? false;
+    final settings = ref.read(browserSettingsRepositoryProvider);
+    final globalAutoReader = ref.watch(autoReaderProvider).value ?? true;
+    final siteAutoReader = ref.watch(effectiveAutoReaderProvider(host));
+    final siteOverride = ref.watch(siteAutoReaderProvider(host)).value;
+    void pop(PageAction action) => Navigator.pop(context, action);
 
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.only(bottom: Spacing.md),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (hasPage) ...[
-              SheetHeader(
-                host: displayHost(tab.url),
-                title: tab.title.isEmpty ? displayHost(tab.url) : tab.title,
-                url: tab.url,
+    return ListView(
+      controller: scrollController,
+      padding: EdgeInsets.only(
+        bottom: Spacing.lg + MediaQuery.paddingOf(context).bottom,
+      ),
+      children: [
+        SheetHeader(
+          host: host,
+          title: tab.title.isEmpty ? host : tab.title,
+          url: tab.url,
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Spacing.md),
+          child: Row(
+            children: [
+              SheetQuickAction(
+                icon: tab.isLoading
+                    ? Icons.close_rounded
+                    : Icons.refresh_rounded,
+                label: tab.isLoading ? 'Stop' : 'Reload',
+                onTap: () =>
+                    pop(tab.isLoading ? PageAction.stop : PageAction.reload),
               ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: Spacing.md),
-                child: Row(
-                  children: [
-                    SheetQuickAction(
-                      icon: tab.isLoading
-                          ? Icons.close_rounded
-                          : Icons.refresh_rounded,
-                      label: tab.isLoading ? 'Stop loading' : 'Reload',
-                      onTap: () => Navigator.pop(
-                        context,
-                        tab.isLoading ? PageAction.stop : PageAction.reload,
-                      ),
-                    ),
-                    SheetQuickAction(
-                      icon: Icons.arrow_forward_rounded,
-                      label: 'Forward',
-                      onTap: tab.canGoForward
-                          ? () => Navigator.pop(context, PageAction.forward)
-                          : null,
-                    ),
-                    SheetQuickAction(
-                      icon: bookmarked
-                          ? Icons.bookmark_rounded
-                          : Icons.bookmark_outline_rounded,
-                      label: bookmarked ? 'Bookmarked' : 'Bookmark',
-                      selected: bookmarked,
-                      onTap: () {
-                        final repository = ref.read(bookmarkRepositoryProvider);
-                        unawaited(
-                          bookmarked
-                              ? repository.remove(tab.url)
-                              : repository.add(url: tab.url, title: tab.title),
-                        );
-                      },
-                    ),
-                    SheetQuickAction(
-                      icon: Icons.link_rounded,
-                      label: 'Copy link',
-                      onTap: () async {
-                        await Clipboard.setData(ClipboardData(text: tab.url));
-                        if (context.mounted) Navigator.pop(context);
-                      },
-                    ),
-                  ],
-                ),
+              SheetQuickAction(
+                icon: Icons.share_outlined,
+                label: 'Share',
+                onTap: () => pop(PageAction.share),
               ),
-              const SizedBox(height: Spacing.sm),
-              const Divider(indent: Spacing.xl, endIndent: Spacing.xl),
-              SwitchListTile(
-                secondary: const TintedIcon(
-                  Icons.desktop_windows_outlined,
-                  tint: IconTint.secondary,
-                ),
-                title: const Text('Desktop site'),
-                subtitle: const Text('Ask sites for their desktop layout'),
-                value: tab.desktopMode,
-                onChanged: (value) {
-                  onDesktopModeChanged(value);
-                  Navigator.pop(context);
+              SheetQuickAction(
+                icon: bookmarked
+                    ? Icons.bookmark_rounded
+                    : Icons.bookmark_outline_rounded,
+                label: bookmarked ? 'Saved' : 'Bookmark',
+                selected: bookmarked,
+                onTap: () {
+                  final repository = ref.read(bookmarkRepositoryProvider);
+                  unawaited(
+                    bookmarked
+                        ? repository.remove(tab.url)
+                        : repository.add(url: tab.url, title: tab.title),
+                  );
+                },
+              ),
+              SheetQuickAction(
+                icon: Icons.link_rounded,
+                label: 'Copy link',
+                onTap: () async {
+                  await Clipboard.setData(ClipboardData(text: tab.url));
+                  if (context.mounted) Navigator.pop(context);
                 },
               ),
             ],
-            ListTile(
-              leading: const TintedIcon(Icons.add_rounded),
-              title: const Text('New tab'),
-              onTap: () => Navigator.pop(context, PageAction.newTab),
-            ),
-            ListTile(
-              leading: const TintedIcon(
-                Icons.visibility_off_outlined,
-                tint: IconTint.tertiary,
-              ),
-              title: const Text('New private tab'),
-              subtitle: const Text('Leaves no history on this device'),
-              onTap: () => Navigator.pop(context, PageAction.newPrivateTab),
-            ),
-            ListTile(
-              leading: const TintedIcon(
-                Icons.menu_rounded,
-                tint: IconTint.neutral,
-              ),
-              title: const Text('Menu'),
-              subtitle: const Text('History, bookmarks, theme and tools'),
-              onTap: () => Navigator.pop(context, PageAction.menu),
-            ),
-          ],
+          ),
         ),
-      ),
+        const SizedBox(height: Spacing.sm),
+        ListTile(
+          leading: const TintedIcon(Icons.chrome_reader_mode_outlined),
+          title: const Text('Show reader mode'),
+          subtitle: Text(readerSummary ?? 'No chapter found on this page yet'),
+          enabled: readerSummary != null,
+          onTap: () => pop(PageAction.readerMode),
+        ),
+        ListTile(
+          leading: const TintedIcon(Icons.tab_rounded, tint: IconTint.neutral),
+          title: const Text('Open tabs'),
+          trailing: Text(
+            '$tabCount',
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+          onTap: () => pop(PageAction.tabs),
+        ),
+        ListTile(
+          leading: const TintedIcon(
+            Icons.open_in_new_rounded,
+            tint: IconTint.secondary,
+          ),
+          title: const Text('Open in external browser'),
+          onTap: () => pop(PageAction.openExternal),
+        ),
+        SwitchListTile(
+          secondary: const TintedIcon(
+            Icons.desktop_windows_outlined,
+            tint: IconTint.secondary,
+          ),
+          title: const Text('Desktop site'),
+          value: tab.desktopMode,
+          onChanged: (value) {
+            onDesktopModeChanged(value);
+            Navigator.pop(context);
+          },
+        ),
+        SectionHeader('On $host'),
+        SwitchListTile(
+          secondary: const TintedIcon(
+            Icons.auto_awesome_outlined,
+            tint: IconTint.tertiary,
+          ),
+          title: const Text('Auto reader mode'),
+          subtitle: Text(
+            siteOverride == null
+                ? 'Follows the browser setting'
+                : 'Set for this site',
+          ),
+          value: siteAutoReader,
+          // Matching the browser setting clears the override, so a later
+          // change of the browser setting applies here too.
+          onChanged: (value) => unawaited(
+            settings.setSiteAutoReader(
+              host,
+              enabled: value == globalAutoReader ? null : value,
+            ),
+          ),
+        ),
+        const SectionHeader('Browser'),
+        SwitchListTile(
+          secondary: const TintedIcon(Icons.auto_awesome_rounded),
+          title: const Text('Auto reader mode'),
+          subtitle: const Text('Offer reader mode when a chapter is found'),
+          value: globalAutoReader,
+          onChanged: (value) =>
+              unawaited(settings.setAutoReader(enabled: value)),
+        ),
+        const SoonRow(
+          icon: Icons.block_rounded,
+          tint: IconTint.secondary,
+          title: 'Ad-blocker and blocked links',
+        ),
+        const SoonRow(
+          icon: Icons.alt_route_rounded,
+          tint: IconTint.secondary,
+          title: 'Allowed and blocked redirects',
+        ),
+        const SectionHeader('More'),
+        ListTile(
+          leading: const TintedIcon(Icons.add_rounded, tint: IconTint.neutral),
+          title: const Text('New tab'),
+          onTap: () => pop(PageAction.newTab),
+        ),
+        ListTile(
+          leading: const TintedIcon(
+            Icons.visibility_off_outlined,
+            tint: IconTint.tertiary,
+          ),
+          title: const Text('New private tab'),
+          onTap: () => pop(PageAction.newPrivateTab),
+        ),
+        ListTile(
+          leading: const TintedIcon(Icons.menu_rounded, tint: IconTint.neutral),
+          title: const Text('Menu'),
+          subtitle: const Text('History, bookmarks, theme and tools'),
+          onTap: () => pop(PageAction.menu),
+        ),
+        const SectionHeader('Clear'),
+        ListTile(
+          leading: const TintedIcon(
+            Icons.history_rounded,
+            tint: IconTint.neutral,
+          ),
+          title: const Text('Clear browsing history'),
+          onTap: () => pop(PageAction.clearHistory),
+        ),
+        ListTile(
+          leading: const TintedIcon(
+            Icons.cleaning_services_outlined,
+            tint: IconTint.neutral,
+          ),
+          title: const Text('Clear cache and site data'),
+          subtitle: const Text('Signs you out of sites'),
+          onTap: () => pop(PageAction.clearSiteData),
+        ),
+      ],
     );
   }
 }

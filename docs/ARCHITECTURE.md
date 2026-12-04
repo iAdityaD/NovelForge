@@ -137,7 +137,8 @@ ChapterExtraction {
 | `history_entries` | url, title, visited_at (repeat visits within 30 min merge into one row) |
 | `bookmarks` | url, title, folder, created_at |
 | `site_rules` | domain, path_pattern?, container_selector, next_selector?, prev_selector?, mode_pref, version, created_at, updated_at |
-| `site_prefs` | domain, adblock_enabled, auto_reader, reading_mode, direction |
+| `site_prefs` | host, auto_reader (null = follow the global switch; schema v3). Later: adblock_enabled (M5), reading_mode, direction (M4) |
+| `app_settings` | key, value (global switches such as auto reader mode; schema v3) |
 | `reading_progress` | chapter_url (canonical), domain, page_index, scroll_offset, updated_at |
 | `corrections` | url, domain, engine_version, engine_output_json, user_fix_json, created_at |
 | `shortcuts` | url (unique; tools use `novelforge:`), title, position, created_at |

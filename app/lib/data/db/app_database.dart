@@ -59,8 +59,37 @@ class SiteIcons extends Table {
   Set<Column<Object>> get primaryKey => {host};
 }
 
+/// Per-site choices from the page menu, keyed by host. A null column means
+/// "follow the global setting".
+@DataClassName('SitePref')
+class SitePrefs extends Table {
+  TextColumn get host => text()();
+  BoolColumn get autoReader => boolean().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {host};
+}
+
+/// Global browser settings as key/value text (small and rarely written).
+@DataClassName('AppSetting')
+class AppSettings extends Table {
+  TextColumn get key => text()();
+  TextColumn get value => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {key};
+}
+
 @DriftDatabase(
-  tables: [HistoryEntries, Bookmarks, SessionTabs, Shortcuts, SiteIcons],
+  tables: [
+    HistoryEntries,
+    Bookmarks,
+    SessionTabs,
+    Shortcuts,
+    SiteIcons,
+    SitePrefs,
+    AppSettings,
+  ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
@@ -69,7 +98,7 @@ class AppDatabase extends _$AppDatabase {
   factory AppDatabase.open() => AppDatabase(driftDatabase(name: 'novelforge'));
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -83,6 +112,10 @@ class AppDatabase extends _$AppDatabase {
       if (from < 2) {
         await migrator.createTable(shortcuts);
         await migrator.createTable(siteIcons);
+      }
+      if (from < 3) {
+        await migrator.createTable(sitePrefs);
+        await migrator.createTable(appSettings);
       }
     },
   );

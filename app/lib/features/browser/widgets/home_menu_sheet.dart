@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/settings/theme_setting.dart';
 import '../../../ui/components/brand_mark.dart';
 import '../../../ui/components/grouped_card.dart';
+import '../../../ui/components/soon_row.dart';
 import '../../../ui/components/tinted_icon.dart';
 import '../../../ui/theme/tokens.dart';
 import '../state/home_tools.dart';
@@ -110,12 +111,12 @@ class _HomeMenu extends ConsumerWidget {
                     ),
                   ),
                 ),
-                const _SoonRow(
+                const SoonRow(
                   icon: Icons.public_rounded,
                   tint: IconTint.secondary,
                   title: 'Browser',
                 ),
-                const _SoonRow(
+                const SoonRow(
                   icon: Icons.rule_rounded,
                   tint: IconTint.secondary,
                   title: 'Site rules',
@@ -187,24 +188,6 @@ class _ToolTile extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _SoonRow extends StatelessWidget {
-  const _SoonRow({required this.icon, required this.tint, required this.title});
-
-  final IconData icon;
-  final IconTint tint;
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      leading: Opacity(opacity: 0.5, child: TintedIcon(icon, tint: tint)),
-      title: Text(title),
-      subtitle: const Text('Coming soon'),
-      enabled: false,
     );
   }
 }

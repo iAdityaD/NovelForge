@@ -68,3 +68,12 @@ Sunny shared screenshots of the reference app and chose "Menu instead of tab bar
 - **Site icons come from the WebView's own favicon callback** (`onFaviconChanged`) while the user browses normal tabs. They are checked to be PNGs of at most 64 KB and stored by host. Nothing is downloaded just for icons (CLAUDE.md rule 10), and private tabs store none. Sites without an icon use the monogram tile.
 - **Tools can be shortcuts too** (History, Bookmarks, Developer), stored as `novelforge:` URLs.
 - From the screenshots, these are planned later: Recently read (M4), status tabs, the Library grid and the title sheet with Continue (M4.5). Downloads, Upcoming, Lists, Notes and Statistics are v2. Premium and community links are not planned.
+
+## D16 — Top browsing header, reader toggle and per-site auto reader mode (2026-12-04)
+Sunny asked for the reference app's top header ("when a popup or redirect ad comes up, the user can go back"), a manual reader-mode switch, a ⋮ menu with per-site "auto reader mode", and an ad-blocker with a list of blocked links.
+- **The header moves to the top on web pages** and replaces the bottom bar: back, forward, address pill with the reader toggle, reload/stop, ⋮ and home. Forward only appears when it can be used, so the domain stays readable on a 360 dp phone. Tabs move into the page menu ("Open tabs") and stay on the home page.
+- **The reader toggle opens whatever the engine found**, below the chip's confidence threshold too (`manualReaderOfferFor`). The automatic chip is now governed by **auto reader mode**: a global switch (on by default) and a per-site override in a new `site_prefs` table; global switches live in a small `app_settings` key/value table (schema v3). In M4 "auto" will open the reader itself instead of showing the chip.
+- **Share and open in external browser use `share_plus` and `url_launcher`.** Both are maintained by the Flutter team or the Flutter Community, are small, and replace hand-written platform channels we could not test without a device (rule 9).
+- **Clear cache and site data** clears the WebView cache, cookies and web storage only. History, bookmarks, shortcuts and site icons are app data and stay; history has its own row with Undo.
+- **Ad-blocker, blocked-links list and redirect allow/block list are M5**, shown as "Coming soon" rows so the menu's shape is final. Popups opened without a tap are already refused (`javaScriptCanOpenWindowsAutomatically: false`).
+

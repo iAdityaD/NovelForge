@@ -166,6 +166,23 @@ class TabsController extends _$TabsController {
     _scheduleSave();
   }
 
+  /// Shows the home page in this tab. The tab's WebView stays alive, so the
+  /// next address loads into it.
+  void goHome(String id) {
+    _update(
+      id,
+      (tab) => tab.copyWith(
+        url: '',
+        title: '',
+        isLoading: false,
+        progress: 0,
+        canGoBack: false,
+        canGoForward: false,
+      ),
+    );
+    _scheduleSave();
+  }
+
   void setDesktopMode(String id, {required bool enabled}) {
     _update(id, (tab) => tab.copyWith(desktopMode: enabled));
     _scheduleSave();
