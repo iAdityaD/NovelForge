@@ -134,3 +134,10 @@ Sunny asked for the reference app's top header ("when a popup or redirect ad com
 - **A rule wins over heuristics but never hides them.** If the content selector stops matching, heuristics run as before and the rule is flagged stale instead of breaking the page.
 - **Corrections stay on the device** in `corrections` (engine verdict + saved rule) for tuning heuristics later; private tabs log nothing. Nothing is uploaded (rule 10).
 - "Report an issue" is the same flow (PLAN M5): there is no server to report to.
+
+## D25 — Polish for v1: settings, any screen size, accessibility (2026-12-04)
+- **Browser settings screen** collects the browser-wide choices that were only in the page menu, plus a search engine choice (four common engines; DuckDuckGo stays the default). This is not a list of sites to read on (no content sites are shipped).
+- **Responsiveness is checked by a tool, not by eye only.** `tool/responsive_test.dart` walks 26 screens in 19 setups with real fonts and records every layout error; it found overflows in six places (library grid, series bar, Reader chip, reader settings header, title sheet buttons, tab switcher cards), all fixed. Grids now size tiles from the text scale instead of a fixed aspect ratio.
+- **Long strip on wide screens** is a column of at most 0.9 × the height (min 600 dp) instead of the full width: a full-width page on a landscape tablet is several screens tall and hard to read. Zoom still scales it, and sideways scroll appears above the screen width.
+- **48 dp address pill**: the reader toggle needed a 48 × 48 target (Android guideline); the pill grew from 40 to 48 dp, which also matches the header buttons.
+- Guideline tests (tap targets, labels, text contrast) run in CI for the home page, menu, web page header, page menu and every settings screen.

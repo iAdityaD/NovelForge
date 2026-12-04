@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../core/url/search_engine.dart';
 import '../db/app_database.dart';
 import '../db/database_provider.dart';
 
@@ -18,6 +19,7 @@ class BrowserSettingsRepository {
   static const String readerBackgroundKey = 'reader_background';
   static const String adBlockKey = 'ad_block';
   static const String blockRedirectsKey = 'block_redirects';
+  static const String searchEngineKey = 'search_engine';
 
   /// Choices for the "Recently read" limit.
   static const List<int> recentReadLimits = [5, 10, 20, 50];
@@ -117,6 +119,12 @@ class BrowserSettingsRepository {
       }
     });
   }
+
+  Stream<SearchEngine> watchSearchEngine() =>
+      _watchValue(searchEngineKey).map(SearchEngine.fromWire);
+
+  Future<void> setSearchEngine(SearchEngine engine) =>
+      _setValue(searchEngineKey, engine.wireName);
 
   /// Whether reader mode is offered on its own when a chapter is found.
   /// On by default.
@@ -219,3 +227,8 @@ final effectiveAutoReaderProvider = Provider.autoDispose.family<bool, String>((
 /// A site's override wins; otherwise the global setting, on by default.
 bool resolveAutoReader({required bool? site, required bool? global}) =>
     site ?? global ?? true;
+
+/// The address bar's search engine; DuckDuckGo until the user picks one.
+final searchEngineProvider = StreamProvider<SearchEngine>(
+  (ref) => ref.watch(browserSettingsRepositoryProvider).watchSearchEngine(),
+);

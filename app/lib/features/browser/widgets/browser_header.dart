@@ -174,7 +174,7 @@ class _AddressPill extends StatelessWidget {
       shape: const StadiumBorder(),
       clipBehavior: Clip.antiAlias,
       child: SizedBox(
-        height: Sizes.addressBarHeight - 4,
+        height: Sizes.addressBarHeight,
         child: Row(
           children: [
             Expanded(
@@ -211,36 +211,37 @@ class _AddressPill extends StatelessWidget {
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.all(Spacing.xxs + 1),
-              child: AnimatedContainer(
+            // A 48 × 48 tap target (accessibility) around a small tinted
+            // pill that shows whether the engine found something.
+            IconButton(
+              tooltip: available
+                  ? 'Reader mode'
+                  : 'Reader mode (nothing found yet)',
+              onPressed: onReaderTap,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints.tightFor(
+                width: Sizes.minTouchTarget,
+                height: Sizes.minTouchTarget,
+              ),
+              icon: AnimatedContainer(
                 duration: Motion.of(context, Motion.medium),
                 curve: Motion.standard,
+                width: 38,
+                height: 34,
                 decoration: ShapeDecoration(
                   shape: const StadiumBorder(),
                   color: available
                       ? colors.primaryContainer
                       : Colors.transparent,
                 ),
-                child: IconButton(
-                  tooltip: available
-                      ? 'Reader mode'
-                      : 'Reader mode (nothing found yet)',
-                  onPressed: onReaderTap,
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints.tightFor(
-                    width: 34,
-                    height: 32,
-                  ),
-                  icon: Icon(
-                    available
-                        ? Icons.chrome_reader_mode_rounded
-                        : Icons.chrome_reader_mode_outlined,
-                    size: 20,
-                    color: available
-                        ? colors.onPrimaryContainer
-                        : colors.onSurfaceVariant.withValues(alpha: 0.7),
-                  ),
+                child: Icon(
+                  available
+                      ? Icons.chrome_reader_mode_rounded
+                      : Icons.chrome_reader_mode_outlined,
+                  size: 20,
+                  color: available
+                      ? colors.onPrimaryContainer
+                      : colors.onSurfaceVariant.withValues(alpha: 0.7),
                 ),
               ),
             ),

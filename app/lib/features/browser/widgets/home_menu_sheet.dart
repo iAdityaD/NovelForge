@@ -6,7 +6,6 @@ import '../../../core/navigation/routes.dart';
 import '../../../core/settings/theme_setting.dart';
 import '../../../ui/components/brand_mark.dart';
 import '../../../ui/components/grouped_card.dart';
-import '../../../ui/components/soon_row.dart';
 import '../../../ui/components/tinted_icon.dart';
 import '../../../ui/theme/tokens.dart';
 import '../state/home_tools.dart';
@@ -112,10 +111,14 @@ class _HomeMenu extends ConsumerWidget {
                     ),
                   ),
                 ),
-                const SoonRow(
-                  icon: Icons.public_rounded,
-                  tint: IconTint.secondary,
-                  title: 'Browser',
+                ListTile(
+                  leading: const TintedIcon(
+                    Icons.public_rounded,
+                    tint: IconTint.secondary,
+                  ),
+                  title: const Text('Browser'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => open(AppRoutes.browserSettings),
                 ),
                 ListTile(
                   leading: const TintedIcon(

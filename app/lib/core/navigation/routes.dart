@@ -12,6 +12,7 @@ abstract final class AppRoutes {
   static const adBlocker = '/settings/ad-blocker';
   static const redirects = '/settings/redirects';
   static const siteRules = '/settings/site-rules';
+  static const browserSettings = '/settings/browser';
 
   /// Full-screen reader; pass a ReaderRequest as the route's extra.
   static const reader = '/reader';

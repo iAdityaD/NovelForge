@@ -108,6 +108,7 @@ Each milestone ends with a working, installable APK.
 
 ### M6 — Polish
 - Performance pass (see budgets in `ARCHITECTURE.md`), accessibility pass, settings complete
+- Status (D25): Menu → Browser settings screen (search engine, auto reader mode, recently read limit, ad-blocker and site rules, clear history / recently read); every main screen checked for overflows on small and large phones, tablets and landscape at text sizes 1.0 / 1.3 / 2.0 in light, dark and AMOLED (`tool/responsive_test.dart`, 0 layout errors); Android tap-target, label and contrast guidelines tested (`test/ui/accessibility_test.dart`); engine analysis ≤ 15 ms per fixture in desktop Chromium, bundle 46 KB. Cold start, scrolling fps and reader open time still need a device check.
 - **Done when:** release APK is shareable with friends.
 
 ## Success criteria for v1

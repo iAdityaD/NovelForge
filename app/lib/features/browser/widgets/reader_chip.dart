@@ -64,17 +64,26 @@ class ReaderChip extends StatelessWidget {
                     size: 20,
                   ),
                   const SizedBox(width: Spacing.sm),
-                  Text(
-                    title,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      color: Colors.white,
+                  Flexible(
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: Colors.white,
+                      ),
                     ),
                   ),
                   const SizedBox(width: Spacing.sm),
-                  Text(
-                    count,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: Colors.white.withValues(alpha: 0.85),
+                  Flexible(
+                    flex: 2,
+                    child: Text(
+                      count,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: Colors.white.withValues(alpha: 0.85),
+                      ),
                     ),
                   ),
                   const SizedBox(width: Spacing.sm),

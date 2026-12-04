@@ -14,6 +14,7 @@ import '../../core/navigation/reader_request.dart';
 import '../../core/navigation/routes.dart';
 import '../../core/navigation/site_rule_hooks.dart';
 import '../../core/url/address_input.dart';
+import '../../core/url/search_engine.dart';
 import '../../data/db/app_database.dart';
 import '../../data/repositories/ad_block_repository.dart';
 import '../../data/repositories/browser_settings_repository.dart';
@@ -128,7 +129,10 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     );
     if (text == null || !mounted) return;
     final current = ref.read(tabsControllerProvider).activeTab;
-    if (current != null) _load(current, resolveAddressInput(text));
+    if (current == null) return;
+    final engine =
+        ref.read(searchEngineProvider).value ?? SearchEngine.duckDuckGo;
+    _load(current, resolveAddressInput(text, searchUrl: engine.searchUrl));
   }
 
   Future<void> _openTabSwitcher(BrowserTab tab) =>
@@ -943,29 +947,35 @@ class _SeriesBar extends ConsumerWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextButton.icon(
-              onPressed: entry != null ? onOpen : onAdd,
-              icon: Icon(
-                entry != null
-                    ? Icons.library_add_check_rounded
-                    : Icons.library_add_outlined,
-              ),
-              label: Text(
-                entry != null
-                    ? LibraryStatus.fromWire(entry.status).label
-                    : 'Add to library',
+            Flexible(
+              child: TextButton.icon(
+                onPressed: entry != null ? onOpen : onAdd,
+                icon: Icon(
+                  entry != null
+                      ? Icons.library_add_check_rounded
+                      : Icons.library_add_outlined,
+                ),
+                label: Text(
+                  entry != null
+                      ? LibraryStatus.fromWire(entry.status).label
+                      : 'Add to library',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ),
             if (action != null) ...[
               const SizedBox(width: Spacing.xs),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 200),
-                child: FilledButton(
-                  onPressed: () => onRead(action.url),
-                  child: Text(
-                    action.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+              Flexible(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 240),
+                  child: FilledButton(
+                    onPressed: () => onRead(action.url),
+                    child: Text(
+                      action.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ),
               ),

@@ -232,8 +232,9 @@ class _PickerBarState extends ConsumerState<PickerBar> {
                 spacing: Spacing.sm,
                 runSpacing: Spacing.xs,
                 children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
+                  Wrap(
+                    spacing: Spacing.sm,
+                    runSpacing: Spacing.xs,
                     children: [
                       OutlinedButton.icon(
                         onPressed: pick?.selector == null
@@ -242,7 +243,6 @@ class _PickerBarState extends ConsumerState<PickerBar> {
                         icon: const Icon(Icons.zoom_in_map_rounded),
                         label: const Text('Smaller'),
                       ),
-                      const SizedBox(width: Spacing.sm),
                       OutlinedButton.icon(
                         onPressed: pick?.selector == null
                             ? null
@@ -252,8 +252,9 @@ class _PickerBarState extends ConsumerState<PickerBar> {
                       ),
                     ],
                   ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
+                  Wrap(
+                    spacing: Spacing.xs,
+                    runSpacing: Spacing.xs,
                     children: [
                       if (_index > 0)
                         TextButton(

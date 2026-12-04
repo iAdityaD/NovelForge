@@ -112,6 +112,13 @@ The site icons on shortcuts are the favicons the WebView already loaded while br
 ### Settings
 - Hub with grouped list → each group is its own screen. No screen has more than ~8–10 settings; split further if it grows.
 - Every setting has a one-line description.
+- **Browser** (Menu → Browser): Search (search engine: DuckDuckGo, Google, Bing, Brave Search) · Reading (auto reader mode, recently read limit) · Blocking and fixes (Ad-blocker and redirects, Site rules) · Clear (browsing history, recently read; both with Undo). Theme stays on the menu itself; reader settings stay in the reader.
+
+### Layout on any screen
+- Grids (library shelves, tab switcher) pick their column count from the width and their tile height from the text size, so large text never clips.
+- Floating bars (Reader chip, series bar, picker) shrink their labels with an ellipsis instead of overflowing; button rows wrap.
+- The long strip is a readable column on wide screens (at most 0.9 × the screen height wide, never under 600 dp); zoom scales that column.
+- The address pill is 48 dp tall so the reader toggle has a full 48 × 48 tap target.
 
 ## Visual design
 
