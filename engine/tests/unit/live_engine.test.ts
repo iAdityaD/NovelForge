@@ -133,6 +133,48 @@ describe('startLiveEngine', () => {
     expect(pressed).toEqual(['btn-next', 'btn-prev']);
   });
 
+  it('runs the picker and applies a site rule on command', async () => {
+    document.body.innerHTML =
+      '<div class="reader-area"><p><img class="page" src="https://cdn.test/1.jpg"><img class="page" src="https://cdn.test/2.jpg"></p></div>' +
+      '<a class="go-next" href="/ch-2">→</a>';
+    await settle();
+    const api = (window as unknown as Record<string, (nonce: string, command: string, argument?: unknown) => void>)[
+      apiName
+    ];
+    send.mockClear();
+    api?.(config.tabNonce, 'pickerStart', 'content');
+    const results = (): Array<{ selector: string | null; imageCount: number }> =>
+      send.mock.calls.filter((call) => call[0] === 'PICKER_RESULT').map((call) => call[1]);
+    expect(results().at(-1)?.selector).toBeNull();
+
+    // A tap is swallowed and picks the element; growing reaches the area.
+    const image = document.querySelector('img');
+    const clicked = vi.fn();
+    image?.addEventListener('click', clicked);
+    image?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    expect(clicked).not.toHaveBeenCalled();
+    expect(results().at(-1)?.imageCount).toBe(1);
+    api?.(config.tabNonce, 'pickerGrow');
+    api?.(config.tabNonce, 'pickerGrow');
+    expect(results().at(-1)).toMatchObject({ selector: 'div.reader-area', imageCount: 2 });
+    api?.(config.tabNonce, 'pickerShrink');
+    expect(results().at(-1)?.imageCount).toBe(2);
+    api?.(config.tabNonce, 'pickerStart', 'next');
+    document.querySelector('a')?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    expect(results().at(-1)).toMatchObject({ selector: 'a.go-next' });
+    expect(window.location.pathname).toBe('/ch-1');
+    api?.(config.tabNonce, 'pickerStop');
+    expect(document.querySelector(`[${OVERLAY_ATTRIBUTE}]`)).toBeNull();
+
+    // Garbage rules are ignored; a real one re-analyses with it.
+    api?.(config.tabNonce, 'pickerStart', 'everything');
+    expect(document.querySelector(`[${OVERLAY_ATTRIBUTE}]`)).toBeNull();
+    send.mockClear();
+    api?.(config.tabNonce, 'setRule', { content: 'div.reader-area' });
+    await settle();
+    expect(send.mock.calls.some((call) => call[0] === 'PAGE_ANALYZED')).toBe(true);
+  });
+
   it('ignores its own overlay when watching the DOM', async () => {
     await settle();
     engine?.setDevOverlay(true);

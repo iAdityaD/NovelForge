@@ -34,6 +34,28 @@ final class ExtractionUpdated extends EngineMessage {
   final double timingMs;
 }
 
+/// What the "Fix this page" picker has selected (v5).
+final class PickerResult extends EngineMessage {
+  const PickerResult({
+    required this.step,
+    required this.selector,
+    required this.imageCount,
+    required this.label,
+    this.href,
+  });
+
+  final PickerStep step;
+
+  /// A CSS selector matching exactly the picked element, or null when
+  /// nothing is picked yet.
+  final String? selector;
+  final int imageCount;
+  final String label;
+
+  /// For a link picked as next / previous.
+  final String? href;
+}
+
 final class EngineError extends EngineMessage {
   const EngineError({required this.message, required this.stage});
 
@@ -245,6 +267,27 @@ TitleInfo _title(Object? value, String pageUrl) {
   );
 }
 
+RuleState? _ruleState(Object? value) {
+  if (value == null) return null;
+  return RuleState.fromWire(value) ?? (throw const _Invalid());
+}
+
+PickerResult _pickerResult(Map<String, Object?> payload) {
+  final step = PickerStep.fromWire(payload['step']);
+  if (step == null) throw const _Invalid();
+  final selector = payload['selector'];
+  final href = payload['href'];
+  return PickerResult(
+    step: step,
+    selector: selector == null
+        ? null
+        : _string(selector, max: EngineLimits.maxSelectorLength),
+    imageCount: _int(payload['imageCount'], max: EngineLimits.maxImages * 4),
+    label: _string(payload['label']),
+    href: href == null ? null : _webUrl(href),
+  );
+}
+
 PageAnalysis _analysis(Map<String, Object?> payload) {
   final kind = PageKind.fromWire(payload['kind']);
   if (kind == null) throw const _Invalid();
@@ -271,6 +314,7 @@ PageAnalysis _analysis(Map<String, Object?> payload) {
     extraction: extraction == null ? null : _extraction(extraction, url),
     textParagraphs: paragraphs == null ? null : _int(paragraphs),
     title: title == null ? null : _title(title, url),
+    rule: _ruleState(payload['rule']),
     timingMs: _number(payload['timingMs'], max: 60000),
   );
 }
@@ -301,6 +345,7 @@ EngineMessage? parseEngineMessage(
           timingMs: _number(payload['timingMs'], max: 60000),
         );
       }(),
+      'PICKER_RESULT' => _pickerResult(payload),
       'ENGINE_ERROR' => EngineError(
         message: _string(payload['message']),
         stage: _string(payload['stage'], max: 64),

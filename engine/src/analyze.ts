@@ -1,6 +1,6 @@
 /** Runs classification and extraction on a document. */
 
-import type { ChapterExtraction, PageAnalysis } from './model';
+import type { ChapterExtraction, ChapterNavigation, NavLink, PageAnalysis } from './model';
 import { describeSignals, scoreKinds, toConfidences, topKind, type PageFeatures } from './classify/classifier';
 import { extractImages } from './extract/images/extract_images';
 import { parseChapterNumber } from './extract/meta/chapter_number';
@@ -9,7 +9,8 @@ import { collectPageLinks, findNavigation } from './extract/nav/navigation';
 import { findPagination } from './extract/nav/pagination';
 import { extractText, findMainTextBlock, statsOf } from './extract/text/text_extraction';
 import { extractTitleInfo } from './extract/title/title_info';
-import { withoutQuery } from './util/url';
+import { matchOne, type SiteRule } from './rules/site_rule';
+import { toAbsoluteUrl, withoutQuery } from './util/url';
 
 const URL_CHAPTER = /(?:chapter|chap|[/_-]ch[-_.]?\d|episode|[/_-]ep[-_.]?\d|\/read\/|viewer|\/c\d+)/i;
 
@@ -33,11 +34,53 @@ function countThumbnailLinks(document: Document): number {
   return seen.size;
 }
 
-/** Full analysis of [document]. [now] is injectable for tests. */
-export function analyzePage(document: Document, pageUrl: string, now: () => number = () => Date.now()): PageAnalysis {
+/** Next / previous from a rule's element: its link, or a button to press. */
+function ruleNav(element: Element | null, pageUrl: string): { link?: NavLink; click?: true } {
+  if (element === null) return {};
+  const anchor = element.closest('a[href]');
+  const href = anchor ? toAbsoluteUrl(anchor.getAttribute('href') ?? '', pageUrl) : null;
+  if (href && /^https?:/i.test(href)) return { link: { url: href, confidence: 1 } };
+  return { click: true };
+}
+
+/**
+ * Full analysis of [document]. [now] is injectable for tests. A site
+ * [rule] (ENGINE.md §7) is tried first; when its content selector does
+ * not match, heuristics run and the analysis says the rule is stale.
+ */
+export function analyzePage(
+  document: Document,
+  pageUrl: string,
+  now: () => number = () => Date.now(),
+  rule: SiteRule | null = null,
+): PageAnalysis {
   const started = now();
-  const images = extractImages(document, pageUrl);
-  const foundNav = findNavigation(document, pageUrl);
+  const ruleContent = matchOne(document, rule?.content);
+  const images = extractImages(document, pageUrl, ruleContent);
+  const ruleNext = ruleNav(matchOne(document, rule?.next), pageUrl);
+  const rulePrev = ruleNav(matchOne(document, rule?.prev), pageUrl);
+  const { next: foundNext, prev: foundPrev, nextClick, prevClick, ...otherNav } = findNavigation(document, pageUrl);
+  const pick = (
+    fromRule: { link?: NavLink; click?: true },
+    link: NavLink | undefined,
+    click: true | undefined,
+  ): { link?: NavLink; click?: true } =>
+    fromRule.link || fromRule.click ? fromRule : { ...(link ? { link } : {}), ...(click ? { click } : {}) };
+  const nextChoice = pick(ruleNext, foundNext, nextClick);
+  const prevChoice = pick(rulePrev, foundPrev, prevClick);
+  const foundNav: ChapterNavigation = {
+    ...otherNav,
+    ...(nextChoice.link ? { next: nextChoice.link } : nextChoice.click ? { nextClick: true as const } : {}),
+    ...(prevChoice.link ? { prev: prevChoice.link } : prevChoice.click ? { prevClick: true as const } : {}),
+  };
+  const ruleState: 'applied' | 'stale' | undefined =
+    rule === null
+      ? undefined
+      : (rule.content === undefined || ruleContent !== null) &&
+          (rule.next === undefined || ruleNext.link !== undefined || ruleNext.click !== undefined) &&
+          (rule.prev === undefined || rulePrev.link !== undefined || rulePrev.click !== undefined)
+        ? 'applied'
+        : 'stale';
   const pagination = findPagination(collectPageLinks(document, document.baseURI || pageUrl), pageUrl, {
     maxPages: 500,
     rejectChapterNumbers: true,
@@ -73,8 +116,12 @@ export function analyzePage(document: Document, pageUrl: string, now: () => numb
     jsonLdTypes: metadata.jsonLdTypes,
   };
 
-  const confidence = toConfidences(scoreKinds(features));
-  const kind = topKind(confidence);
+  // The user said where the pages are: trust it.
+  const ruled = ruleContent !== null && images.pages.length > 0;
+  const confidence = ruled
+    ? { ...toConfidences(scoreKinds(features)), chapter_images: 0.99 }
+    : toConfidences(scoreKinds(features));
+  const kind = ruled ? 'chapter_images' : topKind(confidence);
 
   let extraction: ChapterExtraction | undefined;
   if (kind === 'chapter_images' || images.pages.length >= 2) {
@@ -106,6 +153,7 @@ export function analyzePage(document: Document, pageUrl: string, now: () => numb
     ...(extraction ? { extraction } : {}),
     ...(text ? { text } : {}),
     ...(title ? { title } : {}),
+    ...(ruleState ? { rule: ruleState } : {}),
     timingMs: Math.round((now() - started) * 10) / 10,
   };
 }

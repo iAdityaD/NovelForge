@@ -38,12 +38,15 @@ class EngineCredentials {
   }
 
   /// JavaScript that sends [command] through the engine's API function.
-  String commandSource(EngineCommand command) {
+  /// [argument] must be JSON-encodable; it is passed as a JSON literal, so
+  /// it can never inject script.
+  String commandSource(EngineCommand command, [Object? argument]) {
     final name = jsonEncode(apiName);
     final nonce = jsonEncode(tabNonce);
     final wire = jsonEncode(command.wireName);
+    final extra = argument == null ? '' : ',${jsonEncode(argument)}';
     return '(function(){var f=window[$name];'
-        'if(typeof f==="function")f($nonce,$wire);})();';
+        'if(typeof f==="function")f($nonce,$wire$extra);})();';
   }
 }
 

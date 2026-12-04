@@ -14,22 +14,33 @@ Future<void> showChapterSheet(
   BuildContext context,
   ReaderOffer offer, {
   VoidCallback? onOpenReader,
+  VoidCallback? onFixPage,
 }) {
   return showModalBottomSheet<void>(
     context: context,
     useRootNavigator: true,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (context) =>
-        _ChapterSheet(offer: offer, onOpenReader: onOpenReader),
+    builder: (context) => _ChapterSheet(
+      offer: offer,
+      onOpenReader: onOpenReader,
+      onFixPage: onFixPage,
+    ),
   );
 }
 
 class _ChapterSheet extends StatelessWidget {
-  const _ChapterSheet({required this.offer, required this.onOpenReader});
+  const _ChapterSheet({
+    required this.offer,
+    required this.onOpenReader,
+    required this.onFixPage,
+  });
 
   final ReaderOffer offer;
   final VoidCallback? onOpenReader;
+
+  /// "Fix this page" when pages or buttons are wrong (UI_UX.md principle 9).
+  final VoidCallback? onFixPage;
 
   @override
   Widget build(BuildContext context) {
@@ -117,6 +128,22 @@ class _ChapterSheet extends StatelessWidget {
                     label: const Text('Open reader'),
                   ),
                 ),
+                if (onFixPage != null) ...[
+                  const SizedBox(height: Spacing.sm),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.pop(context);
+                        onFixPage!();
+                      },
+                      icon: const Icon(Icons.build_outlined),
+                      label: const Text(
+                        'Pages or buttons wrong? Fix this page',
+                      ),
+                    ),
+                  ),
+                ],
                 if (onOpenReader == null) ...[
                   const SizedBox(height: Spacing.sm),
                   Center(

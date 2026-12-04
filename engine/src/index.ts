@@ -14,6 +14,6 @@ boot(globalThis as unknown as Record<string, unknown>, location.href, (bridge, c
       setTimeout: (callback, ms) => window.setTimeout(callback, ms),
       clearTimeout: (handle) => window.clearTimeout(handle),
     },
-    analyze: (doc, url) => analyzePage(doc, url, () => performance.now()),
+    analyze: (doc, url, rule) => analyzePage(doc, url, () => performance.now(), rule),
   });
 });

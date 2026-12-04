@@ -35,6 +35,7 @@ void main() {
     expect(EngineLimits.maxNonceLength, tsNumber('maxNonceLength'));
     expect(EngineLimits.maxSignals, tsNumber('maxSignals'));
     expect(EngineLimits.maxApiNameLength, tsNumber('maxApiNameLength'));
+    expect(EngineLimits.maxSelectorLength, tsNumber('maxSelectorLength'));
   });
 
   test('commands match', () {

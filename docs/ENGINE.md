@@ -158,7 +158,13 @@ When heuristics fail or are uncertain, the user opens **Fix this page**:
 3. Engine generates **robust selectors**: prefers stable ids/classes, avoids hashed class names (e.g. `css-1x2y3z`), avoids `nth-child` when possible, and verifies the selector matches exactly one container.
 4. Rule saved per domain (optional path pattern). Next visit, the rule is tried first; if it no longer matches, the engine falls back to heuristics and flags the rule as stale.
 
-Every fix is also logged in `corrections` (engine output vs. user fix) for future model training.
+Every fix is also logged in `corrections` (engine output vs. user fix) for future model training. Private tabs save the rule but log nothing.
+
+As built (protocol v5, D24):
+- `src/picker/`: the picker swallows taps in the page (no link is followed while picking) and outlines the selection in a closed shadow root. *Larger* / *Smaller* walk to the parent / back to the child. For the next and previous steps a tap snaps to the nearest link or button.
+- `src/picker/selector.ts` builds the selector: the element's own `#id` or `tag.class` when unique, else scoped by up to six ancestors (`scope > target` or `scope target`), else a positional path. Class names that look generated (`css-…`, `sc-…`, hex runs, `__hash` suffixes, long digit runs) are skipped.
+- `src/rules/site_rule.ts`: a selector counts only when it matches exactly one element. With a matching content selector the page's images come from that element only and the page is a chapter (confidence 0.99); rule next/prev win over the heuristics (a link, or a click on the element). Analysis reports `rule: applied` or `stale`; the app shows stale rules in Site rules.
+- Rules are keyed by host without `www.` (path patterns: later, if a site needs them).
 
 ## 8. Developer overlay
 

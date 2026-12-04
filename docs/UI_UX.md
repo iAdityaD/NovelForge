@@ -75,9 +75,11 @@ The site icons on shortcuts are the favicons the WebView already loaded while br
 - **Redirects screen**: allowed and blocked site pairs; each row's menu can switch it or forget it.
 
 ### Element picker ("Fix this page")
-- Step header: 1 Content → 2 Next (optional) → 3 Previous (optional) → Save.
-- Tap selects; a bottom slider "Smaller ⟷ Larger" moves to child/parent elements; live preview count: "38 images selected".
-- Save → toast "Rule saved for example.com" with Undo.
+- Opens from the page menu ("Fix this page", which is also "Report an issue"), the chapter sheet ("Pages or buttons wrong? Fix this page") and the "No chapter found" message.
+- A floating card at the bottom (max 560 wide) replaces the Reader chip: steps 1 Pages → 2 Next (optional) → 3 Previous (optional); each step can be tapped. Taps in the page pick instead of following links.
+- *Smaller* and *Larger* move to child/parent elements; a live line says "38 images selected" or the picked button's text. The primary button is *Next* (or *Skip* with nothing picked), *Save* on the last step; *Back* goes one step back; ✕ cancels.
+- Save → snackbar "Rule saved for example.com" with Undo; the page re-analyses with the rule at once.
+- **Site rules** (Menu → Site rules): one row per site with what it fixes (Pages · Next · Previous), when, and "No longer matches" in red for stale rules; swipe or ✕ deletes with Undo.
 
 ### Reader
 - Opens from the reader toggle, the Reader chip, "Open reader" in the page menu or the engine details sheet, a "Recently read" row, or on its own when auto reader mode is on for the site and the engine is sure (≥ 0.8). It opens on its own once per page; after closing it, the chip stays.
@@ -110,6 +112,13 @@ The site icons on shortcuts are the favicons the WebView already loaded while br
 ### Settings
 - Hub with grouped list → each group is its own screen. No screen has more than ~8–10 settings; split further if it grows.
 - Every setting has a one-line description.
+- **Browser** (Menu → Browser): Search (search engine: DuckDuckGo, Google, Bing, Brave Search) · Reading (auto reader mode, recently read limit) · Blocking and fixes (Ad-blocker and redirects, Site rules) · Clear (browsing history, recently read; both with Undo). Theme stays on the menu itself; reader settings stay in the reader.
+
+### Layout on any screen
+- Grids (library shelves, tab switcher) pick their column count from the width and their tile height from the text size, so large text never clips.
+- Floating bars (Reader chip, series bar, picker) shrink their labels with an ellipsis instead of overflowing; button rows wrap.
+- The long strip is a readable column on wide screens (at most 0.9 × the screen height wide, never under 600 dp); zoom scales that column.
+- The address pill is 48 dp tall so the reader toggle has a full 48 × 48 tap target.
 
 ## Visual design
 

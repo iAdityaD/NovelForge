@@ -1,0 +1,11 @@
+{
+  "v": 5,
+  "type": "PICKER_RESULT",
+  "tabNonce": "contract-nonce-0123456789",
+  "payload": {
+    "step": "content",
+    "selector": "#reader",
+    "imageCount": 12,
+    "label": "div#reader"
+  }
+}

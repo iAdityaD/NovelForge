@@ -162,7 +162,8 @@ class _TitleSheet extends ConsumerWidget {
                       ),
                     ],
                     const SizedBox(height: Spacing.sm),
-                    Row(
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         MenuAnchor(
                           builder: (context, controller, _) =>

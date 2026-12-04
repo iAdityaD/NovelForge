@@ -40,6 +40,21 @@ void main() {
     expect(source, contains('"${credentials.tabNonce}","analyze"'));
   });
 
+  test('command arguments are passed as JSON literals', () {
+    final credentials = EngineCredentials.generate();
+    final source = credentials.commandSource(EngineCommand.setRule, {
+      'content': 'div[data-x="</script>"]',
+    });
+    expect(
+      source,
+      contains(r'"setRule",{"content":"div[data-x=\"</script>\"]"}'),
+    );
+    expect(
+      credentials.commandSource(EngineCommand.pickerStart, 'next'),
+      contains('"pickerStart","next")'),
+    );
+  });
+
   test('signals read as plain language', () {
     expect(describeSignal('pages:9'), '9 images look like pages');
     expect(describeSignal('nav'), 'Has next or previous chapter links');

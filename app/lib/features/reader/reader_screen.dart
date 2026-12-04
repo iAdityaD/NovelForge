@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
@@ -406,7 +407,13 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   int get _pageCount => _chapter?.pages.length ?? 0;
 
   /// Width of a page in the long strip (the zoom setting) or on screen.
-  double get _pageWidth => _settings.isPaged ? _width : _width * _settings.zoom;
+  /// On wide screens (tablets, landscape) 100% is a readable column, not
+  /// the full width: at most 0.9 × the height, but never under 600.
+  double get _pageWidth {
+    if (_settings.isPaged) return _width;
+    final column = min(_width, max(600.0, _height * 0.9));
+    return column * _settings.zoom;
+  }
 
   void _onVerticalScroll() {
     if (!_scroll.hasClients || _width == 0) return;

@@ -8,6 +8,7 @@ import '../../../core/url/address_input.dart';
 import '../../../data/repositories/bookmark_repository.dart';
 import '../../../data/repositories/browser_settings_repository.dart';
 import '../../../data/repositories/library_repository.dart';
+import '../../../data/repositories/site_rule_repository.dart';
 import '../../../engine_host/adblock/blocked_log.dart';
 import '../../../ui/components/section_header.dart';
 import '../../../ui/components/sheet_header.dart';
@@ -28,6 +29,7 @@ enum PageAction {
   newPrivateTab,
   menu,
   engineDetails,
+  fixPage,
   addToLibrary,
   openInLibrary,
   recentReadLimit,
@@ -174,6 +176,30 @@ class _PageSheet extends ConsumerWidget {
                   onPressed: () => pop(PageAction.engineDetails),
                   icon: const Icon(Icons.info_outline_rounded),
                 ),
+        ),
+        Builder(
+          builder: (context) {
+            final rule = ref
+                .watch(
+                  siteRuleForHostProvider(SiteRuleRepository.hostOf(tab.url)),
+                )
+                .value;
+            return ListTile(
+              leading: const TintedIcon(
+                Icons.build_outlined,
+                tint: IconTint.secondary,
+              ),
+              title: const Text('Fix this page'),
+              subtitle: Text(
+                rule == null
+                    ? 'Report an issue: pick the pages and buttons yourself'
+                    : rule.stale
+                    ? 'The site rule no longer matches. Pick again.'
+                    : 'A site rule is on. Pick again to change it.',
+              ),
+              onTap: () => pop(PageAction.fixPage),
+            );
+          },
         ),
         if (libraryName != null && libraryName!.isNotEmpty)
           Builder(

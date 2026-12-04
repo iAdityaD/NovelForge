@@ -121,3 +121,23 @@ Sunny asked for the reference app's top header ("when a popup or redirect ad com
 - "Recently read" now also counts chapters of a named series opened in a normal tab without the reader (engine confidence ≥ 0.8). This stores a page-0 position only if none exists; a position saved by the reader is kept and only its time moves. Entries without a series name are never listed.
 - Text (novel) chapters are not tracked yet: the engine does not name their series. To do with the novel reader.
 
+## D23 — One release signing key (2026-12-04)
+- CI used to sign release APKs with each runner's throwaway debug key, so every new APK needed an uninstall (and lost data). Release builds are now signed with one RSA-4096 key (alias `novelforge`, PKCS12, valid ~27 years), read by Gradle from `android/key.properties`, which CI writes from two repository secrets: `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`. Without them (forks, local builds) release builds fall back to the debug key, with a CI warning.
+- The keystore and password are backed up in the project's files (`signing/`); losing them means users must uninstall to update. The key and password never go in the repository.
+- CI passes `--build-number=<run number>` so each APK has a higher version code than the last.
+- Installing the first key-signed APK still needs one uninstall of debug-signed builds.
+
+## D24 — Fix this page: one selector per part, per host (2026-12-04)
+- **Protocol v5.** Commands now take an optional JSON argument (`setRule`, `pickerStart`); the engine answers the picker with `PICKER_RESULT` and marks analyses `rule: applied | stale`.
+- **One selector, not candidates.** The picker sends the single most robust selector it can verify (exactly one match). Several candidates would push a choice onto the user that they can't judge; Smaller/Larger already let them pick the element.
+- **Rules are per host** (without `www.`), stored in `site_rules` (schema v8) with a `stale` flag the app updates from each analysis. Path patterns wait until a real site needs them.
+- **A rule wins over heuristics but never hides them.** If the content selector stops matching, heuristics run as before and the rule is flagged stale instead of breaking the page.
+- **Corrections stay on the device** in `corrections` (engine verdict + saved rule) for tuning heuristics later; private tabs log nothing. Nothing is uploaded (rule 10).
+- "Report an issue" is the same flow (PLAN M5): there is no server to report to.
+
+## D25 — Polish for v1: settings, any screen size, accessibility (2026-12-04)
+- **Browser settings screen** collects the browser-wide choices that were only in the page menu, plus a search engine choice (four common engines; DuckDuckGo stays the default). This is not a list of sites to read on (no content sites are shipped).
+- **Responsiveness is checked by a tool, not by eye only.** `tool/responsive_test.dart` walks 26 screens in 19 setups with real fonts and records every layout error; it found overflows in six places (library grid, series bar, Reader chip, reader settings header, title sheet buttons, tab switcher cards), all fixed. Grids now size tiles from the text scale instead of a fixed aspect ratio.
+- **Long strip on wide screens** is a column of at most 0.9 × the height (min 600 dp) instead of the full width: a full-width page on a landscape tablet is several screens tall and hard to read. Zoom still scales it, and sideways scroll appears above the screen width.
+- **48 dp address pill**: the reader toggle needed a 48 × 48 target (Android guideline); the pill grew from 40 to 48 dp, which also matches the header buttons.
+- Guideline tests (tap targets, labels, text contrast) run in CI for the home page, menu, web page header, page menu and every settings screen.

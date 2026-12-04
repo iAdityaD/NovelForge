@@ -4,7 +4,7 @@
 /// with it and bump [protocolVersion] in both places together.
 library;
 
-const int protocolVersion = 4;
+const int protocolVersion = 5;
 
 /// Name of the JavaScript handler the engine posts to.
 const String engineHandlerName = 'nf';
@@ -25,6 +25,7 @@ abstract final class EngineLimits {
   static const int maxListPages = 100;
   static const int maxTitleTags = 20;
   static const int maxTagLength = 40;
+  static const int maxSelectorLength = 512;
 }
 
 /// Message types the engine can send.
@@ -48,9 +49,38 @@ enum EngineCommand {
 
   /// Press the page's own next / previous chapter button (v4).
   clickNext('clickNext'),
-  clickPrev('clickPrev');
+  clickPrev('clickPrev'),
+
+  /// Apply a site rule (argument: [SiteRuleWire] map or null) and
+  /// re-analyse (v5).
+  setRule('setRule'),
+
+  /// "Fix this page" picker (v5). [pickerStart] takes a [PickerStep] wire
+  /// name; the engine answers each change with PICKER_RESULT.
+  pickerStart('pickerStart'),
+  pickerGrow('pickerGrow'),
+  pickerShrink('pickerShrink'),
+  pickerStop('pickerStop');
 
   const EngineCommand(this.wireName);
 
   final String wireName;
+}
+
+/// The "Fix this page" picker steps (v5), in the order the bar shows them.
+enum PickerStep {
+  content('content'),
+  next('next'),
+  prev('prev');
+
+  const PickerStep(this.wireName);
+
+  final String wireName;
+
+  static PickerStep? fromWire(Object? value) {
+    for (final step in values) {
+      if (step.wireName == value) return step;
+    }
+    return null;
+  }
 }

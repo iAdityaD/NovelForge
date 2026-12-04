@@ -134,34 +134,51 @@ class _TabSwitcherScreenState extends ConsumerState<TabSwitcherScreen> {
                     ? 'Private tabs keep no history and are not restored.'
                     : null,
               )
-            : GridView.builder(
-                padding: const EdgeInsets.fromLTRB(
-                  Spacing.md,
-                  Spacing.md,
-                  Spacing.md,
-                  96,
-                ),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  mainAxisSpacing: Spacing.md,
-                  crossAxisSpacing: Spacing.md,
-                  childAspectRatio: 0.78,
-                ),
-                itemCount: tabs.length,
-                itemBuilder: (context, index) {
-                  final tab = tabs[index];
-                  return Dismissible(
-                    key: ValueKey(tab.id),
-                    onDismissed: (_) => _close(tab),
-                    child: _StaggeredEntrance(
-                      index: index,
-                      child: _TabCard(
-                        tab: tab,
-                        isActive: tab.id == state.activeTabId,
-                        onTap: () => _select(tab),
-                        onClose: () => _close(tab),
-                      ),
+            : LayoutBuilder(
+                builder: (context, constraints) {
+                  // Two columns on phones, more on tablets and landscape;
+                  // cards grow with the text size so titles never clip.
+                  final columns = (constraints.maxWidth / 220).floor().clamp(
+                    2,
+                    6,
+                  );
+                  final tileWidth =
+                      (constraints.maxWidth -
+                          2 * Spacing.md -
+                          (columns - 1) * Spacing.md) /
+                      columns;
+                  final scaler = MediaQuery.textScalerOf(context);
+                  final extra = (scaler.scale(14) - 14) * 5;
+                  return GridView.builder(
+                    padding: const EdgeInsets.fromLTRB(
+                      Spacing.md,
+                      Spacing.md,
+                      Spacing.md,
+                      96,
                     ),
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: columns,
+                      mainAxisSpacing: Spacing.md,
+                      crossAxisSpacing: Spacing.md,
+                      mainAxisExtent: tileWidth / 0.78 + extra,
+                    ),
+                    itemCount: tabs.length,
+                    itemBuilder: (context, index) {
+                      final tab = tabs[index];
+                      return Dismissible(
+                        key: ValueKey(tab.id),
+                        onDismissed: (_) => _close(tab),
+                        child: _StaggeredEntrance(
+                          index: index,
+                          child: _TabCard(
+                            tab: tab,
+                            isActive: tab.id == state.activeTabId,
+                            onTap: () => _select(tab),
+                            onClose: () => _close(tab),
+                          ),
+                        ),
+                      );
+                    },
                   );
                 },
               ),

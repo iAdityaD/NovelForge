@@ -36,6 +36,6 @@ abstract final class Motion {
 abstract final class Sizes {
   /// Minimum touch target (UI_UX.md, principle 6).
   static const double minTouchTarget = 48;
-  static const double addressBarHeight = 44;
+  static const double addressBarHeight = 48;
   static const double avatar = 40;
 }

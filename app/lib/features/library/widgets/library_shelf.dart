@@ -50,6 +50,27 @@ class LibraryShelf extends ConsumerWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final columns = (constraints.maxWidth / 128).floor().clamp(3, 8);
+        // Cover plus two title lines and one detail line at the user's text
+        // size, so large text never overflows the tile.
+        final tileWidth =
+            (constraints.maxWidth -
+                2 * Spacing.lg -
+                (columns - 1) * Spacing.md) /
+            columns;
+        final textTheme = Theme.of(context).textTheme;
+        final scaler = MediaQuery.textScalerOf(context);
+        double lineHeight(TextStyle? style) {
+          final size = style?.fontSize ?? 14;
+          return scaler.scale(size) * (style?.height ?? 1.3);
+        }
+
+        final extent =
+            tileWidth / 0.7 +
+            Spacing.sm +
+            2 * lineHeight(textTheme.titleSmall) +
+            Spacing.xxs +
+            lineHeight(textTheme.bodySmall) +
+            Spacing.xs;
         return GridView.builder(
           padding: const EdgeInsets.fromLTRB(
             Spacing.lg,
@@ -61,7 +82,7 @@ class LibraryShelf extends ConsumerWidget {
             crossAxisCount: columns,
             mainAxisSpacing: Spacing.lg,
             crossAxisSpacing: Spacing.md,
-            childAspectRatio: 0.52,
+            mainAxisExtent: extent,
           ),
           itemCount: list.length,
           itemBuilder: (context, index) => _ShelfItem(

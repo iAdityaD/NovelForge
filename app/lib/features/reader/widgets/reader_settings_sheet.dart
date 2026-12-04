@@ -97,11 +97,13 @@ class _ReaderSettingsState extends State<_ReaderSettings> {
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: Spacing.xl),
-          child: Row(
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: Spacing.md,
+            runSpacing: Spacing.sm,
             children: [
-              Expanded(
-                child: Text('Reader', style: theme.textTheme.titleLarge),
-              ),
+              Text('Reader', style: theme.textTheme.titleLarge),
               if (seriesName != null)
                 SegmentedButton<bool>(
                   showSelectedIcon: false,

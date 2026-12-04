@@ -17,6 +17,9 @@ abstract class TabEngineState with _$TabEngineState {
     String? engineVersion,
     PageAnalysis? analysis,
     String? lastError,
+
+    /// The "Fix this page" picker's latest selection (v5).
+    PickerResult? picker,
   }) = _TabEngineState;
 }
 
@@ -63,11 +66,19 @@ class EngineResults extends _$EngineResults {
                   timingMs: timingMs,
                 ),
               ),
+      PickerResult() => current.copyWith(picker: message),
       EngineError(:final message, :final stage) => current.copyWith(
         lastError: '$stage: $message',
       ),
     };
     if (!identical(next, current)) state = {...state, tabId: next};
+  }
+
+  /// The picker closed: drop its last selection.
+  void clearPicker(String tabId) {
+    final current = state[tabId];
+    if (current?.picker == null) return;
+    state = {...state, tabId: current!.copyWith(picker: null)};
   }
 
   void forget(String tabId) {
