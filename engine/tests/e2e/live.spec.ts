@@ -1,0 +1,183 @@
+import { expect, test, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { PageAnalyzedPayload, WireExtraction } from '../../src/protocol';
+import { loadFixtures } from '../fixture_expectations';
+import { pngFor, sizesFromHtml } from './images';
+
+// The shipped bundle (dist/engine.js) injected at document start, as the app
+// does, with a stand-in for flutter_inappwebview's handler. Checks the live
+// messages, not a one-off analysis.
+
+const bundle = readFileSync(join(import.meta.dirname, '..', '..', 'dist', 'engine.js'), 'utf8');
+const config = { tabNonce: 'live-e2e-nonce-0123456789', apiName: '__nf_live_e2e_0001' };
+
+interface Received {
+  readonly at: number;
+  readonly message: { type: string; tabNonce: string; payload: Record<string, unknown> };
+}
+
+async function inject(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const received: unknown[] = [];
+    const scope = window as unknown as Record<string, unknown>;
+    scope['__received'] = received;
+    scope['__loadAt'] = 0;
+    window.addEventListener('load', () => (scope['__loadAt'] = performance.now()));
+    scope['flutter_inappwebview'] = {
+      callHandler: (_name: string, message: unknown) => received.push({ at: performance.now(), message }),
+    };
+  });
+  await page.addInitScript(`window.__NF_CONFIG__ = ${JSON.stringify(config)};\n${bundle}`);
+}
+
+async function serve(page: Page, html: string): Promise<void> {
+  const sizes = sizesFromHtml(html);
+  await page.route('**/*', async (route) => {
+    const request = route.request();
+    if (request.isNavigationRequest()) {
+      await route.fulfill({ contentType: 'text/html; charset=utf-8', body: html });
+    } else if (request.resourceType() === 'image') {
+      const size = sizes.get(request.url()) ?? { width: 800, height: 1200 };
+      await route.fulfill({ contentType: 'image/png', body: pngFor(size.width, size.height) });
+    } else {
+      await route.abort();
+    }
+  });
+}
+
+async function received(page: Page): Promise<Received[]> {
+  return page.evaluate(() => (window as unknown as Record<string, Received[]>)['__received'] ?? []);
+}
+
+/** Latest page list the app would hold after all messages so far. */
+function latestPages(messages: readonly Received[]): string[] {
+  let extraction: WireExtraction | undefined;
+  for (const { message } of messages) {
+    if (message.type === 'PAGE_ANALYZED') extraction = (message.payload as unknown as PageAnalyzedPayload).extraction;
+    if (message.type === 'EXTRACTION_UPDATED') extraction = message.payload['extraction'] as WireExtraction;
+  }
+  return extraction?.pages.map((page) => page.url) ?? [];
+}
+
+function latestKind(messages: readonly Received[]): string | undefined {
+  const analyzed = messages.filter(({ message }) => message.type === 'PAGE_ANALYZED');
+  return analyzed.at(-1)?.message.payload['kind'] as string | undefined;
+}
+
+// Every analysis fixture, live: final kind and page list match.
+for (const fixture of loadFixtures()) {
+  test(`live: ${fixture.name}`, async ({ page }) => {
+    await serve(page, fixture.html);
+    await inject(page);
+    await page.goto(fixture.expected.url);
+    await page.waitForLoadState('load');
+    await page.waitForTimeout(1200);
+    const messages = await received(page);
+
+    expect(messages[0]?.message.type).toBe('READY');
+    for (const { message } of messages) expect(message.tabNonce).toBe(config.tabNonce);
+    expect(latestKind(messages)).toBe(fixture.expected.kind);
+    if (fixture.expected.pages) expect(latestPages(messages)).toEqual(fixture.expected.pages);
+  });
+}
+
+test('chapter is reported within 500 ms of images loading', async ({ page }) => {
+  const fixture = loadFixtures().find((entry) => entry.name === 'basic-vertical');
+  expect(fixture).toBeDefined();
+  await serve(page, fixture!.html);
+  await inject(page);
+  await page.goto(fixture!.expected.url);
+  await page.waitForLoadState('load');
+  await page.waitForTimeout(1000);
+  const loadAt = await page.evaluate(() => (window as unknown as Record<string, number>)['__loadAt'] ?? 0);
+  const messages = await received(page);
+  const chapter = messages.find(
+    ({ message }) => message.type === 'PAGE_ANALYZED' && message.payload['kind'] === 'chapter_images',
+  );
+  expect(chapter).toBeDefined();
+  const delay = chapter!.at - loadAt;
+  console.log(`chapter reported ${delay.toFixed(0)} ms after load`);
+  expect(delay).toBeLessThan(500);
+});
+
+test('lazy pages arrive as EXTRACTION_UPDATED', async ({ page }) => {
+  const pages = Array.from({ length: 6 }, (_, i) => `https://cdn.reader.test/ch-5/${i + 1}.jpg`);
+  const html = `<!doctype html><html><head><title>Lazy · Chapter 5</title></head><body>
+    <div class="reading-content">
+      ${pages.map((url) => `<img class="lazy" data-src="${url}" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="800" height="1200">`).join('\n')}
+    </div>
+    <script>
+      setTimeout(() => {
+        document.querySelectorAll('img.lazy').forEach((img, i) => {
+          if (i < 3) { img.src = img.dataset.src; img.removeAttribute('data-src'); }
+        });
+      }, 400);
+      setTimeout(() => {
+        document.querySelectorAll('img.lazy').forEach((img) => {
+          if (img.dataset.src) { img.src = img.dataset.src; img.removeAttribute('data-src'); }
+        });
+      }, 1400);
+    </script></body></html>`;
+  await serve(page, html);
+  await inject(page);
+  await page.goto('https://reader.test/manga/lazy/chapter-5/');
+  await page.waitForTimeout(2600);
+  const messages = await received(page);
+  expect(latestPages(messages)).toEqual(pages);
+  expect(messages.some(({ message }) => message.type === 'PAGE_ANALYZED')).toBe(true);
+});
+
+test('SPA navigation sends a new PAGE_ANALYZED for the new URL', async ({ page }) => {
+  const html = `<!doctype html><html><head><title>SPA reader</title></head><body>
+    <main id="app"><p>Loading…</p></main>
+    <script>
+      function render(chapter) {
+        const pages = [1, 2, 3, 4].map((n) =>
+          '<img src="https://cdn.spa.test/c' + chapter + '/' + n + '.jpg" width="800" height="1200">').join('');
+        document.getElementById('app').innerHTML = '<div class="viewer">' + pages + '</div>';
+      }
+      render(1);
+      window.goNext = () => { history.pushState({}, '', '/read/chapter-2'); render(2); };
+    </script></body></html>`;
+  await serve(page, html);
+  await inject(page);
+  await page.goto('https://spa.test/read/chapter-1');
+  await page.waitForTimeout(1000);
+  await page.evaluate(() => (window as unknown as { goNext: () => void }).goNext());
+  await page.waitForTimeout(1200);
+  const messages = await received(page);
+  const analyzed = messages.filter(({ message }) => message.type === 'PAGE_ANALYZED');
+  expect(analyzed.at(-1)?.message.payload['url']).toBe('https://spa.test/read/chapter-2');
+  expect(latestPages(messages)).toEqual([1, 2, 3, 4].map((n) => `https://cdn.spa.test/c2/${n}.jpg`));
+});
+
+test('the app API is hidden and needs the nonce', async ({ page }) => {
+  const fixture = loadFixtures().find((entry) => entry.name === 'basic-vertical');
+  await serve(page, fixture!.html);
+  await inject(page);
+  await page.goto(fixture!.expected.url);
+  await page.waitForTimeout(800);
+
+  const result = await page.evaluate(
+    ({ apiName, tabNonce }) => {
+      const scope = window as unknown as Record<string, (nonce: string, command: string) => void>;
+      const visible = Object.keys(window).includes(apiName);
+      scope[apiName]?.('guess', 'devOverlayOn');
+      const afterGuess = document.querySelector('[data-nf-overlay]') !== null;
+      scope[apiName]?.(tabNonce, 'devOverlayOn');
+      const afterNonce = document.querySelector('[data-nf-overlay]') !== null;
+      let replaced = true;
+      try {
+        scope[apiName] = () => undefined;
+        replaced = scope[apiName].length === 0;
+      } catch {
+        replaced = false;
+      }
+      return { visible, afterGuess, afterNonce, replaced, hasConfig: '__NF_CONFIG__' in window };
+    },
+    config,
+  );
+  expect(result).toEqual({ visible: false, afterGuess: false, afterNonce: true, replaced: false, hasConfig: false });
+  await page.screenshot({ path: test.info().outputPath('dev-overlay.png') });
+});

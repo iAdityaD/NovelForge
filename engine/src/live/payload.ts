@@ -1,0 +1,95 @@
+/** Turns analyses into bridge payloads within the protocol limits. */
+
+import type { ChapterExtraction, NavLink, PageAnalysis } from '../model';
+import {
+  clampString,
+  LIMITS,
+  type PageAnalyzedPayload,
+  type WireExtraction,
+  type WireNavLink,
+} from '../protocol';
+
+function fitsUrl(url: string): boolean {
+  return url.length <= LIMITS.maxUrlLength;
+}
+
+function wireNav(link: NavLink | undefined): WireNavLink | undefined {
+  return link !== undefined && fitsUrl(link.url) ? { url: link.url, confidence: link.confidence } : undefined;
+}
+
+export function toWireExtraction(extraction: ChapterExtraction): WireExtraction {
+  const fitting = extraction.pages.filter((page) => fitsUrl(page.url));
+  const pages = fitting.slice(0, LIMITS.maxImages).map((page) => ({
+    index: page.index,
+    url: page.url,
+    ...(page.width !== undefined ? { width: page.width } : {}),
+    ...(page.height !== undefined ? { height: page.height } : {}),
+    uncertain: page.uncertain,
+  }));
+  const dropped = extraction.dropped
+    .filter((image) => fitsUrl(image.url))
+    .slice(0, LIMITS.maxImages)
+    .map((image) => ({ url: image.url, reason: image.reason }));
+  const next = wireNav(extraction.nav.next);
+  const prev = wireNav(extraction.nav.prev);
+  const chapterList = wireNav(extraction.nav.chapterList);
+  return {
+    ...(extraction.titleName ? { titleName: clampString(extraction.titleName) } : {}),
+    ...(extraction.chapterLabel ? { chapterLabel: clampString(extraction.chapterLabel) } : {}),
+    ...(extraction.chapterNumber !== undefined ? { chapterNumber: extraction.chapterNumber } : {}),
+    pages,
+    dropped,
+    pendingCount: extraction.pendingCount,
+    omittedCount: extraction.pages.length - pages.length,
+    ...(next ? { next } : {}),
+    ...(prev ? { prev } : {}),
+    ...(chapterList ? { chapterList } : {}),
+    ...(extraction.unsupportedReason ? { unsupportedReason: extraction.unsupportedReason } : {}),
+  };
+}
+
+export function toPageAnalyzedPayload(analysis: PageAnalysis, seq: number): PageAnalyzedPayload {
+  return {
+    url: clampString(analysis.url, LIMITS.maxUrlLength),
+    seq,
+    kind: analysis.kind,
+    confidence: { ...analysis.confidence },
+    signals: analysis.signals.slice(0, LIMITS.maxSignals).map((signal) => clampString(signal)),
+    ...(analysis.extraction ? { extraction: toWireExtraction(analysis.extraction) } : {}),
+    ...(analysis.text ? { textParagraphs: analysis.text.paragraphCount } : {}),
+    timingMs: analysis.timingMs,
+  };
+}
+
+/**
+ * Short string that changes whenever anything the app shows changes:
+ * kind, page list, pending count, navigation, metadata. Confidence is
+ * rounded so small score jitter does not resend.
+ */
+export function fingerprintOf(analysis: PageAnalysis): string {
+  const extraction = analysis.extraction;
+  const parts: string[] = [analysis.kind, String(Math.round((analysis.confidence[analysis.kind] ?? 0) * 20))];
+  if (extraction) {
+    parts.push(
+      extraction.pages.map((page) => `${page.url}${page.uncertain ? '?' : ''}`).join('|'),
+      String(extraction.pendingCount),
+      String(extraction.dropped.length),
+      extraction.nav.next?.url ?? '',
+      extraction.nav.prev?.url ?? '',
+      extraction.titleName ?? '',
+      extraction.chapterLabel ?? '',
+    );
+  }
+  if (analysis.text) parts.push(String(analysis.text.paragraphCount));
+  return parts.join('\u0000');
+}
+
+/** Whether the change from [before] to [after] only touched the extraction. */
+export function onlyExtractionChanged(before: PageAnalysis, after: PageAnalysis): boolean {
+  return (
+    before.url === after.url &&
+    before.kind === after.kind &&
+    after.extraction !== undefined &&
+    Math.round((before.confidence[before.kind] ?? 0) * 20) === Math.round((after.confidence[after.kind] ?? 0) * 20)
+  );
+}
