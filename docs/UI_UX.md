@@ -25,7 +25,7 @@ Browser (root)
 │   ├── Shortcuts grid (user-added sites and tools, + tile) → Shortcuts editor sheet
 │   │   └── On your home (remove badges, hold and drag to reorder) · Tools ·
 │   │       Sites you visit (from history) · search by site name or address
-│   ├── Recently read (continue in the reader) · Recently visited (→ History)
+│   ├── Recently read (series only; continue in the reader; History button)
 │   ├── Status tabs: Home · Reading · Paused · Plan · Completed   [M4.5]
 │   └── Library cover grid with last chapter          [M4.5]
 ├── Web page with top header: back · forward (only when possible) ·
@@ -94,7 +94,7 @@ The site icons on shortcuts are the favicons the WebView already loaded while br
 - Text chapters keep the chapter sheet for now; the reader shows image chapters.
 
 ### Recently read (home)
-- Up to the limit set in the page menu (5, 10, 20 or 50; default 10), one row per title: site icon, title, "Chapter · page N of M · time ago", a thin progress bar and a play icon. Tapping loads the chapter and opens the reader as soon as its pages are found. "Clear recently read" in the page menu, with Undo. Private tabs record nothing.
+- Only series: chapters opened in the reader, or chapter pages of a named series the engine is sure about (opened in a normal tab). Plain pages, home pages and listings are only in History (the History button on the section header). Up to the limit set in the page menu (5, 10, 20 or 50; default 10), one row per title: site icon, title, "Chapter · page N of M · time ago", a thin progress bar and a play icon. Tapping loads the chapter and opens the reader as soon as its pages are found. "Clear recently read" in the page menu, with Undo. Private tabs record nothing.
 
 ### Library (home tabs)
 - The home page has swipeable tabs without borders: **Home**, **Reading**, **Paused**, **Plan**, **Completed**, **Dropped**. Each status tab is a cover grid with the last chapter and time under each cover and a thin progress bar; empty tabs say how titles get there.

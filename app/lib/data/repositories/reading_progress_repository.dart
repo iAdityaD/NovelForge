@@ -42,6 +42,45 @@ class ReadingProgressRepository {
         );
   }
 
+  /// Records that a chapter of [titleName] was opened in the browser
+  /// (without the reader), so the series shows under "Recently read". A
+  /// position the reader saved is kept; only the time moves.
+  Future<void> recordOpened({
+    required String chapterUrl,
+    required String host,
+    required int pageCount,
+    required String titleName,
+    String chapterLabel = '',
+  }) async {
+    if (chapterUrl.isEmpty || pageCount <= 0 || titleName.trim().isEmpty) {
+      return;
+    }
+    await _db.transaction(() async {
+      final existing = await find(chapterUrl);
+      if (existing != null) {
+        await (_db.update(
+          _db.readingProgress,
+        )..where((row) => row.chapterUrl.equals(chapterUrl))).write(
+          ReadingProgressCompanion(
+            updatedAt: Value(_clock()),
+            titleName: existing.titleName.isEmpty
+                ? Value(titleName)
+                : const Value.absent(),
+          ),
+        );
+        return;
+      }
+      await save(
+        chapterUrl: chapterUrl,
+        host: host,
+        pageIndex: 0,
+        pageCount: pageCount,
+        titleName: titleName,
+        chapterLabel: chapterLabel,
+      );
+    });
+  }
+
   Future<ReadingProgressEntry?> find(String chapterUrl) => (_db.select(
     _db.readingProgress,
   )..where((row) => row.chapterUrl.equals(chapterUrl))).getSingleOrNull();
@@ -55,10 +94,11 @@ class ReadingProgressRepository {
     return select.watch().map((rows) {
       final seen = <String>{};
       return [
+        // Only series: a chapter without a title name says nothing to
+        // pick up from.
         for (final row in rows)
-          if (seen.add(
-            row.titleName.isEmpty ? 'host:${row.host}' : row.titleName,
-          ))
+          if (row.titleName.trim().isNotEmpty &&
+              seen.add('${row.host}|${row.titleName.toLowerCase()}'))
             row,
       ].take(limit).toList();
     });

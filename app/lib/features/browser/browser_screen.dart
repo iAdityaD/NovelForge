@@ -383,6 +383,12 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
   ) {
     final tabs = ref.read(tabsControllerProvider).tabs;
     for (final entry in next.entries) {
+      _recordOpenedChapter(
+        tabs,
+        entry.key,
+        previous?[entry.key]?.analysis,
+        entry.value.analysis,
+      );
       final title = _titlePageInfo(entry.value);
       if (title == null) continue;
       if (identical(_titlePageInfo(previous?[entry.key]), title)) continue;
@@ -403,6 +409,45 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
       );
       _loadFullChapterList(tab, url, title);
     }
+  }
+
+  /// A chapter of a named series opened in a normal tab counts for
+  /// "Recently read" even if the reader never opens (D22). Plain pages,
+  /// home pages and listings stay in History only.
+  void _recordOpenedChapter(
+    List<BrowserTab> tabs,
+    String tabId,
+    PageAnalysis? previous,
+    PageAnalysis? analysis,
+  ) {
+    final extraction = analysis?.extraction;
+    if (analysis == null ||
+        extraction == null ||
+        analysis.kind != PageKind.chapterImages ||
+        analysis.kindConfidence < readerConfidentThreshold) {
+      return;
+    }
+    final name = extraction.titleName?.trim() ?? '';
+    if (name.isEmpty || extraction.pages.isEmpty) return;
+    // Once per page load, not on every lazy-image update.
+    if (previous != null &&
+        previous.url == analysis.url &&
+        previous.extraction?.titleName == extraction.titleName) {
+      return;
+    }
+    final tab = tabs.where((tab) => tab.id == tabId).firstOrNull;
+    if (tab == null || tab.isPrivate) return;
+    unawaited(
+      ref
+          .read(readingProgressRepositoryProvider)
+          .recordOpened(
+            chapterUrl: extraction.parts?.urls.first ?? analysis.url,
+            host: displayHost(analysis.url),
+            pageCount: extraction.pages.length,
+            titleName: name,
+            chapterLabel: extraction.chapterLabel ?? '',
+          ),
+    );
   }
 
   /// Series whose other chapter-list pages are being read off screen.

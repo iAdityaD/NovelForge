@@ -116,3 +116,8 @@ Sunny asked for the reference app's top header ("when a popup or redirect ad com
 - **Progress from the sheet** is stored as `read_through_url`: chapters at or below it count as read without writing a progress row per chapter. Migrate carries progress over by chapter number.
 - **Tags come from the page** (engine, protocol v4 `title.tags`); no tag lists are shipped.
 
+## D22 — The home page lists series, not sites (2026-12-04)
+- "Recently visited" (the last five sites from history) is gone from the home page: the user expects that space for what they read. History stays one tap away from the "Recently read" header.
+- "Recently read" now also counts chapters of a named series opened in a normal tab without the reader (engine confidence ≥ 0.8). This stores a page-0 position only if none exists; a position saved by the reader is kept and only its time moves. Entries without a series name are never listed.
+- Text (novel) chapters are not tracked yet: the engine does not name their series. To do with the novel reader.
+

@@ -50,6 +50,48 @@ void main() {
     },
   );
 
+  test(
+    'only series count as recently read; opening keeps the position',
+    () async {
+      final db = createTestDatabase();
+      addTearDown(db.close);
+      var now = DateTime(2026, 12, 4, 10);
+      final repository = ReadingProgressRepository(db, clock: () => now);
+      await repository.save(
+        chapterUrl: 'https://read.test/page',
+        host: 'read.test',
+        pageIndex: 0,
+        pageCount: 3,
+      );
+      await repository.save(
+        chapterUrl: 'https://read.test/a/ch-1',
+        host: 'read.test',
+        pageIndex: 7,
+        pageCount: 20,
+        titleName: 'A',
+      );
+      now = now.add(const Duration(minutes: 5));
+      await repository.recordOpened(
+        chapterUrl: 'https://other.test/b/ch-3',
+        host: 'other.test',
+        pageCount: 12,
+        titleName: 'B',
+        chapterLabel: 'Chapter 3',
+      );
+      now = now.add(const Duration(minutes: 5));
+      await repository.recordOpened(
+        chapterUrl: 'https://read.test/a/ch-1',
+        host: 'read.test',
+        pageCount: 20,
+        titleName: 'A',
+      );
+      final recent = await repository.watchRecent().first;
+      expect(recent.map((entry) => entry.titleName), ['A', 'B']);
+      expect(recent.first.pageIndex, 7);
+      expect(recent.last.pageIndex, 0);
+    },
+  );
+
   test('reading mode per site keeps the auto reader override', () async {
     final db = createTestDatabase();
     addTearDown(db.close);
