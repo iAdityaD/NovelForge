@@ -4,7 +4,7 @@ v1 = Browser + Website Engine + minimal Reader. See `PLAN.md`.
 
 ## v2 — Library & reading
 
-- Library with the three-entity model: **Canonical Title**, **Source Entry** (a site's version), **Library Entry** (the user's relationship)
+- Full library (building on the basic v1 library) with the three-entity model: **Canonical Title**, **Source Entry** (a site's version), **Library Entry** (the user's relationship)
 - Categories as tabs, tags, statuses (Reading, Completed, On hold, Dropped, Plan to read), sort/filter sheets
 - Title details page extraction (chapter lists) from `title_details` pages
 - Normalized chapter identity (10, 10.5, 10 part 2, extras)

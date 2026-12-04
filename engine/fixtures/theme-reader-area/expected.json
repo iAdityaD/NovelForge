@@ -1,0 +1,18 @@
+{
+  "description": "Common reader theme: images inside paragraphs in #readerarea, chapter select, rel prev/next buttons.",
+  "url": "https://mangasite.test/hero-academy-chapter-12/",
+  "kind": "chapter_images",
+  "pages": [
+    "https://cdn.mangasite.test/uploads/2026/12/001.jpg",
+    "https://cdn.mangasite.test/uploads/2026/12/002.jpg",
+    "https://cdn.mangasite.test/uploads/2026/12/003.jpg",
+    "https://cdn.mangasite.test/uploads/2026/12/004.jpg",
+    "https://cdn.mangasite.test/uploads/2026/12/005.jpg",
+    "https://cdn.mangasite.test/uploads/2026/12/006.jpg"
+  ],
+  "next": "https://mangasite.test/hero-academy-chapter-13/",
+  "prev": "https://mangasite.test/hero-academy-chapter-11/",
+  "titleName": "Hero Academy",
+  "chapterLabel": "Chapter 12",
+  "chapterNumber": 12
+}

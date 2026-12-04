@@ -61,7 +61,13 @@ Weights live in one config file (`classify/weights.ts`) so they are easy to tune
 ### 3.2 Resolve URLs
 
 For each image, in order of preference:
-`currentSrc` → best `srcset` candidate → `data-src`, `data-original`, `data-lazy-src`, `data-url`, `data-srcset`, other `data-*` attributes that look like image URLs → `src` (skip tiny placeholders, `data:` GIFs, spinner images).
+lazy attributes (`data-src`, `data-original`, `data-lazy-src`, `data-url`, …) → widest `data-srcset`/`srcset` candidate → `currentSrc` → other `data-*` attributes that look like image URLs → `src` (skipping tiny placeholders, `data:` GIFs and spinner images).
+
+Lazy attributes come first because `src`/`currentSrc` is usually still the placeholder the lazy loader will replace; the widest srcset candidate beats `currentSrc` because the reader wants the largest image, not the one picked for the page's layout.
+
+**Large image:** with layout, an image is large when its rendered width is at least 400 px or 60% of the viewport, whichever is smaller (thumbnails are often big files shown small). Without layout (unit tests), attribute or natural width ≥ 400 counts, and an unknown size is treated as possible content.
+
+**Container:** the deepest element that holds at least 80% of the best ancestor score (large, non-ad images; images inside page chrome count a quarter). This keeps a few large images in comments or a related-titles grid from pulling the container up to `<body>`.
 
 All URLs are made absolute against `document.baseURI`.
 

@@ -42,7 +42,7 @@ v1 is the foundation. Everything later (library, updates, downloads, sync, track
 
 ## Explicit non-goals (v1)
 
-- Library, categories, tags (v2)
+- Full library: categories, tags, update checking, multiple sources per title (v2). A basic library ships in v1 (M4.5, DECISIONS.md D11)
 - Update checking, notifications (v2)
 - Offline downloads of chapters (v2)
 - Novel reader (v2; engine classifies text chapters in v1 but only offers "open in simple text view")
@@ -78,6 +78,12 @@ Each milestone ends with a working, installable APK.
 - Vertical + paged reader, image loading with the WebView's cookies/referer
 - Next/previous chapter, resume position, per-site mode memory
 - **Done when:** reading 5 consecutive chapters on 3 different sites never needs the original page.
+
+### M4.5 — Basic library
+- "Add to library" from the reader and from title pages; a Library tab with the saved titles (one source each)
+- Resume the last chapter; per-title chapter state shown as read, next ready, or started
+- Updates, categories, tags, downloads and the full title model stay in v2/v3 (`ROADMAP.md`)
+- **Done when:** a title added while reading shows in Library with the right state, and Resume opens the next unread chapter.
 
 ### M5 — Ad blocking + site rules
 - Filter-list based request blocking + cosmetic hiding, per-site toggle

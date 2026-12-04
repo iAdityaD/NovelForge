@@ -1,0 +1,18 @@
+{
+  "description": "alt='Page N' in DOM order and hashed file names: DOM order is kept.",
+  "url": "https://mangasite.test/manga/hero/chapter-12",
+  "kind": "chapter_images",
+  "pages": [
+    "https://cdn.mangasite.test/p/zz9.jpg",
+    "https://cdn.mangasite.test/p/aa1.jpg",
+    "https://cdn.mangasite.test/p/mm5.jpg",
+    "https://cdn.mangasite.test/p/bb2.jpg",
+    "https://cdn.mangasite.test/p/kk4.jpg"
+  ],
+  "next": "https://mangasite.test/manga/hero/chapter-13",
+  "prev": "https://mangasite.test/manga/hero/chapter-11",
+  "chapterList": "https://mangasite.test/manga/hero",
+  "titleName": "Hero Academy",
+  "chapterLabel": "Chapter 12",
+  "chapterNumber": 12
+}

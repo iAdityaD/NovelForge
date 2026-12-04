@@ -1,0 +1,13 @@
+{
+  "description": "Pages drawn on canvas: reported as unsupported, nothing extracted.",
+  "url": "https://mangasite.test/manga/hero/chapter-12",
+  "kind": "chapter_images",
+  "pages": [],
+  "next": "https://mangasite.test/manga/hero/chapter-13",
+  "prev": "https://mangasite.test/manga/hero/chapter-11",
+  "chapterList": "https://mangasite.test/manga/hero",
+  "titleName": "Hero Academy",
+  "chapterLabel": "Chapter 12",
+  "chapterNumber": 12,
+  "unsupported": "canvas"
+}

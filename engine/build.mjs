@@ -19,6 +19,25 @@ await build({
   logLevel: 'info',
 });
 
+// Test bundle with the full analyser exposed for Playwright (never shipped).
+await build({
+  entryPoints: ['src/test_entry.ts'],
+  outfile: 'dist/engine.test.js',
+  bundle: true,
+  format: 'iife',
+  minify: true,
+  target: ['chrome80'],
+  legalComments: 'none',
+  define: { __ENGINE_VERSION__: JSON.stringify(pkg.version) },
+  logLevel: 'warning',
+});
+const analyzerSize = (await stat('dist/engine.test.js')).size;
+console.log(`analyzer (test bundle): ${analyzerSize} bytes`);
+if (analyzerSize > MAX_BUNDLE_BYTES) {
+  console.error('the analyzer alone is over the engine size budget');
+  process.exit(1);
+}
+
 const { size } = await stat(outfile);
 console.log(`engine.js: ${size} bytes (budget ${MAX_BUNDLE_BYTES})`);
 if (size > MAX_BUNDLE_BYTES) {

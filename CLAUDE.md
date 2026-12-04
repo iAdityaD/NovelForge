@@ -9,7 +9,7 @@ Read this first, then the doc relevant to your task:
 
 ## What we are building
 
-An Android-first browser with a website engine that turns manga/manhwa chapter pages on arbitrary sites into a clean, ordered page list for a native reader. v1 = browser + engine + minimal reader. Library, updates, downloads, sync are **out of scope for v1** — do not build them unless asked.
+An Android-first browser with a website engine that turns manga/manhwa chapter pages on arbitrary sites into a clean, ordered page list for a native reader. v1 = browser + engine + minimal reader + a basic library (M4.5). Updates, downloads, sync and the full library model are **out of scope for v1** — do not build them unless asked.
 
 ## Repository layout (target)
 
@@ -50,7 +50,8 @@ cd engine && npm ci && npm test          # unit tests
 cd engine && npm run typecheck           # tsc --noEmit
 cd engine && npm run e2e                 # build + Playwright fixture tests
                                          # (PLAYWRIGHT_CHROMIUM_PATH=... to use a preinstalled Chromium)
-cd engine && npm run build               # → dist/engine.js
+cd engine && npm run build               # → dist/engine.js (+ dist/engine.test.js for e2e)
+python3 engine/scripts/generate_synthetic_fixtures.py   # rewrite synthetic fixtures
 ./scripts/sync_engine.sh [--build]       # copy bundle into app/assets/engine/
 
 # app
