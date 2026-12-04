@@ -1,21 +1,204 @@
+import 'dart:async';
+
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../ui/components/empty_state.dart';
+import '../../core/navigation/open_url_request.dart';
+import '../../core/url/address_input.dart';
+import '../../ui/theme/tokens.dart';
+import 'screens/address_screen.dart';
+import 'screens/tab_switcher_screen.dart';
+import 'state/browser_tab.dart';
+import 'state/tabs_controller.dart';
+import 'state/web_view_registry.dart';
+import 'state/web_views_enabled.dart';
+import 'widgets/browser_bar.dart';
+import 'widgets/link_sheet.dart';
+import 'widgets/page_sheet.dart';
+import 'widgets/start_page.dart';
+import 'widgets/tab_web_view.dart';
 
-/// Placeholder for the browser (M1 adds tabs, address bar and the WebView).
-class BrowserScreen extends StatelessWidget {
+/// The browser: the active tab's page with the bottom bar (UI_UX.md,
+/// Browser). Only the active tab's WebView widget is built; the others stay
+/// alive natively (see WebViewRegistry).
+class BrowserScreen extends ConsumerStatefulWidget {
   const BrowserScreen({super.key});
 
   @override
+  ConsumerState<BrowserScreen> createState() => _BrowserScreenState();
+}
+
+class _BrowserScreenState extends ConsumerState<BrowserScreen> {
+  bool _barVisible = true;
+
+  TabsController get _tabs => ref.read(tabsControllerProvider.notifier);
+  WebViewRegistry get _registry => ref.read(webViewRegistryProvider);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _tabs.restoreSession();
+      _consumeOpenUrlRequest();
+    });
+  }
+
+  void _consumeOpenUrlRequest() {
+    if (!mounted) return;
+    final request = ref.read(openUrlRequestsProvider.notifier).take();
+    if (request == null) return;
+    final active = ref.read(tabsControllerProvider).activeTab;
+    if (request.inNewTab ||
+        active == null ||
+        active.isPrivate != request.isPrivate) {
+      _tabs.openTab(url: request.url, isPrivate: request.isPrivate);
+    } else {
+      _load(active, request.url);
+    }
+  }
+
+  void _load(BrowserTab tab, String url) {
+    if (url.isEmpty) return;
+    final controller = _registry.controllerFor(tab.id);
+    _tabs.navigate(tab.id, url);
+    if (controller != null && !tab.isStartPage) {
+      unawaited(controller.loadUrl(urlRequest: URLRequest(url: WebUri(url))));
+    }
+    setState(() => _barVisible = true);
+  }
+
+  Future<void> _openAddress(BrowserTab tab) async {
+    final text = await Navigator.of(context, rootNavigator: true).push<String>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => AddressScreen(initialText: tab.url),
+      ),
+    );
+    if (text == null || !mounted) return;
+    final current = ref.read(tabsControllerProvider).activeTab;
+    if (current != null) _load(current, resolveAddressInput(text));
+  }
+
+  Future<void> _openTabSwitcher(BrowserTab tab) =>
+      Navigator.of(context, rootNavigator: true).push<void>(
+        MaterialPageRoute(
+          builder: (_) => TabSwitcherScreen(showPrivate: tab.isPrivate),
+        ),
+      );
+
+  Future<void> _openPageSheet(BrowserTab tab) async {
+    final action = await showPageSheet(
+      context,
+      tab,
+      onDesktopModeChanged: (enabled) =>
+          _tabs.setDesktopMode(tab.id, enabled: enabled),
+    );
+    final controller = _registry.controllerFor(tab.id);
+    switch (action) {
+      case PageAction.reload:
+        await controller?.reload();
+      case PageAction.stop:
+        await controller?.stopLoading();
+        _tabs.onLoadStopped(tab.id);
+      case PageAction.forward:
+        await controller?.goForward();
+      case PageAction.newTab:
+        _tabs.openTab();
+      case PageAction.newPrivateTab:
+        _tabs.openTab(isPrivate: true);
+      case null:
+        break;
+    }
+  }
+
+  Future<void> _onLinkLongPress(BrowserTab tab, String url) async {
+    final action = await showLinkSheet(context, url);
+    switch (action) {
+      case LinkAction.openInNewTab:
+        _tabs.openTab(url: url, isPrivate: tab.isPrivate, activate: false);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Opened in a new tab'),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+      case LinkAction.openInPrivateTab:
+        _tabs.openTab(url: url, isPrivate: true);
+      case LinkAction.copy:
+      case null:
+        break;
+    }
+  }
+
+  void _onScrollDelta(int delta) {
+    // Hide on scroll down, show on scroll up; ignore jitter.
+    if (delta > 12 && _barVisible) setState(() => _barVisible = false);
+    if (delta < -12 && !_barVisible) setState(() => _barVisible = true);
+  }
+
+  Future<void> _goBack(BrowserTab tab) async {
+    await _registry.controllerFor(tab.id)?.goBack();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      body: SafeArea(
-        child: EmptyState(
-          icon: Icons.public,
-          title: 'Browser coming in M1',
-          message:
-              'Open any reading site and NovelForge will find the '
-              'chapter for you.',
+    ref.listen(openUrlRequestsProvider, (_, request) {
+      if (request != null) _consumeOpenUrlRequest();
+    });
+    final state = ref.watch(tabsControllerProvider);
+    final tab = state.activeTab;
+    final webViewsEnabled = ref.watch(webViewsEnabledProvider);
+
+    if (tab == null) {
+      return const Scaffold(body: SizedBox.shrink());
+    }
+
+    final Widget page;
+    if (tab.isStartPage) {
+      page = StartPage(
+        isPrivate: tab.isPrivate,
+        onSearchTap: () => _openAddress(tab),
+      );
+    } else if (webViewsEnabled) {
+      page = TabWebView(
+        key: ValueKey(tab.id),
+        tab: tab,
+        onLinkLongPress: (url) => _onLinkLongPress(tab, url),
+        onScrollDelta: _onScrollDelta,
+      );
+    } else {
+      page = Center(child: Text(tab.url));
+    }
+
+    return PopScope(
+      canPop: !tab.canGoBack,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) unawaited(_goBack(tab));
+      },
+      child: Scaffold(
+        body: SafeArea(bottom: false, child: page),
+        bottomNavigationBar: AnimatedSlide(
+          duration: Motion.short,
+          offset: _barVisible ? Offset.zero : const Offset(0, 1),
+          child: AnimatedSize(
+            duration: Motion.short,
+            child: SizedBox(
+              height: _barVisible ? null : 0,
+              child: BrowserBar(
+                tab: tab,
+                tabCount: tab.isPrivate
+                    ? state.privateTabs.length
+                    : state.normalTabs.length,
+                onBack: () => _goBack(tab),
+                onAddressTap: () => _openAddress(tab),
+                onTabsTap: () => _openTabSwitcher(tab),
+                onMenuTap: () => _openPageSheet(tab),
+              ),
+            ),
+          ),
         ),
       ),
     );

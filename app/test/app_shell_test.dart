@@ -4,8 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:novelforge/app/app.dart';
 import 'package:novelforge/app/theme_setting.dart';
 
+import 'helpers.dart';
+
 Future<ProviderContainer> pumpApp(WidgetTester tester) async {
-  final container = ProviderContainer();
+  final container = ProviderContainer(overrides: testOverrides());
   addTearDown(container.dispose);
   await tester.pumpWidget(
     UncontrolledProviderScope(
@@ -30,11 +32,11 @@ void main() {
 
   testWidgets('starts on Browse and switches tabs', (tester) async {
     await pumpApp(tester);
-    expect(find.text('Browser coming in M1'), findsOneWidget);
+    expect(find.text('Where are you reading today?'), findsOneWidget);
 
     await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
-    expect(find.text('Nothing here yet'), findsOneWidget);
+    expect(find.text('Browsing'), findsOneWidget);
 
     await tester.tap(find.text('More'));
     await tester.pumpAndSettle();

@@ -33,3 +33,11 @@ Android WebView keeps one cookie store per app process. The original plan cleare
 - The engine receives its per-page config through a `__NF_CONFIG__` global that it deletes at boot (see ARCHITECTURE.md, Bridge protocol).
 - A Dart test reads `engine/src/protocol.ts` and fails if the Dart mirror's version, names, limits or message types drift.
 - TypeScript 7, esbuild, Vitest with happy-dom, Playwright (Chromium). Bundle size budget (60 KB) is enforced by `engine/build.mjs`.
+
+## D10 — M1 browser choices (2026-12-04)
+- **`flutter_inappwebview` 6.2.0-beta.3, pinned.** The last stable (6.1.5, Oct 2024) does not build with Android Gradle Plugin 9 (its Android module uses `proguard-android.txt`). The beta fixes that. Upgrade to the next stable release when it ships, and re-check that the package is still maintained before M3; if it is not, the fallback is `webview_flutter` plus a small native plugin for document-start scripts.
+- **Only the active tab's WebView widget is built.** Other tabs keep their page natively through `InAppWebViewKeepAlive`, so switching is instant without stacking ten platform views. Closing a tab destroys its WebView; Undo reloads the page.
+- **Address bar:** bare domains get `https://` (`http://` for localhost and IPs); everything else is a search on DuckDuckGo (no account, no tracking; a search-engine setting comes with the settings screens). Typed `javascript:`, `file:` and `intent:` input is searched, never opened. Inside pages, only web schemes navigate; app links (`intent:`, `market:`, `mailto:`) are blocked for now.
+- **History merging:** visits to the same URL within 30 minutes update one row, so reloads and SPA re-renders do not flood History.
+- **Hand-written providers for Drift rows.** riverpod_generator cannot resolve Drift's generated row types in the same build step, so the two stream providers that return Drift rows are written by hand. Everything else uses code generation.
+- **Not in M1:** handing file downloads to Android's DownloadManager, find in page, and tab thumbnails. They stay in v1 scope and land with M6 polish unless needed earlier.
