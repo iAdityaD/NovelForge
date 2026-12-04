@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The browser loads web pages. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:label="NovelForge"
         android:name="${applicationName}"
