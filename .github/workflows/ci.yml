@@ -55,6 +55,12 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+          # Cache Gradle downloads: cold builds fetch many artifacts from
+          # Maven Central, which can rate-limit (HTTP 429) shared CI runners.
+          cache: gradle
+          cache-dependency-path: |
+            app/android/*.gradle*
+            app/android/gradle/wrapper/gradle-wrapper.properties
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
