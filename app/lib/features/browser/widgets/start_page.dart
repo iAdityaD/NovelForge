@@ -17,7 +17,6 @@ import '../../../ui/components/shortcut_tile.dart';
 import '../../../ui/components/site_icon.dart';
 import '../../../ui/theme/tokens.dart';
 import '../state/home_tools.dart';
-import '../state/recent_sites.dart';
 import 'shortcut_icon.dart';
 
 /// The home page a new tab shows: search pill with the tabs and menu
@@ -254,7 +253,6 @@ class _HomeContent extends ConsumerWidget {
     final colors = theme.colorScheme;
     final shortcuts = ref.watch(shortcutsProvider).value ?? const <Shortcut>[];
     final icons = ref.watch(siteIconsProvider).value ?? const {};
-    final recent = ref.watch(recentSitesProvider).value ?? const <RecentSite>[];
     final reading =
         ref.watch(recentlyReadProvider).value ?? const <ReadingProgressEntry>[];
     final now = DateTime.now();
@@ -321,59 +319,32 @@ class _HomeContent extends ConsumerWidget {
               ),
             ),
           ),
-        if (reading.isNotEmpty) ...[
-          const SectionHeader('Recently read'),
-          for (final entry in reading)
-            _RecentlyReadTile(
-              entry: entry,
-              icon: icons[entry.host],
-              now: now,
-              onTap: () => onReadingTap?.call(entry.chapterUrl),
-            ),
-        ],
-        if (recent.isNotEmpty) ...[
-          SectionHeader(
-            'Recently visited',
-            trailing: IconButton(
-              tooltip: 'History',
-              onPressed: () => context.push(AppRoutes.history),
-              icon: const Icon(Icons.chevron_right_rounded),
+        SectionHeader(
+          'Recently read',
+          trailing: IconButton(
+            tooltip: 'History',
+            onPressed: () => context.push(AppRoutes.history),
+            icon: const Icon(Icons.history_rounded),
+          ),
+        ),
+        if (reading.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Spacing.xl),
+            child: Text(
+              'Series you read show up here with the chapter you are on. '
+              'Other pages are in History.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
             ),
           ),
-          for (final site in recent)
-            ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: Spacing.xl,
-              ),
-              leading: Container(
-                width: 48,
-                height: 48,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: colors.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(Radii.card - 2),
-                ),
-                child: SiteIcon(
-                  host: site.host,
-                  png: icons[site.host],
-                  size: 28,
-                ),
-              ),
-              title: Text(
-                site.title.isEmpty ? site.host : site.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              subtitle: Text(site.host, maxLines: 1),
-              trailing: Text(
-                relativeTime(site.visitedAt, now),
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: colors.onSurfaceVariant,
-                ),
-              ),
-              onTap: () => onSiteTap?.call(site.url),
-            ),
-        ],
+        for (final entry in reading)
+          _RecentlyReadTile(
+            entry: entry,
+            icon: icons[entry.host],
+            now: now,
+            onTap: () => onReadingTap?.call(entry.chapterUrl),
+          ),
       ],
     );
   }

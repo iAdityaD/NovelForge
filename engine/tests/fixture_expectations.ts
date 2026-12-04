@@ -23,12 +23,20 @@ export interface FixtureExpectation {
   readonly pendingCount?: number;
   readonly unsupported?: 'canvas';
   readonly minParagraphs?: number;
+  /** The page has next / previous chapter buttons but no links. */
+  readonly nextClick?: boolean;
+  readonly prevClick?: boolean;
+  /** Split chapters: every part URL in order, and the 1-based current part. */
+  readonly parts?: readonly string[];
+  readonly partCurrent?: number;
   /** Title pages: series name, cover URL, chapter count and newest chapter. */
   readonly title?: {
     readonly name: string;
     readonly coverUrl?: string;
     readonly chapterCount: number;
     readonly newestChapter?: string;
+    readonly listPages?: readonly string[];
+    readonly tags?: readonly string[];
   };
   /** Legacy smoke fixtures: expected bridge messages. */
   readonly messages?: ReadonlyArray<{ readonly type: string }>;
@@ -94,6 +102,22 @@ export function checkAnalysis(analysis: PageAnalysis, expected: FixtureExpectati
     if (expected.title.newestChapter !== undefined) {
       expect(analysis.title?.chapters[0]?.url, 'newest chapter').toBe(expected.title.newestChapter);
     }
+  }
+  if (expected.nextClick !== undefined) expect(nav?.nextClick ?? false, 'next button').toBe(expected.nextClick);
+  if (expected.prevClick !== undefined) expect(nav?.prevClick ?? false, 'prev button').toBe(expected.prevClick);
+  if (expected.parts !== undefined) {
+    expect(extraction?.pagination?.urls, 'parts').toEqual(expected.parts);
+    expect(extraction?.pagination?.current, 'current part').toBe(expected.partCurrent);
+  } else if (expected.kind === 'chapter_images') {
+    expect(extraction?.pagination, 'no parts').toBeUndefined();
+  }
+  if (expected.title !== undefined) {
+    expect(analysis.title?.tags ?? [], 'tags').toEqual(expected.title.tags ?? []);
+  }
+  if (expected.title?.listPages !== undefined) {
+    expect(analysis.title?.listPages, 'list pages').toEqual(expected.title.listPages);
+  } else if (expected.title !== undefined) {
+    expect(analysis.title?.listPages, 'no list pages').toBeUndefined();
   }
   if (expected.minParagraphs !== undefined) {
     expect(analysis.text?.paragraphCount ?? 0, 'paragraphs').toBeGreaterThanOrEqual(expected.minParagraphs);

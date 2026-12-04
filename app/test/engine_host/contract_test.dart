@@ -44,5 +44,48 @@ void main() {
     expect(analysis.title!.coverUrl, endsWith('moon-river.webp'));
     expect(analysis.title!.chapters, hasLength(12));
     expect(analysis.title!.chapters.first.number, 12);
+    expect(analysis.title!.tags, ['Fantasy', 'Romance']);
+  });
+
+  test('split chapter sample carries its parts (v4)', () {
+    final parsed = parseEngineMessage(
+      load('split_chapter_analyzed.json'),
+      expectedNonce: nonce,
+    );
+    final parts = (parsed! as PageAnalyzed).analysis.extraction!.parts!;
+    expect(parts.current, 2);
+    expect(parts.urls, hasLength(5));
+    expect(parts.urls.first, endsWith('chapter-12?page=1'));
+  });
+
+  test('button-only navigation sample (v4)', () {
+    final parsed = parseEngineMessage(
+      load('button_nav_analyzed.json'),
+      expectedNonce: nonce,
+    );
+    final extraction = (parsed! as PageAnalyzed).analysis.extraction!;
+    expect(extraction.next, isNull);
+    expect(extraction.nextClick, isTrue);
+    expect(extraction.prevClick, isTrue);
+  });
+
+  test('series with chapter list pages sample (v4)', () {
+    final parsed = parseEngineMessage(
+      load('paged_title_analyzed.json'),
+      expectedNonce: nonce,
+    );
+    final title = (parsed! as PageAnalyzed).analysis.title!;
+    expect(title.listPages, hasLength(2));
+  });
+
+  test('parts and list pages on another site are refused', () {
+    final raw = load('split_chapter_analyzed.json')! as Map<String, Object?>;
+    final payload = raw['payload']! as Map<String, Object?>;
+    final extraction = payload['extraction']! as Map<String, Object?>;
+    final pagination = extraction['pagination']! as Map<String, Object?>;
+    final urls = [...pagination['urls']! as List<Object?>]
+      ..[3] = 'https://evil.test/collect';
+    pagination['urls'] = urls;
+    expect(parseEngineMessage(raw, expectedNonce: nonce), isNull);
   });
 }

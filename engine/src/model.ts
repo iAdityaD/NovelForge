@@ -1,5 +1,7 @@
 /** Normalized results of analysing a page (ARCHITECTURE.md, Normalized models). */
 
+import type { Pagination } from './extract/nav/pagination';
+
 export type PageKind = 'chapter_images' | 'chapter_text' | 'title_details' | 'listing' | 'other';
 
 export const PAGE_KINDS: readonly PageKind[] = [
@@ -43,6 +45,9 @@ export interface ChapterNavigation {
   readonly next?: NavLink;
   readonly prev?: NavLink;
   readonly chapterList?: NavLink;
+  /** No next link, but a next button the engine can press. */
+  readonly nextClick?: true;
+  readonly prevClick?: true;
 }
 
 export interface ChapterExtraction {
@@ -54,6 +59,8 @@ export interface ChapterExtraction {
   /** Images in the container whose real URL is not known yet (lazy loading). */
   readonly pendingCount: number;
   readonly nav: ChapterNavigation;
+  /** The chapter is split over several pages (each with some images). */
+  readonly pagination?: Pagination;
   readonly containerSelector?: string;
   readonly unsupportedReason?: 'canvas';
 }
@@ -76,6 +83,10 @@ export interface TitleInfo {
   readonly coverUrl?: string;
   /** Newest first. */
   readonly chapters: readonly TitleChapter[];
+  /** Other pages of the chapter list, in order (page 2 onwards). */
+  readonly listPages?: readonly string[];
+  /** Genres and tags linked from the series page. */
+  readonly tags?: readonly string[];
 }
 
 export interface PageAnalysis {

@@ -65,4 +65,20 @@ describe('bridge contract samples', () => {
     expect(analysis.title).toBeDefined();
     check('title_analyzed.json', createMessage('PAGE_ANALYZED', nonce, toPageAnalyzedPayload(analysis, 1)));
   });
+
+  it('PAGE_ANALYZED for a chapter split over pages (v4)', () => {
+    const analysis = analyse('chapter-split-pages');
+    expect(analysis.extraction?.pagination).toBeDefined();
+    check('split_chapter_analyzed.json', createMessage('PAGE_ANALYZED', nonce, toPageAnalyzedPayload(analysis, 1)));
+  });
+
+  it('PAGE_ANALYZED for a chapter with buttons only (v4)', () => {
+    const analysis = analyse('nav-buttons-only');
+    check('button_nav_analyzed.json', createMessage('PAGE_ANALYZED', nonce, toPageAnalyzedPayload(analysis, 1)));
+  });
+
+  it('PAGE_ANALYZED for a series with chapter list pages (v4)', () => {
+    const analysis = analyse('title-details-paged');
+    check('paged_title_analyzed.json', createMessage('PAGE_ANALYZED', nonce, toPageAnalyzedPayload(analysis, 1)));
+  });
 });

@@ -5,7 +5,8 @@ import { describeSignals, scoreKinds, toConfidences, topKind, type PageFeatures 
 import { extractImages } from './extract/images/extract_images';
 import { parseChapterNumber } from './extract/meta/chapter_number';
 import { readMetadata } from './extract/meta/metadata';
-import { findNavigation } from './extract/nav/navigation';
+import { collectPageLinks, findNavigation } from './extract/nav/navigation';
+import { findPagination } from './extract/nav/pagination';
 import { extractText, findMainTextBlock, statsOf } from './extract/text/text_extraction';
 import { extractTitleInfo } from './extract/title/title_info';
 import { withoutQuery } from './util/url';
@@ -36,7 +37,21 @@ function countThumbnailLinks(document: Document): number {
 export function analyzePage(document: Document, pageUrl: string, now: () => number = () => Date.now()): PageAnalysis {
   const started = now();
   const images = extractImages(document, pageUrl);
-  const nav = findNavigation(document, pageUrl);
+  const foundNav = findNavigation(document, pageUrl);
+  const pagination = findPagination(collectPageLinks(document, document.baseURI || pageUrl), pageUrl, {
+    maxPages: 500,
+    rejectChapterNumbers: true,
+  });
+  // On a page that is split in parts, "next" links and buttons are often
+  // the next part, not the next chapter.
+  const partUrls = new Set(pagination?.urls ?? []);
+  const nav = pagination
+    ? {
+        ...(foundNav.next && !partUrls.has(foundNav.next.url) ? { next: foundNav.next } : {}),
+        ...(foundNav.prev && !partUrls.has(foundNav.prev.url) ? { prev: foundNav.prev } : {}),
+        ...(foundNav.chapterList ? { chapterList: foundNav.chapterList } : {}),
+      }
+    : foundNav;
   const metadata = readMetadata(document, pageUrl);
   const textBlock = findMainTextBlock(document);
   const textStats = textBlock ? statsOf(textBlock) : { textLength: 0, paragraphCount: 0, linkDensity: 0 };
@@ -72,12 +87,16 @@ export function analyzePage(document: Document, pageUrl: string, now: () => numb
       dropped: images.dropped,
       pendingCount: images.pendingCount,
       nav,
+      ...(pagination ? { pagination } : {}),
       ...(images.containerSelector ? { containerSelector: images.containerSelector } : {}),
       ...(unsupported ? { unsupportedReason: 'canvas' as const } : {}),
     };
   }
   const text = kind === 'chapter_text' ? extractText(document) : null;
-  const title = kind === 'title_details' ? extractTitleInfo(document, pageUrl, metadata.titleName) : undefined;
+  const titleInfo = kind === 'title_details' ? extractTitleInfo(document, pageUrl, metadata.titleName) : undefined;
+  const listPages = pagination?.urls.filter((_, index) => index + 1 !== pagination.current).slice(0, 100);
+  const title =
+    titleInfo && listPages && listPages.length > 0 ? { ...titleInfo, listPages } : titleInfo;
 
   return {
     url: pageUrl,

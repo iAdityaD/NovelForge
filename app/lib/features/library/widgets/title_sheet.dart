@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/format/relative_time.dart';
 import '../../../core/library/library_status.dart';
+import '../../../core/library/translated_language.dart';
 import '../../../core/navigation/library_hooks.dart';
 import '../../../data/db/app_database.dart';
 import '../../../data/repositories/library_repository.dart';
@@ -12,6 +13,7 @@ import '../../../data/repositories/reading_progress_repository.dart';
 import '../../../ui/components/section_header.dart';
 import '../../../ui/theme/tokens.dart';
 import '../state/chapter_states.dart';
+import 'library_entry_sheet.dart';
 import 'title_cover.dart';
 
 /// A library title: cover, site, last read, status, Continue, the series
@@ -84,7 +86,11 @@ class _TitleSheet extends ConsumerWidget {
     final progress =
         ref.watch(hostProgressProvider(title.host)).value ??
         const <String, ReadingProgressEntry>{};
-    final states = chapterStates(chapters, progress);
+    final states = chapterStates(
+      chapters,
+      progress,
+      readThroughUrl: title.readThroughUrl,
+    );
     final target = continueTarget(title, chapters, states);
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
@@ -134,39 +140,64 @@ class _TitleSheet extends ConsumerWidget {
                     const SizedBox(height: Spacing.sm),
                     Text(
                       lastRead == null
-                          ? 'Not started'
+                          ? (title.readThroughUrl != null &&
+                                    title.lastChapterLabel.isNotEmpty
+                                ? 'Read up to ${title.lastChapterLabel}'
+                                : 'Not started')
                           : '${title.lastChapterLabel.isEmpty ? 'Read' : title.lastChapterLabel}'
                                 ' · page ${title.lastPageIndex + 1} of '
                                 '${title.lastPageCount} · '
                                 '${relativeTime(lastRead, DateTime.now())}',
                       style: theme.textTheme.bodyMedium,
                     ),
+                    if (_detailsLine(title) case final details?) ...[
+                      const SizedBox(height: Spacing.xs),
+                      Text(
+                        details,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: Spacing.sm),
-                    MenuAnchor(
-                      builder: (context, controller, _) =>
-                          FilledButton.tonalIcon(
-                            onPressed: () => controller.isOpen
-                                ? controller.close()
-                                : controller.open(),
-                            icon: const Icon(Icons.expand_more_rounded),
-                            label: Text(status.label),
+                    Row(
+                      children: [
+                        MenuAnchor(
+                          builder: (context, controller, _) =>
+                              FilledButton.tonalIcon(
+                                onPressed: () => controller.isOpen
+                                    ? controller.close()
+                                    : controller.open(),
+                                icon: const Icon(Icons.expand_more_rounded),
+                                label: Text(status.label),
+                              ),
+                          menuChildren: [
+                            for (final option in LibraryStatus.values)
+                              MenuItemButton(
+                                leadingIcon: Icon(
+                                  option == status
+                                      ? Icons.check_rounded
+                                      : Icons.circle_outlined,
+                                  size: 18,
+                                ),
+                                onPressed: () => unawaited(
+                                  ref
+                                      .read(libraryRepositoryProvider)
+                                      .setStatus(titleId, option),
+                                ),
+                                child: Text(option.label),
+                              ),
+                          ],
+                        ),
+                        IconButton(
+                          tooltip: 'Edit entry',
+                          onPressed: () => unawaited(
+                            showLibraryEntrySheet(context, titleId: titleId),
                           ),
-                      menuChildren: [
-                        for (final option in LibraryStatus.values)
-                          MenuItemButton(
-                            leadingIcon: Icon(
-                              option == status
-                                  ? Icons.check_rounded
-                                  : Icons.circle_outlined,
-                              size: 18,
-                            ),
-                            onPressed: () => unawaited(
-                              ref
-                                  .read(libraryRepositoryProvider)
-                                  .setStatus(titleId, option),
-                            ),
-                            child: Text(option.label),
-                          ),
+                          icon: const Icon(Icons.tune_rounded),
+                        ),
                       ],
                     ),
                   ],
@@ -242,6 +273,19 @@ class _TitleSheet extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// Score, language, start date and tags, when the user set any.
+String? _detailsLine(LibraryTitle title) {
+  final parts = [
+    if (title.score case final score?) '★ $score/10',
+    if (TranslatedLanguage.fromCode(title.language) case final language?)
+      language.label,
+    if (title.startedOn case final started?)
+      'Started ${started.day}/${started.month}/${started.year}',
+    ...decodeTags(title.tags),
+  ];
+  return parts.isEmpty ? null : parts.join(' · ');
 }
 
 class _ChapterRow extends StatelessWidget {

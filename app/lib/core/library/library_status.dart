@@ -3,7 +3,8 @@ enum LibraryStatus {
   reading('reading', 'Reading'),
   paused('paused', 'Paused'),
   plan('plan', 'Plan to read'),
-  completed('completed', 'Completed');
+  completed('completed', 'Completed'),
+  dropped('dropped', 'Dropped');
 
   const LibraryStatus(this.wireName, this.label);
 

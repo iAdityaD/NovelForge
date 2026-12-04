@@ -1,5 +1,5 @@
 {
-  "v": 3,
+  "v": 4,
   "type": "PAGE_ANALYZED",
   "tabNonce": "contract-nonce-0123456789",
   "payload": {
@@ -81,6 +81,10 @@
           "label": "Chapter 1",
           "number": 1
         }
+      ],
+      "tags": [
+        "Fantasy",
+        "Romance"
       ]
     },
     "timingMs": 0

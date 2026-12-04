@@ -25,7 +25,7 @@ Browser (root)
 │   ├── Shortcuts grid (user-added sites and tools, + tile) → Shortcuts editor sheet
 │   │   └── On your home (remove badges, hold and drag to reorder) · Tools ·
 │   │       Sites you visit (from history) · search by site name or address
-│   ├── Recently read (continue in the reader) · Recently visited (→ History)
+│   ├── Recently read (series only; continue in the reader; History button)
 │   ├── Status tabs: Home · Reading · Paused · Plan · Completed   [M4.5]
 │   └── Library cover grid with last chapter          [M4.5]
 ├── Web page with top header: back · forward (only when possible) ·
@@ -34,8 +34,9 @@ Browser (root)
 │   │   (rows: site icon, title, domain, ↖ arrow fills the field)   [M4.5: Library]
 │   ├── Reader chip (auto reader mode on) or reader toggle → Chapter sheet → Reader (M4)
 │   ├── Page menu: reload/share/bookmark/copy · show reader mode · open tabs ·
-│   │   open in external browser · desktop site · On <site>: auto reader mode ·
-│   │   Browser: auto reader mode, ad-blocker [M5], redirects [M5] ·
+│   │   open in external browser · desktop site · On <site>: auto reader mode,
+│   │   ad-blocker, blocked on this page · Browser: auto reader mode,
+│   │   ad-blocker and redirects (settings screen) ·
 │   │   new tab · new private tab · Menu · Clear history · Clear cache and site data
 │   └── Title sheet (M4.5): cover, last read, status, Chapters, Continue
 ├── Tab switcher (full screen grid; normal / private sections)
@@ -64,8 +65,14 @@ The site icons on shortcuts are the favicons the WebView already loaded while br
 
 ### Page menu (⋮)
 - Draggable sheet: site header, quick row (Reload/Stop · Share · Bookmark · Copy link), then Show reader mode (with "24 pages found"), Open tabs (count), Open in external browser, Desktop site.
-- Sections: *On <site>* (auto reader mode; ad-blocker in M5) · *Browser* (auto reader mode; ad-blocker and blocked links, redirect allow/block list: M5) · *More* (new tab, new private tab, Menu) · *Clear* (browsing history with Undo; cache and site data after a confirm dialog).
+- Sections: *On <site>* (auto reader mode; ad-blocker switch, which reloads the page; "Blocked on this page" with a count) · *Browser* (auto reader mode; recently read limit; "Ad-blocker and redirects" opens its screen) · *More* (new tab, new private tab, Menu) · *Clear* (browsing history with Undo; cache and site data after a confirm dialog).
 - Switches apply in place; other rows close the sheet.
+
+### Ad-blocker (M5)
+- **Blocked on this page** (bottom sheet): redirects and new windows first, each with its reason and an *Allow* button; then requests, newest first (host, type, path; long-press copies the URL). Clears when the page changes.
+- **Blocked redirect**: a snackbar "Blocked a redirect to x" / "Blocked a new window to x" with *Allow*, which remembers the site pair and continues there.
+- **Ad-blocker screen**: switches for blocking ads and trackers and for stopping redirects; the filter lists (EasyList, EasyPrivacy) with when each was updated and "Update lists now"; the sites where the user turned it off, each with ✕ to turn it back on; a row to the redirects screen.
+- **Redirects screen**: allowed and blocked site pairs; each row's menu can switch it or forget it.
 
 ### Element picker ("Fix this page")
 - Step header: 1 Content → 2 Next (optional) → 3 Previous (optional) → Save.
@@ -74,22 +81,25 @@ The site icons on shortcuts are the favicons the WebView already loaded while br
 
 ### Reader
 - Opens from the reader toggle, the Reader chip, "Open reader" in the page menu or the engine details sheet, a "Recently read" row, or on its own when auto reader mode is on for the site and the engine is sure (≥ 0.8). It opens on its own once per page; after closing it, the chip stays.
-- Immersive: system bars hidden, controls hidden until a center tap.
-- Top controls: back, title + chapter label, settings. Bottom controls: previous chapter, page slider (right-to-left in Paged RTL), "12 / 42", next chapter.
-- Modes: **Vertical** (one long strip; pages sized from the engine's width/height until each loads, so resume lands on the right page), **Paged**, **Paged RTL**. The mode is remembered per site. Pinch to zoom.
-- Tap zones: paged uses left/right thirds (swapped in RTL); vertical uses top/bottom thirds to scroll by most of a screen. The center third toggles the controls.
-- Settings sheet: reading mode, background (black, gray, white), open original page. Later: fit, brightness, keep screen on, volume keys.
+- Immersive: system bars hidden. Controls show when a chapter opens and hide by the "Hide controls" setting (never / on move / on first move, the default / on load); a center tap toggles them.
+- Overlay: top has back, a chapter pill (opens the series' chapter list from the library) and previous / next chapter. Bottom has a page pill "12 / 42 ▾" (opens a Go-to-page slider) and round buttons for the library, settings and auto-scroll (play/pause). A thin progress line runs along the bottom.
+- Styles: **Long strip** (pages sized from the engine's width/height until each loads, so resume lands on the right page; gap 0–5 px; zoom 50–200% of the screen width, sideways scroll above 100%), **Single page** and **Double page** (spreads of two). Pages turn left-to-right, right-to-left or vertically.
+- Tap zones: Default (thirds across for pages, down for the strip), None, L shaped, Kindle-ish (left quarter back), Edge (narrow sides). Right-to-left flips them. Pinch and double-tap zoom can be turned off; double-tap delays single taps by the system double-tap time.
+- Auto-scroll: 60 px/s × play speed in the strip, a page every 6 s ÷ speed in page styles; a drag stops it. "Auto-scroll when a chapter opens" starts it in the strip.
+- **Reader settings sheet**: tabs **This series** and **Default** (series settings win; until the user changes one, a series follows the defaults, and "Use defaults" clears them). Style, direction, gap, progress line, next chapter automatically (off, 1–5 s), hide controls, play speed, zoom, tap zones, background, orientation (portrait / landscape / follow the phone), auto-scroll on open, pinch and double-tap zoom, open original page. Changes apply live. A site's older reading mode still applies when neither is set.
+- Next chapter automatically: at the end of a chapter a "Next in N" button counts down next to "Hide".
 - Next/previous load in the tab itself; the reader shows "Loading chapter…" until the engine finds the new chapter's pages (25 s, then "Open page"). A redirect the user did not ask for never replaces the chapter.
 - End of chapter: card with *Next chapter* (primary), *Previous*, *Back to page*.
 - Errors per page: placeholder with Retry and "Open original page".
 - Text chapters keep the chapter sheet for now; the reader shows image chapters.
 
 ### Recently read (home)
-- Up to the limit set in the page menu (5, 10, 20 or 50; default 10), one row per title: site icon, title, "Chapter · page N of M · time ago", a thin progress bar and a play icon. Tapping loads the chapter and opens the reader as soon as its pages are found. "Clear recently read" in the page menu, with Undo. Private tabs record nothing.
+- Only series: chapters opened in the reader, or chapter pages of a named series the engine is sure about (opened in a normal tab). Plain pages, home pages and listings are only in History (the History button on the section header). Up to the limit set in the page menu (5, 10, 20 or 50; default 10), one row per title: site icon, title, "Chapter · page N of M · time ago", a thin progress bar and a play icon. Tapping loads the chapter and opens the reader as soon as its pages are found. "Clear recently read" in the page menu, with Undo. Private tabs record nothing.
 
 ### Library (home tabs)
-- The home page has swipeable tabs without borders: **Home**, **Reading**, **Paused**, **Plan**, **Completed**. Each status tab is a cover grid with the last chapter and time under each cover and a thin progress bar; empty tabs say how titles get there.
-- **Add to library**: on a series page the floating chip reads "Add to library · N chapters", then "In library · N chapters" (opens the title sheet). The reader's top bar has an add button. Reading done before adding still counts.
+- The home page has swipeable tabs without borders: **Home**, **Reading**, **Paused**, **Plan**, **Completed**, **Dropped**. Each status tab is a cover grid with the last chapter and time under each cover and a thin progress bar; empty tabs say how titles get there.
+- **Series bar**: on a series page a floating bar has **Add to library** (then the folder name, which opens the title sheet) and **Read first** (oldest chapter) or **Continue Episode N** (from the library or reading progress on the site). The reader has an add button too. Reading done before adding still counts.
+- **Add to library sheet**: cover, name and site; **Migrate** (move a library title from another site here, keeping folder, score, tags and progress by chapter number); Folder (Reading, Paused, Plan, Completed, Dropped); Translated language (None, English, Japanese, Korean, Other ▾); Progress (None, Mark all read, Read up to… ▾); Started (None, Today, Yesterday, Select date); Score (None, 1–10); Tags (from the page's genre links, removable, plus Add tag with suggestions); a sticky "Add to Reading" button. The title sheet's tune button opens the same sheet to edit.
 - **Title sheet** (bottom sheet): cover, name, site, last read ("Episode 110 · page 1 of 42 · just now"), status menu, **Continue** (resume the started chapter, else the next one), **Chapters** (opens the series page), the stored chapter list with read / next / page badges, and Remove with Undo.
 - Search has a Library tab. Private tabs never add to or update the library.
 

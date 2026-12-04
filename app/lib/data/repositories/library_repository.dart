@@ -2,14 +2,88 @@ import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../core/library/library_draft.dart';
 import '../../core/library/library_status.dart';
 import '../db/app_database.dart';
 import '../db/database_provider.dart';
 
+export '../../core/library/library_draft.dart';
+
 part 'library_repository.g.dart';
 
-/// A chapter link from a series page, as the library stores it.
-typedef LibraryChapterInput = ({String url, String label, double? number});
+/// How far the user says they got, from the add-to-library sheet.
+sealed class ProgressChoice {
+  const ProgressChoice();
+}
+
+/// Leave progress as the reader recorded it.
+class ProgressUnchanged extends ProgressChoice {
+  const ProgressUnchanged();
+}
+
+/// Nothing marked as read.
+class ProgressNone extends ProgressChoice {
+  const ProgressNone();
+}
+
+/// Read up to and including [chapterUrl] (the newest one for "Mark as
+/// read").
+class ProgressReadThrough extends ProgressChoice {
+  const ProgressReadThrough(this.chapterUrl);
+  final String chapterUrl;
+}
+
+/// What the add-to-library sheet sets besides the series itself.
+typedef LibraryDetails = ({
+  LibraryStatus status,
+  String? language,
+  int? score,
+  DateTime? startedOn,
+  List<String> tags,
+  ProgressChoice progress,
+});
+
+/// Tags as stored: newline-separated, trimmed, no duplicates (case
+/// ignored), at most 30.
+String encodeTags(Iterable<String> tags) {
+  final seen = <String>{};
+  return [
+    for (final tag in tags.map((tag) => tag.trim()))
+      if (tag.isNotEmpty && tag.length <= 40 && seen.add(tag.toLowerCase()))
+        tag,
+  ].take(30).join('\n');
+}
+
+List<String> decodeTags(String stored) => [
+  for (final tag in stored.split('\n'))
+    if (tag.trim().isNotEmpty) tag.trim(),
+];
+
+/// Chapters of several list pages as one list: each URL once, numbered
+/// chapters newest first, unnumbered ones after them in page order.
+List<LibraryChapterInput> mergeChapterInputs(
+  List<List<LibraryChapterInput>> lists,
+) {
+  final seen = <String>{};
+  final numbered = <(LibraryChapterInput, int)>[];
+  final unnumbered = <LibraryChapterInput>[];
+  for (final list in lists) {
+    for (final chapter in list) {
+      if (!seen.add(chapter.url)) continue;
+      if (chapter.number == null) {
+        unnumbered.add(chapter);
+      } else {
+        numbered.add((chapter, numbered.length));
+      }
+    }
+  }
+  // List.sort is not stable: ties keep their order through the position.
+  numbered.sort((a, b) {
+    final byNumber = b.$1.number!.compareTo(a.$1.number!);
+    return byNumber != 0 ? byNumber : a.$2.compareTo(b.$2);
+  });
+  return [for (final (chapter, _) in numbered) chapter, ...unnumbered];
+}
 
 /// What the reader knows about the chapter being read.
 typedef ChapterReading = ({
@@ -234,6 +308,7 @@ class LibraryRepository {
     required String pageUrl,
     required List<LibraryChapterInput> chapters,
     String? coverUrl,
+    bool keepMissing = false,
   }) async {
     final title = await _byKey(libraryTitleKey(host, name));
     if (title == null) return;
@@ -242,16 +317,33 @@ class LibraryRepository {
       chapters,
       titleUrl: pageUrl,
       coverUrl: coverUrl,
+      keepMissing: keepMissing,
     );
   }
 
   /// Stores the series page's chapter list (newest first) for [titleId].
+  /// With [keepMissing] (some list pages could not be read) chapters
+  /// stored before and not in [chapters] stay.
   Future<void> replaceChapters(
     int titleId,
-    List<LibraryChapterInput> chapters, {
+    List<LibraryChapterInput> given, {
     String? titleUrl,
     String? coverUrl,
+    bool keepMissing = false,
   }) => _db.transaction(() async {
+    var chapters = given;
+    if (keepMissing) {
+      final stored = await (_db.select(
+        _db.libraryChapters,
+      )..where((row) => row.titleId.equals(titleId))).get();
+      chapters = mergeChapterInputs([
+        given,
+        [
+          for (final row in stored)
+            (url: row.url, label: row.label, number: row.number),
+        ],
+      ]);
+    }
     await (_db.update(
       _db.libraryTitles,
     )..where((row) => row.id.equals(titleId))).write(
@@ -279,6 +371,152 @@ class LibraryRepository {
       ], mode: InsertMode.insertOrReplace),
     );
   });
+
+  /// Adds [draft] with [details], or updates the entry it already has.
+  /// Returns the title id.
+  Future<int> save(LibraryDraft draft, LibraryDetails details) =>
+      _db.transaction(() async {
+        final id = await add(
+          name: draft.name,
+          host: draft.host,
+          titleUrl: draft.titleUrl,
+          coverUrl: draft.coverUrl,
+          coverReferer: draft.coverReferer,
+          status: details.status,
+        );
+        if (draft.chapters.isNotEmpty) {
+          await replaceChapters(id, draft.chapters, keepMissing: true);
+        }
+        await setDetails(id, details);
+        return id;
+      });
+
+  /// Sets the sheet's fields on title [id].
+  Future<void> setDetails(int id, LibraryDetails details) =>
+      _db.transaction(() async {
+        final title = await (_db.select(
+          _db.libraryTitles,
+        )..where((row) => row.id.equals(id))).getSingleOrNull();
+        if (title == null) return;
+        var progress = const LibraryTitlesCompanion();
+        switch (details.progress) {
+          case ProgressUnchanged():
+            break;
+          case ProgressNone():
+            progress = LibraryTitlesCompanion(
+              readThroughUrl: const Value(null),
+              // Progress that only came from the sheet goes with it.
+              lastChapterUrl: title.lastReadAt == null
+                  ? const Value(null)
+                  : const Value.absent(),
+              lastChapterLabel: title.lastReadAt == null
+                  ? const Value('')
+                  : const Value.absent(),
+              lastChapterNumber: title.lastReadAt == null
+                  ? const Value(null)
+                  : const Value.absent(),
+              lastPageCount: title.lastReadAt == null
+                  ? const Value(0)
+                  : const Value.absent(),
+            );
+          case ProgressReadThrough(:final chapterUrl):
+            final chapter =
+                await (_db.select(_db.libraryChapters)..where(
+                      (row) =>
+                          row.titleId.equals(id) & row.url.equals(chapterUrl),
+                    ))
+                    .getSingleOrNull();
+            progress = LibraryTitlesCompanion(
+              readThroughUrl: Value(chapterUrl),
+              // The chapter counts as finished: Continue goes past it.
+              lastChapterUrl: Value(chapterUrl),
+              lastChapterLabel: Value(chapter?.label ?? ''),
+              lastChapterNumber: Value(chapter?.number),
+              lastPageIndex: const Value(0),
+              lastPageCount: const Value(1),
+              nextChapterUrl: const Value(null),
+            );
+        }
+        await (_db.update(
+          _db.libraryTitles,
+        )..where((row) => row.id.equals(id))).write(
+          progress.copyWith(
+            status: Value(details.status.wireName),
+            language: Value(details.language),
+            score: Value(details.score),
+            startedOn: Value(details.startedOn),
+            tags: Value(encodeTags(details.tags)),
+            updatedAt: Value(_clock()),
+          ),
+        );
+      });
+
+  /// Moves library title [fromId] to the series in [draft] (another site
+  /// or a new address), keeping status, score, tags and dates. Progress
+  /// carries over by chapter number. Returns the title id; an entry the
+  /// draft already had is merged into it.
+  Future<int> migrate(int fromId, LibraryDraft draft) =>
+      _db.transaction(() async {
+        final from = await (_db.select(
+          _db.libraryTitles,
+        )..where((row) => row.id.equals(fromId))).getSingleOrNull();
+        if (from == null) throw StateError('No library title $fromId');
+        final key = libraryTitleKey(draft.host, draft.name);
+        final existing = await _byKey(key);
+        if (existing != null && existing.id != fromId) {
+          await (_db.delete(
+            _db.libraryTitles,
+          )..where((row) => row.id.equals(existing.id))).go();
+        }
+        LibraryChapterInput? match;
+        final number = from.lastChapterNumber;
+        if (number != null) {
+          for (final chapter in draft.chapters) {
+            if (chapter.number == number) match = chapter;
+          }
+        }
+        final finished =
+            from.lastPageCount > 0 &&
+            from.lastPageIndex >= from.lastPageCount - 1;
+        await (_db.update(
+          _db.libraryTitles,
+        )..where((row) => row.id.equals(fromId))).write(
+          LibraryTitlesCompanion(
+            titleKey: Value(key),
+            name: Value(draft.name),
+            host: Value(draft.host),
+            titleUrl: Value(draft.titleUrl),
+            coverUrl: Value(draft.coverUrl ?? from.coverUrl),
+            coverReferer: Value(
+              draft.coverUrl == null ? from.coverReferer : draft.coverReferer,
+            ),
+            lastChapterUrl: Value(match?.url),
+            readThroughUrl: Value(match != null && finished ? match.url : null),
+            nextChapterUrl: const Value(null),
+            tags: Value(encodeTags([...decodeTags(from.tags), ...draft.tags])),
+            updatedAt: Value(_clock()),
+          ),
+        );
+        await (_db.delete(
+          _db.libraryChapters,
+        )..where((row) => row.titleId.equals(fromId))).go();
+        if (draft.chapters.isNotEmpty) {
+          await replaceChapters(fromId, draft.chapters);
+        }
+        return fromId;
+      });
+
+  /// Every tag used in the library, for suggestions.
+  Future<List<String>> knownTags() async {
+    final rows = await _db.select(_db.libraryTitles).get();
+    final tags = <String, String>{};
+    for (final row in rows) {
+      for (final tag in decodeTags(row.tags)) {
+        tags.putIfAbsent(tag.toLowerCase(), () => tag);
+      }
+    }
+    return tags.values.toList()..sort();
+  }
 
   Stream<List<LibraryChapter>> watchChapters(int titleId) =>
       (_db.select(_db.libraryChapters)

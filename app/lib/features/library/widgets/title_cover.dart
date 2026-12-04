@@ -10,15 +10,33 @@ import '../../../ui/theme/tokens.dart';
 /// A title's cover, loaded with the site's session like reader pages, or a
 /// tinted tile with the title's initials until a series page gave one.
 class TitleCover extends ConsumerWidget {
-  const TitleCover({required this.title, this.width = 112, super.key});
+  TitleCover({required LibraryTitle title, this.width = 112, super.key})
+    : name = title.name,
+      host = title.host,
+      coverUrl = title.coverUrl,
+      referer =
+          title.coverReferer ?? title.titleUrl ?? 'https://${title.host}/';
 
-  final LibraryTitle title;
+  /// A series not in the library yet.
+  const TitleCover.of({
+    required this.name,
+    required this.host,
+    required this.coverUrl,
+    required this.referer,
+    this.width = 112,
+    super.key,
+  });
+
+  final String name;
+  final String host;
+  final String? coverUrl;
+  final String referer;
   final double width;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final cover = title.coverUrl;
-    final fallback = _Monogram(name: title.name, host: title.host);
+    final cover = coverUrl;
+    final fallback = _Monogram(name: name, host: host);
     final radius = BorderRadius.circular(Radii.card - 4);
     if (cover == null) return ClipRRect(borderRadius: radius, child: fallback);
     final dpr = MediaQuery.devicePixelRatioOf(context);
@@ -28,10 +46,7 @@ class TitleCover extends ConsumerWidget {
         image: ResizeImage(
           ChapterPageImage(
             url: cover,
-            referer:
-                title.coverReferer ??
-                title.titleUrl ??
-                'https://${title.host}/',
+            referer: referer,
             fetch: ref.watch(pageImageFetcherProvider),
           ),
           width: (width * dpr).round(),

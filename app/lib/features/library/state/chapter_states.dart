@@ -21,14 +21,29 @@ bool isFinished(ReadingProgressEntry entry) =>
 /// States for [chapters] (newest first, as stored) from the reading
 /// progress on the site. "Next" is the oldest unread chapter after the
 /// newest chapter the user opened, or the first chapter if none.
+///
+/// Chapters at or below [readThroughUrl] (marked as read in the
+/// add-to-library sheet) count as read unless the reader saved progress
+/// for them.
 Map<String, ChapterState> chapterStates(
   List<LibraryChapter> chapters,
-  Map<String, ReadingProgressEntry> progress,
-) {
+  Map<String, ReadingProgressEntry> progress, {
+  String? readThroughUrl,
+}) {
   final states = <String, ChapterState>{};
   var newestOpened = -1;
+  var readThrough = chapters.length;
+  if (readThroughUrl != null) {
+    final index = chapters.indexWhere((c) => c.url == readThroughUrl);
+    if (index >= 0) readThrough = index;
+  }
   for (var i = 0; i < chapters.length; i++) {
     final entry = progress[chapters[i].url];
+    if (entry == null && i >= readThrough) {
+      states[chapters[i].url] = ChapterState.read;
+      if (newestOpened == -1) newestOpened = i;
+      continue;
+    }
     if (entry == null) {
       states[chapters[i].url] = ChapterState.unread;
       continue;

@@ -8,9 +8,9 @@ import '../../../core/url/address_input.dart';
 import '../../../data/repositories/bookmark_repository.dart';
 import '../../../data/repositories/browser_settings_repository.dart';
 import '../../../data/repositories/library_repository.dart';
+import '../../../engine_host/adblock/blocked_log.dart';
 import '../../../ui/components/section_header.dart';
 import '../../../ui/components/sheet_header.dart';
-import '../../../ui/components/soon_row.dart';
 import '../../../ui/components/tinted_icon.dart';
 import '../../../ui/theme/tokens.dart';
 import '../state/bookmark_status.dart';
@@ -31,6 +31,8 @@ enum PageAction {
   addToLibrary,
   openInLibrary,
   recentReadLimit,
+  blockedList,
+  adBlockSettings,
   clearHistory,
   clearRecentlyRead,
   clearSiteData,
@@ -97,6 +99,11 @@ class _PageSheet extends ConsumerWidget {
     final globalAutoReader = ref.watch(autoReaderProvider).value ?? true;
     final siteAutoReader = ref.watch(effectiveAutoReaderProvider(host));
     final siteOverride = ref.watch(siteAutoReaderProvider(host)).value;
+    final globalAdBlock = ref.watch(adBlockProvider).value ?? true;
+    final siteAdBlock = ref.watch(siteAdBlockProvider(host)).value ?? true;
+    final blocked = ref.watch(
+      blockedLogProvider.select((logs) => logs[tab.id]),
+    );
     void pop(PageAction action) => Navigator.pop(context, action);
 
     return ListView(
@@ -246,6 +253,47 @@ class _PageSheet extends ConsumerWidget {
             ),
           ),
         ),
+        SwitchListTile(
+          secondary: const TintedIcon(
+            Icons.shield_outlined,
+            tint: IconTint.secondary,
+          ),
+          title: const Text('Ad-blocker'),
+          subtitle: Text(
+            !globalAdBlock
+                ? 'Off for every site'
+                : siteAdBlock
+                ? 'Blocking ads and trackers here'
+                : 'Off on this site',
+          ),
+          value: globalAdBlock && siteAdBlock,
+          // Turning it back on clears the override; the page reloads so the
+          // change applies to everything on it.
+          onChanged: globalAdBlock
+              ? (value) {
+                  unawaited(
+                    settings.setSiteAdBlock(
+                      host,
+                      enabled: value ? null : false,
+                    ),
+                  );
+                  pop(PageAction.reload);
+                }
+              : null,
+        ),
+        ListTile(
+          leading: const TintedIcon(
+            Icons.filter_alt_outlined,
+            tint: IconTint.secondary,
+          ),
+          title: const Text('Blocked on this page'),
+          subtitle: Text(_blockedSummary(blocked)),
+          trailing: Text(
+            '${blocked?.total ?? 0}',
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+          onTap: () => pop(PageAction.blockedList),
+        ),
         const SectionHeader('Browser'),
         SwitchListTile(
           secondary: const TintedIcon(Icons.auto_awesome_rounded),
@@ -268,15 +316,15 @@ class _PageSheet extends ConsumerWidget {
           ),
           onTap: () => pop(PageAction.recentReadLimit),
         ),
-        const SoonRow(
-          icon: Icons.block_rounded,
-          tint: IconTint.secondary,
-          title: 'Ad-blocker and blocked links',
-        ),
-        const SoonRow(
-          icon: Icons.alt_route_rounded,
-          tint: IconTint.secondary,
-          title: 'Allowed and blocked redirects',
+        ListTile(
+          leading: const TintedIcon(
+            Icons.block_rounded,
+            tint: IconTint.secondary,
+          ),
+          title: const Text('Ad-blocker and redirects'),
+          subtitle: Text(globalAdBlock ? 'On' : 'Off'),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: () => pop(PageAction.adBlockSettings),
         ),
         const SectionHeader('More'),
         ListTile(
@@ -328,4 +376,16 @@ class _PageSheet extends ConsumerWidget {
       ],
     );
   }
+}
+
+String _blockedSummary(TabBlockLog? log) {
+  if (log == null || log.total == 0) return 'Nothing so far';
+  final parts = [
+    if (log.requestCount > 0)
+      '${log.requestCount} ${log.requestCount == 1 ? 'request' : 'requests'}',
+    if (log.navigations.isNotEmpty)
+      '${log.navigations.length} '
+          '${log.navigations.length == 1 ? 'redirect' : 'redirects'}',
+  ];
+  return parts.join(' · ');
 }

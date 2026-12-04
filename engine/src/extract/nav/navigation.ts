@@ -5,6 +5,7 @@ import { signatureOf } from '../../dom/elements';
 import { toAbsoluteUrl, withoutHash } from '../../util/url';
 import { parseChapterNumberFromUrl, parseChapterNumber } from '../meta/chapter_number';
 import { CHAPTER_LIST_PATTERN, NEXT_ARROWS, NEXT_WORDS, PREV_ARROWS, PREV_WORDS } from './lexicon';
+import type { PageLink } from './pagination';
 
 export interface LinkFacts {
   readonly url: string;
@@ -154,6 +155,72 @@ function findChapterList(links: readonly LinkFacts[], pageUrl: string, exclude: 
   return best;
 }
 
+/**
+ * Links and `<select>` options with their text, for page-number detection.
+ * Options whose value is not a URL are left out.
+ */
+export function collectPageLinks(document: Document, base: string): PageLink[] {
+  const links: PageLink[] = [];
+  document.querySelectorAll('a[href]').forEach((element) => {
+    const href = element.getAttribute('href') ?? '';
+    if (href.startsWith('#') || /^\s*javascript:/i.test(href)) return;
+    const url = toAbsoluteUrl(href, base);
+    if (url !== null) links.push({ url, text: normalise(element.textContent ?? '') });
+  });
+  document.querySelectorAll('select option').forEach((option) => {
+    const value = option.getAttribute('value') ?? '';
+    if (!/\/|https?:|^\?/.test(value)) return;
+    const url = toAbsoluteUrl(value, base);
+    if (url !== null) links.push({ url, text: normalise(option.textContent ?? '') });
+  });
+  return links;
+}
+
+const BUTTON_SELECTOR =
+  'button, [role="button"], a[href^="#"], a[href^="javascript:"], a:not([href]), [onclick]';
+
+/** Pure score of a control without a URL (a button) as next or previous. */
+export function scoreNavButton(text: string, signature: string, direction: Direction): number {
+  const words = direction === 'next' ? NEXT_WORDS : PREV_WORDS;
+  const arrows = direction === 'next' ? NEXT_ARROWS : PREV_ARROWS;
+  let score = textScore(text, words, arrows);
+  if (direction === 'next' ? /(?:^|[\s_-])next/.test(signature) : /(?:^|[\s_-])prev/.test(signature)) {
+    score += 2;
+  }
+  // "Next page" is page navigation, not the next chapter.
+  if (/\bpage\b/.test(text)) score -= 3;
+  return score;
+}
+
+/**
+ * The page's own next / previous chapter control when it has no link (a
+ * button run by the site's script), or null. Used to press it for the
+ * user from the reader.
+ */
+export function findNavButton(document: Document, direction: Direction): HTMLElement | null {
+  let best: HTMLElement | null = null;
+  let bestScore = 0;
+  document.querySelectorAll(BUTTON_SELECTOR).forEach((element) => {
+    if (!(element instanceof HTMLElement)) return;
+    if (element.hasAttribute('disabled') || element.getAttribute('aria-disabled') === 'true') return;
+    if (/(?:^|[\s_-])disabled(?:$|[\s_-])/.test(element.className.toString())) return;
+    const text = normalise(
+      [element.textContent ?? '', element.getAttribute('aria-label') ?? '', element.getAttribute('title') ?? '']
+        .filter((part) => part.trim() !== '')
+        .join(' '),
+    );
+    if (text.length > 40) return;
+    const parent = element.parentElement;
+    const signature = `${signatureOf(element)} ${parent ? signatureOf(parent) : ''}`;
+    const score = scoreNavButton(text, signature, direction);
+    if (score >= 3 && score > bestScore) {
+      bestScore = score;
+      best = element;
+    }
+  });
+  return best;
+}
+
 export function findNavigation(document: Document, pageUrl: string): ChapterNavigation {
   const base = document.baseURI || pageUrl;
   const links = [...collectLinks(document, base), ...selectOptionLinks(document, base)];
@@ -161,9 +228,13 @@ export function findNavigation(document: Document, pageUrl: string): ChapterNavi
   const prev = pickBest(links, 'prev', pageUrl);
   const exclude = [next?.url, prev?.url].filter((url): url is string => url !== undefined);
   const chapterList = findChapterList(links, pageUrl, exclude);
+  const nextClick = next === undefined && findNavButton(document, 'next') !== null;
+  const prevClick = prev === undefined && findNavButton(document, 'prev') !== null;
   return {
     ...(next ? { next } : {}),
     ...(prev && prev.url !== next?.url ? { prev } : {}),
     ...(chapterList ? { chapterList } : {}),
+    ...(nextClick ? { nextClick: true } : {}),
+    ...(prevClick ? { prevClick: true } : {}),
   };
 }

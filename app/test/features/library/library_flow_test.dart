@@ -70,27 +70,55 @@ void main() {
       );
     await letDatabaseFinish();
 
-    await tester.tap(find.text('Add to library · 2 chapters'));
+    expect(find.text('Read first'), findsOneWidget);
+    await tester.tap(find.text('Add to library'));
     await letDatabaseFinish();
-    expect(find.text('In library · 2 chapters'), findsOneWidget);
-    final reading = await tester.runAsync(
-      () => container
-          .read(libraryRepositoryProvider)
-          .watchByStatus(LibraryStatus.reading)
-          .first,
-    );
-    expect(reading!.single.name, 'Moon River');
 
-    // The chip now opens the title sheet with the chapter list.
-    ScaffoldMessenger.of(tester.element(find.text('In library · 2 chapters')))
+    // The add sheet: folder, score, a tag, then save.
+    expect(find.text('Translated language'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Plan'));
+    await tester.pump();
+    final sheetList = find
+        .descendant(
+          of: find.byType(BottomSheet),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    final eight = find.widgetWithText(ChoiceChip, '8');
+    await tester.scrollUntilVisible(eight, 120, scrollable: sheetList);
+    await tester.pumpAndSettle();
+    await tester.tap(eight);
+    await tester.pump();
+    final addTag = find.text('Add tag');
+    await tester.scrollUntilVisible(addTag, 120, scrollable: sheetList);
+    await tester.pumpAndSettle();
+    await tester.tap(addTag);
+    await letDatabaseFinish();
+    await tester.enterText(find.byType(TextField), 'Slow burn');
+    await tester.tap(find.widgetWithText(TextButton, 'Add'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add to Plan'));
+    await letDatabaseFinish();
+
+    final library = container.read(libraryRepositoryProvider);
+    final planned = await tester.runAsync(
+      () => library.watchByStatus(LibraryStatus.plan).first,
+    );
+    expect(planned!.single.name, 'Moon River');
+    expect(planned.single.score, 8);
+    expect(decodeTags(planned.single.tags), ['Slow burn']);
+
+    // The bar now opens the title sheet with the chapter list.
+    ScaffoldMessenger.of(tester.element(find.text(LibraryStatus.plan.label)))
         .hideCurrentSnackBar();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('In library · 2 chapters'));
+    await tester.tap(find.text(LibraryStatus.plan.label));
     await letDatabaseFinish();
     expect(find.text('2 chapters'), findsOneWidget);
     expect(find.text('Not started'), findsOneWidget);
+    expect(find.textContaining('★ 8/10'), findsOneWidget);
 
-    await tester.tap(find.text(LibraryStatus.reading.label));
+    await tester.tap(find.text(LibraryStatus.plan.label).last);
     await tester.pumpAndSettle();
     await tester.tap(find.text(LibraryStatus.completed.label).last);
     await letDatabaseFinish();

@@ -5,7 +5,7 @@
  * mirror in app/lib/engine_host/bridge/ and bump PROTOCOL_VERSION in both.
  */
 
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 
 /** Name of the flutter_inappwebview JavaScript handler the engine posts to. */
 export const HANDLER_NAME = 'nf';
@@ -22,6 +22,10 @@ export const LIMITS = {
   maxSignals: 64,
   maxApiNameLength: 64,
   maxChapters: 2000,
+  maxChapterParts: 500,
+  maxListPages: 100,
+  maxTitleTags: 20,
+  maxTagLength: 40,
 } as const;
 
 export type MessageType =
@@ -43,9 +47,15 @@ export interface EngineConfig {
 }
 
 /** Commands the app can send through the API function. */
-export type EngineCommand = 'analyze' | 'devOverlayOn' | 'devOverlayOff';
+export type EngineCommand = 'analyze' | 'devOverlayOn' | 'devOverlayOff' | 'clickNext' | 'clickPrev';
 
-export const ENGINE_COMMANDS: readonly EngineCommand[] = ['analyze', 'devOverlayOn', 'devOverlayOff'];
+export const ENGINE_COMMANDS: readonly EngineCommand[] = [
+  'analyze',
+  'devOverlayOn',
+  'devOverlayOff',
+  'clickNext',
+  'clickPrev',
+];
 
 export interface ReadyPayload {
   readonly engineVersion: string;
@@ -98,7 +108,18 @@ export interface WireExtraction {
   readonly next?: WireNavLink;
   readonly prev?: WireNavLink;
   readonly chapterList?: WireNavLink;
+  /** v4: no next/previous link, but a button the `clickNext`/`clickPrev` commands press. */
+  readonly nextClick?: boolean;
+  readonly prevClick?: boolean;
+  /** v4: the chapter is split over several pages; urls[0] is page 1. */
+  readonly pagination?: WirePagination;
   readonly unsupportedReason?: 'canvas';
+}
+
+export interface WirePagination {
+  /** 1-based page the analysis ran on. */
+  readonly current: number;
+  readonly urls: readonly string[];
 }
 
 export interface WireTitleChapter {
@@ -112,6 +133,10 @@ export interface WireTitle {
   readonly name: string;
   readonly coverUrl?: string;
   readonly chapters: readonly WireTitleChapter[];
+  /** v4: the other pages of the chapter list, in order. */
+  readonly listPages?: readonly string[];
+  /** v4: genres and tags of the series (≤ maxTitleTags, each ≤ 40 chars). */
+  readonly tags?: readonly string[];
 }
 
 export interface PageAnalyzedPayload {

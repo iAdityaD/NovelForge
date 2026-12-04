@@ -117,7 +117,52 @@ NavLink? _navLink(Object? value) {
   );
 }
 
-ChapterExtraction _extraction(Object? value) {
+/// A URL on the same site as [pageUrl]; the app may load these on its own
+/// (chapter parts, chapter list pages), so a page cannot point elsewhere.
+String _sameSiteUrl(Object? value, String pageUrl) {
+  final text = _webUrl(value);
+  if (_siteOf(Uri.parse(text).host) != _siteOf(Uri.parse(pageUrl).host)) {
+    throw const _Invalid();
+  }
+  return text;
+}
+
+String _siteOf(String host) {
+  final labels = host.toLowerCase().split('.');
+  if (labels.length <= 2) return labels.join('.');
+  final take =
+      labels.last.length == 2 &&
+          const {
+            'co',
+            'com',
+            'net',
+            'org',
+            'gov',
+            'edu',
+            'ac',
+          }.contains(labels[labels.length - 2])
+      ? 3
+      : 2;
+  return labels.sublist(labels.length - take).join('.');
+}
+
+ChapterParts? _parts(Object? value, String pageUrl) {
+  if (value == null) return null;
+  final map = _map(value);
+  final urls = [
+    for (final url in _list(map['urls'], EngineLimits.maxChapterParts))
+      _sameSiteUrl(url, pageUrl),
+  ];
+  if (urls.length < 2) throw const _Invalid();
+  return ChapterParts(
+    current: _int(map['current'], min: 1, max: urls.length),
+    urls: urls,
+  );
+}
+
+bool _flag(Object? value) => value == null ? false : _bool(value);
+
+ChapterExtraction _extraction(Object? value, String pageUrl) {
   final map = _map(value);
   final pages = [
     for (final entry in _list(map['pages'], EngineLimits.maxImages))
@@ -157,13 +202,17 @@ ChapterExtraction _extraction(Object? value) {
     next: _navLink(map['next']),
     prev: _navLink(map['prev']),
     chapterList: _navLink(map['chapterList']),
+    nextClick: _flag(map['nextClick']),
+    prevClick: _flag(map['prevClick']),
+    parts: _parts(map['pagination'], pageUrl),
     unsupportedReason: unsupported as String?,
   );
 }
 
-TitleInfo _title(Object? value) {
+TitleInfo _title(Object? value, String pageUrl) {
   final map = _map(value);
   final cover = map['coverUrl'];
+  final listPages = map['listPages'];
   return TitleInfo(
     name: _string(map['name']),
     coverUrl: cover == null ? null : _webUrl(cover),
@@ -181,6 +230,18 @@ TitleInfo _title(Object? value) {
           );
         }(),
     ],
+    listPages: listPages == null
+        ? const []
+        : [
+            for (final url in _list(listPages, EngineLimits.maxListPages))
+              _sameSiteUrl(url, pageUrl),
+          ],
+    tags: map['tags'] == null
+        ? const []
+        : [
+            for (final tag in _list(map['tags'], EngineLimits.maxTitleTags))
+              _string(tag, max: EngineLimits.maxTagLength).trim(),
+          ],
   );
 }
 
@@ -197,8 +258,9 @@ PageAnalysis _analysis(Map<String, Object?> payload) {
   final extraction = payload['extraction'];
   final paragraphs = payload['textParagraphs'];
   final title = payload['title'];
+  final url = _webUrl(payload['url']);
   return PageAnalysis(
-    url: _webUrl(payload['url']),
+    url: url,
     seq: _int(payload['seq']),
     kind: kind,
     confidence: confidence,
@@ -206,9 +268,9 @@ PageAnalysis _analysis(Map<String, Object?> payload) {
       for (final signal in _list(payload['signals'], EngineLimits.maxSignals))
         _string(signal),
     ],
-    extraction: extraction == null ? null : _extraction(extraction),
+    extraction: extraction == null ? null : _extraction(extraction, url),
     textParagraphs: paragraphs == null ? null : _int(paragraphs),
-    title: title == null ? null : _title(title),
+    title: title == null ? null : _title(title, url),
     timingMs: _number(payload['timingMs'], max: 60000),
   );
 }
@@ -230,12 +292,15 @@ EngineMessage? parseEngineMessage(
         url: _string(payload['url'], max: EngineLimits.maxUrlLength),
       ),
       'PAGE_ANALYZED' => PageAnalyzed(_analysis(payload)),
-      'EXTRACTION_UPDATED' => ExtractionUpdated(
-        url: _webUrl(payload['url']),
-        seq: _int(payload['seq']),
-        extraction: _extraction(payload['extraction']),
-        timingMs: _number(payload['timingMs'], max: 60000),
-      ),
+      'EXTRACTION_UPDATED' => () {
+        final url = _webUrl(payload['url']);
+        return ExtractionUpdated(
+          url: url,
+          seq: _int(payload['seq']),
+          extraction: _extraction(payload['extraction'], url),
+          timingMs: _number(payload['timingMs'], max: 60000),
+        );
+      }(),
       'ENGINE_ERROR' => EngineError(
         message: _string(payload['message']),
         stage: _string(payload['stage'], max: 64),

@@ -16,6 +16,8 @@ class BrowserSettingsRepository {
   static const String autoReaderKey = 'auto_reader';
   static const String recentReadLimitKey = 'recent_read_limit';
   static const String readerBackgroundKey = 'reader_background';
+  static const String adBlockKey = 'ad_block';
+  static const String blockRedirectsKey = 'block_redirects';
 
   /// Choices for the "Recently read" limit.
   static const List<int> recentReadLimits = [5, 10, 20, 50];
@@ -65,6 +67,52 @@ class BrowserSettingsRepository {
             .into(_db.sitePrefs)
             .insert(
               SitePrefsCompanion.insert(host: host, readingMode: Value(mode)),
+            );
+      }
+    });
+  }
+
+  Stream<bool> _watchSwitch(String key) =>
+      _watchValue(key).map((value) => value == null || value == 'true');
+
+  /// The ad-blocker for every site. On by default.
+  Stream<bool> watchAdBlock() => _watchSwitch(adBlockKey);
+
+  Future<void> setAdBlock({required bool enabled}) =>
+      _setValue(adBlockKey, '$enabled');
+
+  /// Whether redirects and new windows to other sites are stopped unless
+  /// the user allowed them. On by default.
+  Stream<bool> watchBlockRedirects() => _watchSwitch(blockRedirectsKey);
+
+  Future<void> setBlockRedirects({required bool enabled}) =>
+      _setValue(blockRedirectsKey, '$enabled');
+
+  /// Ad-blocker override for [host], or null to follow the global switch.
+  Stream<bool?> watchSiteAdBlock(String host) =>
+      (_db.select(_db.sitePrefs)..where((pref) => pref.host.equals(host)))
+          .watchSingleOrNull()
+          .map((row) => row?.adBlock);
+
+  /// Hosts where the user turned the ad-blocker off.
+  Stream<Set<String>> watchAdBlockOffHosts() =>
+      (_db.select(_db.sitePrefs)..where((pref) => pref.adBlock.equals(false)))
+          .watch()
+          .map((rows) => {for (final row in rows) row.host});
+
+  /// Sets or clears (null) the ad-blocker override for [host].
+  Future<void> setSiteAdBlock(String host, {required bool? enabled}) async {
+    if (host.isEmpty) return;
+    await _db.transaction(() async {
+      final updated =
+          await (_db.update(_db.sitePrefs)
+                ..where((pref) => pref.host.equals(host)))
+              .write(SitePrefsCompanion(adBlock: Value(enabled)));
+      if (updated == 0 && enabled != null) {
+        await _db
+            .into(_db.sitePrefs)
+            .insert(
+              SitePrefsCompanion.insert(host: host, adBlock: Value(enabled)),
             );
       }
     });
@@ -128,6 +176,27 @@ final recentReadLimitProvider = StreamProvider<int>(
 /// Reader background name, or null for the default.
 final readerBackgroundProvider = StreamProvider<String?>(
   (ref) => ref.watch(browserSettingsRepositoryProvider).watchReaderBackground(),
+);
+
+/// Global ad-blocker switch.
+final adBlockProvider = StreamProvider<bool>(
+  (ref) => ref.watch(browserSettingsRepositoryProvider).watchAdBlock(),
+);
+
+/// Global "Block redirects to other sites" switch.
+final blockRedirectsProvider = StreamProvider<bool>(
+  (ref) => ref.watch(browserSettingsRepositoryProvider).watchBlockRedirects(),
+);
+
+/// Hosts where the user turned the ad-blocker off.
+final adBlockOffHostsProvider = StreamProvider<Set<String>>(
+  (ref) => ref.watch(browserSettingsRepositoryProvider).watchAdBlockOffHosts(),
+);
+
+/// Per-site ad-blocker override, by host.
+final siteAdBlockProvider = StreamProvider.autoDispose.family<bool?, String>(
+  (ref, host) =>
+      ref.watch(browserSettingsRepositoryProvider).watchSiteAdBlock(host),
 );
 
 /// Per-site "Auto reader mode" override, by host.

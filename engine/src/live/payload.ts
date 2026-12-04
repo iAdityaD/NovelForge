@@ -34,6 +34,11 @@ export function toWireExtraction(extraction: ChapterExtraction): WireExtraction 
   const next = wireNav(extraction.nav.next);
   const prev = wireNav(extraction.nav.prev);
   const chapterList = wireNav(extraction.nav.chapterList);
+  const parts = extraction.pagination;
+  const pagination =
+    parts && parts.urls.length <= LIMITS.maxChapterParts && parts.urls.every(fitsUrl)
+      ? { current: parts.current, urls: [...parts.urls] }
+      : undefined;
   return {
     ...(extraction.titleName ? { titleName: clampString(extraction.titleName) } : {}),
     ...(extraction.chapterLabel ? { chapterLabel: clampString(extraction.chapterLabel) } : {}),
@@ -45,6 +50,9 @@ export function toWireExtraction(extraction: ChapterExtraction): WireExtraction 
     ...(next ? { next } : {}),
     ...(prev ? { prev } : {}),
     ...(chapterList ? { chapterList } : {}),
+    ...(extraction.nav.nextClick ? { nextClick: true } : {}),
+    ...(extraction.nav.prevClick ? { prevClick: true } : {}),
+    ...(pagination ? { pagination } : {}),
     ...(extraction.unsupportedReason ? { unsupportedReason: extraction.unsupportedReason } : {}),
   };
 }
@@ -62,6 +70,16 @@ export function toWireTitle(title: TitleInfo): WireTitle {
         label: clampString(chapter.label),
         ...(chapter.number !== undefined ? { number: chapter.number } : {}),
       })),
+    ...(title.listPages && title.listPages.length > 0
+      ? { listPages: title.listPages.filter(fitsUrl).slice(0, LIMITS.maxListPages) }
+      : {}),
+    ...(title.tags && title.tags.length > 0
+      ? {
+          tags: title.tags
+            .filter((tag) => tag.length <= LIMITS.maxTagLength)
+            .slice(0, LIMITS.maxTitleTags),
+        }
+      : {}),
   };
 }
 
@@ -94,13 +112,21 @@ export function fingerprintOf(analysis: PageAnalysis): string {
       String(extraction.dropped.length),
       extraction.nav.next?.url ?? '',
       extraction.nav.prev?.url ?? '',
+      `${extraction.nav.nextClick ? 'n' : ''}${extraction.nav.prevClick ? 'p' : ''}`,
+      extraction.pagination?.urls.length.toString() ?? '',
       extraction.titleName ?? '',
       extraction.chapterLabel ?? '',
     );
   }
   if (analysis.text) parts.push(String(analysis.text.paragraphCount));
   if (analysis.title) {
-    parts.push(analysis.title.name, analysis.title.coverUrl ?? '', String(analysis.title.chapters.length));
+    parts.push(
+      analysis.title.name,
+      analysis.title.coverUrl ?? '',
+      String(analysis.title.chapters.length),
+      String(analysis.title.listPages?.length ?? 0),
+      (analysis.title.tags ?? []).join(','),
+    );
   }
   return parts.join('\u0000');
 }

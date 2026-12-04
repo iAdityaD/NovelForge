@@ -7,17 +7,24 @@ import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/library/library_status.dart';
 import '../../core/navigation/library_hooks.dart';
 import '../../core/navigation/open_url_request.dart';
 import '../../core/navigation/reader_request.dart';
 import '../../core/navigation/routes.dart';
 import '../../core/url/address_input.dart';
+import '../../data/db/app_database.dart';
+import '../../data/repositories/ad_block_repository.dart';
 import '../../data/repositories/browser_settings_repository.dart';
 import '../../data/repositories/history_repository.dart';
 import '../../data/repositories/library_repository.dart';
 import '../../data/repositories/reading_progress_repository.dart';
+import '../../engine_host/adblock/ad_blocker.dart';
+import '../../engine_host/adblock/blocked_log.dart';
+import '../../engine_host/adblock/site_domain.dart';
 import '../../engine_host/bridge/engine_models.dart';
 import '../../engine_host/engine_results.dart';
+import '../../engine_host/page_analyzer.dart';
 import '../../engine_host/reader_offer.dart';
 import '../../ui/theme/app_theme.dart';
 import '../../ui/theme/tokens.dart';
@@ -25,10 +32,13 @@ import 'screens/address_screen.dart';
 import 'screens/tab_switcher_screen.dart';
 import 'state/browser_tab.dart';
 import 'state/desktop_mode.dart';
+import 'state/full_chapter_list.dart';
+import 'state/series_action.dart';
 import 'state/site_data.dart';
 import 'state/tabs_controller.dart';
 import 'state/web_view_registry.dart';
 import 'state/web_views_enabled.dart';
+import 'widgets/blocked_sheet.dart';
 import 'widgets/browser_header.dart';
 import 'widgets/chapter_sheet.dart';
 import 'widgets/home_menu_sheet.dart';
@@ -75,6 +85,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await _tabs.restoreSession();
       _consumeOpenUrlRequest();
+      unawaited(_startAdBlocker());
     });
   }
 
@@ -172,6 +183,16 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
         _showEngineDetails(tab);
       case PageAction.recentReadLimit:
         await _setRecentReadLimit();
+      case PageAction.blockedList:
+        ref.read(blockedLogProvider.notifier).flush();
+        await showBlockedSheet(
+          context,
+          tabId: tab.id,
+          host: displayHost(tab.url),
+          onAllow: (navigation) => unawaited(_allowNavigation(tab, navigation)),
+        );
+      case PageAction.adBlockSettings:
+        await context.push(AppRoutes.adBlocker);
       case PageAction.clearRecentlyRead:
         await _clearRecentlyRead();
       case PageAction.clearHistory:
@@ -292,6 +313,21 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     final host = displayHost(tab.url);
     final title = _titlePageInfo(state);
     String? name;
+    final hooks = ref.read(libraryHooksProvider);
+    if (title != null && hooks != null) {
+      final pageUrl = state!.analysis!.url;
+      final saved = await hooks.addTitle(context, (
+        name: title.name,
+        host: host,
+        titleUrl: pageUrl,
+        coverUrl: title.coverUrl,
+        coverReferer: pageUrl,
+        chapters: _chapterInputs(title),
+        tags: title.tags,
+      ));
+      if (saved != null) _loadFullChapterList(tab, pageUrl, title);
+      return;
+    }
     if (title != null) {
       name = title.name;
       final id = await library.add(
@@ -301,7 +337,12 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
         coverUrl: title.coverUrl,
         coverReferer: state.analysis!.url,
       );
-      await library.replaceChapters(id, _chapterInputs(title));
+      await library.replaceChapters(
+        id,
+        _chapterInputs(title),
+        keepMissing: title.listPages.isNotEmpty,
+      );
+      _loadFullChapterList(tab, state.analysis!.url, title);
     } else {
       final extraction = state?.analysis?.extraction;
       name = extraction?.titleName;
@@ -342,6 +383,12 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
   ) {
     final tabs = ref.read(tabsControllerProvider).tabs;
     for (final entry in next.entries) {
+      _recordOpenedChapter(
+        tabs,
+        entry.key,
+        previous?[entry.key]?.analysis,
+        entry.value.analysis,
+      );
       final title = _titlePageInfo(entry.value);
       if (title == null) continue;
       if (identical(_titlePageInfo(previous?[entry.key]), title)) continue;
@@ -357,9 +404,84 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
               pageUrl: url,
               chapters: _chapterInputs(title),
               coverUrl: title.coverUrl,
+              keepMissing: title.listPages.isNotEmpty,
             ),
       );
+      _loadFullChapterList(tab, url, title);
     }
+  }
+
+  /// A chapter of a named series opened in a normal tab counts for
+  /// "Recently read" even if the reader never opens (D22). Plain pages,
+  /// home pages and listings stay in History only.
+  void _recordOpenedChapter(
+    List<BrowserTab> tabs,
+    String tabId,
+    PageAnalysis? previous,
+    PageAnalysis? analysis,
+  ) {
+    final extraction = analysis?.extraction;
+    if (analysis == null ||
+        extraction == null ||
+        analysis.kind != PageKind.chapterImages ||
+        analysis.kindConfidence < readerConfidentThreshold) {
+      return;
+    }
+    final name = extraction.titleName?.trim() ?? '';
+    if (name.isEmpty || extraction.pages.isEmpty) return;
+    // Once per page load, not on every lazy-image update.
+    if (previous != null &&
+        previous.url == analysis.url &&
+        previous.extraction?.titleName == extraction.titleName) {
+      return;
+    }
+    final tab = tabs.where((tab) => tab.id == tabId).firstOrNull;
+    if (tab == null || tab.isPrivate) return;
+    unawaited(
+      ref
+          .read(readingProgressRepositoryProvider)
+          .recordOpened(
+            chapterUrl: extraction.parts?.urls.first ?? analysis.url,
+            host: displayHost(analysis.url),
+            pageCount: extraction.pages.length,
+            titleName: name,
+            chapterLabel: extraction.chapterLabel ?? '',
+          ),
+    );
+  }
+
+  /// Series whose other chapter-list pages are being read off screen.
+  final Set<String> _listLoads = {};
+
+  /// When a series' chapter list has more pages, reads them all off screen
+  /// and stores the whole list, for titles in the library only.
+  void _loadFullChapterList(BrowserTab tab, String pageUrl, TitleInfo title) {
+    if (title.listPages.isEmpty || tab.isPrivate) return;
+    final host = displayHost(pageUrl);
+    final key = '$host\u0000${title.name}';
+    if (!_listLoads.add(key)) return;
+    final library = ref.read(libraryRepositoryProvider);
+    final analyzer = ref.read(pageAnalyzerProvider);
+    unawaited(() async {
+      try {
+        final entry = await library.watchTitle(host, title.name).first;
+        if (entry == null) return;
+        final full = await fullChapterList(
+          title,
+          analyzer,
+          userAgent: tab.desktopMode ? desktopUserAgent : null,
+        );
+        await library.updateFromTitlePage(
+          host: host,
+          name: title.name,
+          pageUrl: pageUrl,
+          chapters: full.chapters,
+          keepMissing: !full.complete,
+        );
+      } finally {
+        _listLoads.remove(key);
+      }
+    }());
   }
 
   Future<void> _setRecentReadLimit() async {
@@ -457,6 +579,61 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     if (confirmed != true) return;
     await clearCacheAndSiteData();
     _showSnack('Cache and site data cleared');
+  }
+
+  /// Compiles the stored filter lists and fetches missing or old ones,
+  /// unless the user turned the ad-blocker off. Only real WebViews use it.
+  Future<void> _startAdBlocker() async {
+    if (!ref.read(webViewsEnabledProvider)) return;
+    final enabled = await ref
+        .read(browserSettingsRepositoryProvider)
+        .watchAdBlock()
+        .first;
+    if (!enabled || !mounted) return;
+    await ref.read(adBlockerProvider.notifier).start();
+  }
+
+  void _onNavigationBlocked(BrowserTab tab, BlockedNavigation navigation) {
+    if (!mounted) return;
+    final host = displayHost(navigation.to.toString());
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text(
+            navigation.isPopup
+                ? 'Blocked a new window to $host'
+                : 'Blocked a redirect to $host',
+          ),
+          action: SnackBarAction(
+            label: 'Allow',
+            onPressed: () => unawaited(_allowNavigation(tab, navigation)),
+          ),
+        ),
+      );
+  }
+
+  /// Remembers "allow" for this site pair and continues where the page
+  /// wanted to go.
+  Future<void> _allowNavigation(
+    BrowserTab tab,
+    BlockedNavigation navigation,
+  ) async {
+    await ref
+        .read(adBlockRepositoryProvider)
+        .setRedirectRule(
+          siteOf(navigation.from.host),
+          siteOf(navigation.to.host),
+          allow: true,
+        );
+    if (!mounted) return;
+    final url = navigation.to.toString();
+    if (navigation.isPopup) {
+      _tabs.openTab(url: url, isPrivate: tab.isPrivate);
+    } else {
+      _load(tab, url);
+    }
   }
 
   void _showSnack(String message) {
@@ -587,6 +764,8 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
         tab: tab,
         onLinkLongPress: (url) => _onLinkLongPress(tab, url),
         onScrollDelta: _onScrollDelta,
+        onNavigationBlocked: (navigation) =>
+            _onNavigationBlocked(tab, navigation),
       );
     } else {
       page = Center(child: Text(tab.url));
@@ -631,11 +810,13 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
                       bottom: Spacing.lg,
                       child: Center(
                         child: titlePage != null
-                            ? _TitleChip(
+                            ? _SeriesBar(
                                 host: displayHost(tab.url),
                                 title: titlePage,
                                 onAdd: () => _addToLibrary(tab),
                                 onOpen: () => _showLibraryTitle(tab),
+                                onRead: (url) =>
+                                    _openLibraryUrl(url, openReader: true),
                               )
                             : ReaderChipSlot(
                                 offer: offer,
@@ -661,38 +842,77 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
   }
 }
 
-/// On a series page: "Add to library", or "In library" to open its sheet.
-class _TitleChip extends ConsumerWidget {
-  const _TitleChip({
+/// On a series page: "Add to library" (or the folder it is in, to open its
+/// sheet) next to "Read first" / "Continue" (UI_UX.md, Series bar).
+class _SeriesBar extends ConsumerWidget {
+  const _SeriesBar({
     required this.host,
     required this.title,
     required this.onAdd,
     required this.onOpen,
+    required this.onRead,
   });
 
   final String host;
   final TitleInfo title;
   final VoidCallback onAdd;
   final VoidCallback onOpen;
+  final ValueChanged<String> onRead;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final inLibrary =
-        ref.watch(libraryEntryProvider((host: host, name: title.name))).value !=
-        null;
-    final chapters = title.chapters.length;
-    return FloatingActionButton.extended(
-      heroTag: null,
-      onPressed: inLibrary ? onOpen : onAdd,
-      icon: Icon(
-        inLibrary
-            ? Icons.library_add_check_rounded
-            : Icons.library_add_outlined,
-      ),
-      label: Text(
-        inLibrary
-            ? 'In library · $chapters chapters'
-            : 'Add to library · $chapters chapters',
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final entry = ref
+        .watch(libraryEntryProvider((host: host, name: title.name)))
+        .value;
+    final progress =
+        ref.watch(hostProgressProvider(host)).value ??
+        const <String, ReadingProgressEntry>{};
+    final action = seriesAction(
+      chapters: title.chapters,
+      entry: entry,
+      progress: progress,
+    );
+    return Material(
+      elevation: 3,
+      color: colors.surfaceContainerHigh,
+      shadowColor: Colors.black54,
+      borderRadius: BorderRadius.circular(Radii.pill),
+      child: Padding(
+        padding: const EdgeInsets.all(Spacing.xs),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextButton.icon(
+              onPressed: entry != null ? onOpen : onAdd,
+              icon: Icon(
+                entry != null
+                    ? Icons.library_add_check_rounded
+                    : Icons.library_add_outlined,
+              ),
+              label: Text(
+                entry != null
+                    ? LibraryStatus.fromWire(entry.status).label
+                    : 'Add to library',
+              ),
+            ),
+            if (action != null) ...[
+              const SizedBox(width: Spacing.xs),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 200),
+                child: FilledButton(
+                  onPressed: () => onRead(action.url),
+                  child: Text(
+                    action.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

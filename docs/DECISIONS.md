@@ -92,3 +92,32 @@ Sunny asked for the reference app's top header ("when a popup or redirect ad com
 - **Chapter lists come from the series page the user opens**, through the engine's new `title` payload (protocol v3). Opening an added title's series page in a normal tab refreshes its cover and chapters. Nothing is fetched in the background (rule 10); update checks are v2.
 - **The library feature is reached through `LibraryHooks`**, a provider in `core/navigation` that `app.dart` overrides, so `features/browser` shows shelves and the title sheet without importing `features/library` (rule 6). The reader image loader moved to `core/images` so covers reuse it.
 - **Covers** load like reader pages: natively, with the series page as Referer. There is no disk cache yet.
+
+## D19 — Ad-blocker and redirect guard (M5, 2026-12-04)
+- **Filter lists are downloaded, not bundled.** EasyList and EasyPrivacy come from easylist.to on first start and weekly after that, with conditional requests that send nothing about the user. This is the only network call besides page loads (rule 10). The lists are GPL/CC BY-SA, and not shipping them keeps the APK small and avoids redistributing them.
+- **Matching is in Dart for now.** `shouldInterceptRequest` costs a platform round trip per request. The matcher itself takes about 25 µs. The plugin's built-in `contentBlockers` were ruled out: on Android they loop over every rule per request and can re-fetch a resource to learn its type. If the device check shows page loads slowing down, a small native matcher replaces the Dart path (ARCHITECTURE.md).
+- **Pages first (rule 3).** Images are blocked only by rules that name their host. The site's own images and data requests and the engine's chapter image hosts are never blocked. Hiding CSS uses `display:none`, which the engine sees through: it falls back to natural and attribute sizes.
+- **Redirects**: cross-site navigations without a tap, new windows to other sites, and destinations on the lists are stopped with an Allow snackbar. Allowing remembers the site pair, and server redirects and tapped links pass. This is how "the user can go back" from ad redirects without the page getting there first.
+- **Left out on purpose**: scriptlets and procedural hiding rules (they would run list code in pages), `$redirect`/`$csp`/`$removeparam` rules (half-applying them breaks sites), regex rules, and anti-adblock circumvention (rule 11).
+- **Not verified on a device yet**: interception cost, the timing of hiding CSS (ads may flash before load start), and `hasGesture` behaviour on real redirect ads.
+
+## D20 — Split chapters, paged chapter lists and button navigation (protocol v4, 2026-12-04)
+- **Problem**: on some sites a chapter's images are spread over several page URLs (`?page=2`, `/2`), a series' chapter list has several pages, and next/previous are JavaScript buttons with no link. NovelForge read only the first page and its next/previous did nothing.
+- **Engine**: `findPagination` reads numbered page links that stay on the same path and differ only in one number (ENGINE.md §4.1). Chapter pages report `pagination` (all part URLs in order), series pages report `listPages`. When a chapter is paginated, "next" links that point to its own parts are dropped. When there is no next/previous link, the engine reports `nextClick`/`prevClick` and the app can ask it to press the site's own button (`clickNext`/`clickPrev` commands).
+- **App**: the reader loads the other parts off screen with a headless WebView (`PageAnalyzer`, same cookies as the tab) and joins their pages into one chapter, later parts first. A part that fails is counted, never treated as the end (rule 3). Adding or refreshing a series reads every list page the same way and merges the lists; if a page fails, stored chapters stay. Only same-site URLs that the engine reported on the user's own page are loaded (checked in Dart), so this is not crawling.
+- **Next/previous order**: the page's link, then the library's chapter list (by chapter number), then the page's button.
+- **No model**: the problem is following links the page already has, which heuristics do exactly and testably. A Hugging Face model (for example a MarkupLM-class page model) would be 100M+ parameters, slow on a phone and opaque when wrong. ENGINE.md §10's plan stands: a small on-device model is considered only for "page or ad" decisions on uncertain images, once correction data exists.
+
+## D21 — Reader settings, add-to-library sheet and series bar (2026-12-04)
+- **Feature parity, own look.** Built from the user's reference screenshots, in NovelForge's design system (shared `OptionChips` in `ui/components`), names and copy.
+- **Reader settings live in two places**: defaults as JSON in `app_settings`, per-series overrides in `reader_prefs` (schema v7), keyed by the library title key so they work before a title is added. JSON (not columns) because the set of options will keep growing; unknown or broken values fall back field by field. Private tabs keep no series settings.
+- **Hide controls defaults to "on first move"**: controls are visible when a chapter opens, which makes next/previous discoverable.
+- **Double-tap zoom is on by default** even though it delays single taps by the double-tap time; it can be turned off.
+- **Progress from the sheet** is stored as `read_through_url`: chapters at or below it count as read without writing a progress row per chapter. Migrate carries progress over by chapter number.
+- **Tags come from the page** (engine, protocol v4 `title.tags`); no tag lists are shipped.
+
+## D22 — The home page lists series, not sites (2026-12-04)
+- "Recently visited" (the last five sites from history) is gone from the home page: the user expects that space for what they read. History stays one tap away from the "Recently read" header.
+- "Recently read" now also counts chapters of a named series opened in a normal tab without the reader (engine confidence ≥ 0.8). This stores a page-0 position only if none exists; a position saved by the reader is kept and only its time moves. Entries without a series name are never listed.
+- Text (novel) chapters are not tracked yet: the engine does not name their series. To do with the novel reader.
+

@@ -2,6 +2,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'bridge/engine_message.dart';
+import 'bridge/protocol.dart';
 import 'dev_tools/dev_overlay_setting.dart';
 import 'engine_results.dart';
 import 'tab_engine.dart';
@@ -35,6 +36,15 @@ class TabEngines {
     if (message is EngineReady && controller != null && devOverlayEnabled()) {
       engineFor(tabId).setDevOverlay(controller, enabled: true);
     }
+  }
+
+  /// Sends [command] to the engine in [tabId]'s page. False when the tab
+  /// has no WebView.
+  Future<bool> sendCommand(String tabId, EngineCommand command) async {
+    final controller = _controllers[tabId];
+    if (controller == null) return false;
+    await engineFor(tabId).send(controller, command);
+    return true;
   }
 
   void setDevOverlayEverywhere({required bool enabled}) {

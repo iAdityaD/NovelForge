@@ -6,6 +6,10 @@
     "name": "Moon River",
     "coverUrl": "https://cdn.mangasite.test/covers/moon-river.webp",
     "chapterCount": 12,
-    "newestChapter": "https://mangasite.test/series/moon-river/ch-12/"
+    "newestChapter": "https://mangasite.test/series/moon-river/ch-12/",
+    "tags": [
+      "Fantasy",
+      "Romance"
+    ]
   }
 }

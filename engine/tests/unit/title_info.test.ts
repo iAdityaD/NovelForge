@@ -1,6 +1,6 @@
 import { Window } from 'happy-dom';
 import { describe, expect, it } from 'vitest';
-import { coverScore, extractTitleInfo, findChapterLinks } from '../../src/extract/title/title_info';
+import { coverScore, extractTitleInfo, findChapterLinks, findTags, isTagLink } from '../../src/extract/title/title_info';
 
 function documentOf(html: string, url = 'https://site.test/series/x/'): Document {
   const window = new Window({ url });
@@ -47,5 +47,34 @@ describe('title pages', () => {
 
   it('has no title without a name', () => {
     expect(extractTitleInfo(documentOf('<p>nothing</p>'), 'https://site.test/', undefined)).toBeUndefined();
+  });
+});
+
+describe('findTags', () => {
+  const parse = (html: string): Document => documentOf(html, 'https://read.test/manga/hero');
+
+  it('takes genre and tag links of the series, not the site menu', () => {
+    const document = parse(`
+      <nav><a href="/genres/romance">Romance</a></nav>
+      <div class="info">
+        <a href="/genres/action">Action</a>, <a href="/genres/school-life">School Life</a>
+        <a href="/tag/action">action</a> <a href="/browse?genre=drama">Drama</a>
+        <a href="/genres">All genres</a> <a href="https://elsewhere.test/genres/x">X</a>
+      </div>`);
+    expect(findTags(document, 'https://read.test/manga/hero')).toEqual(['Action', 'School Life', 'Drama']);
+  });
+
+  it('gives nothing on a genre directory', () => {
+    const links = Array.from({ length: 30 }, (_, i) => `<a href="/genres/g${i}">Genre ${i}</a>`).join(' ');
+    expect(findTags(parse(`<main>${links}</main>`), 'https://read.test/manga/hero')).toEqual([]);
+  });
+
+  it('recognises single-tag links only', () => {
+    expect(isTagLink('/genres/action')).toBe(true);
+    expect(isTagLink('/manga-tag/isekai/')).toBe(true);
+    expect(isTagLink('/manga-genre/')).toBe(false);
+    expect(isTagLink('/genres')).toBe(false);
+    expect(isTagLink('/search?genre=drama')).toBe(true);
+    expect(isTagLink('/manga/hero/chapter-1')).toBe(false);
   });
 });

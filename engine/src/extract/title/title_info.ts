@@ -113,9 +113,54 @@ export function extractTitleInfo(document: Document, pageUrl: string, titleName:
   const name = titleName ?? document.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
   if (name === '') return undefined;
   const coverUrl = findCover(document, pageUrl, name);
+  const tags = findTags(document, pageUrl);
   return {
     name,
     ...(coverUrl ? { coverUrl } : {}),
     chapters: findChapterLinks(document, pageUrl),
+    ...(tags.length > 0 ? { tags } : {}),
   };
+}
+
+/** Most tags kept from one title page. */
+export const MAX_TITLE_TAGS = 20;
+
+/** A path segment or query key that names a genre or tag listing. */
+const TAG_PATH = /(^|\/|[?&])([a-z]+[-_])?(genres?|tags?|categor(y|ies)|themes?|demographics?)(\/|$|=)/i;
+
+/** Menus list every genre of the site, not this series'. */
+const MENU_AREA = 'nav, header, footer, aside, [role="navigation"], [role="menu"], .menu, .dropdown, .navbar, .sidebar';
+
+/** Whether [path] (path plus query) is a link to one genre or tag. */
+export function isTagLink(path: string): boolean {
+  const match = TAG_PATH.exec(path);
+  if (match === null) return false;
+  // "/genres" alone is the list of all genres; one genre has more after it.
+  const rest = path.slice(match.index + match[0].length).replace(/^[/=]+/, '');
+  return rest.length > 0;
+}
+
+/**
+ * Genre and tag links of the series: same site, pointing at a genre or tag
+ * listing, outside site menus. A page whose "tags" run past the cap is a
+ * genre directory, not a series' tags, and gives none.
+ */
+export function findTags(document: Document, pageUrl: string): string[] {
+  const host = hostOf(pageUrl);
+  const seen = new Set<string>();
+  const tags: string[] = [];
+  for (const anchor of Array.from(document.querySelectorAll('a[href]'))) {
+    if (anchor.closest(MENU_AREA) !== null) continue;
+    const href = toAbsoluteUrl(anchor.getAttribute('href') ?? '', pageUrl);
+    if (!href || hostOf(href) !== host) continue;
+    const url = new URL(href);
+    if (!isTagLink(url.pathname + url.search)) continue;
+    const text = (anchor.textContent ?? '').replace(/\s+/g, ' ').replace(/^[#,\s]+|[,\s]+$/g, '').trim();
+    if (text.length === 0 || text.length > 30) continue;
+    const key = text.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    tags.push(text);
+  }
+  return tags.length > MAX_TITLE_TAGS ? [] : tags;
 }

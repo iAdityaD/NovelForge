@@ -86,6 +86,13 @@ abstract class ChapterExtraction with _$ChapterExtraction {
     NavLink? prev,
     NavLink? chapterList,
 
+    /// No next / previous link, but a button the engine can press (v4).
+    @Default(false) bool nextClick,
+    @Default(false) bool prevClick,
+
+    /// Set when the chapter is split over several pages (v4).
+    ChapterParts? parts,
+
     /// Set when the pages are drawn on canvases the engine cannot read.
     String? unsupportedReason,
   }) = _ChapterExtraction;
@@ -93,6 +100,18 @@ abstract class ChapterExtraction with _$ChapterExtraction {
   const ChapterExtraction._();
 
   int get uncertainCount => pages.where((page) => page.uncertain).length;
+}
+
+/// The pages of a chapter that is split over several page URLs (v4).
+@freezed
+abstract class ChapterParts with _$ChapterParts {
+  const factory ChapterParts({
+    /// 1-based part the analysis ran on.
+    required int current,
+
+    /// Every part in order; urls[0] is part 1. Same site as the chapter.
+    required List<String> urls,
+  }) = _ChapterParts;
 }
 
 /// A chapter link on a title page.
@@ -114,6 +133,12 @@ abstract class TitleInfo with _$TitleInfo {
 
     /// Newest first.
     @Default(<TitleChapterLink>[]) List<TitleChapterLink> chapters,
+
+    /// Other pages of the chapter list, in order (v4). Same site.
+    @Default(<String>[]) List<String> listPages,
+
+    /// Genres and tags linked from the series page (v4).
+    @Default(<String>[]) List<String> tags,
   }) = _TitleInfo;
 }
 
