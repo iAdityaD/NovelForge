@@ -1,0 +1,114 @@
+import 'package:freezed_annotation/freezed_annotation.dart';
+
+part 'engine_models.freezed.dart';
+
+/// What kind of page the engine thinks it is looking at.
+enum PageKind {
+  chapterImages('chapter_images'),
+  chapterText('chapter_text'),
+  titleDetails('title_details'),
+  listing('listing'),
+  other('other');
+
+  const PageKind(this.wireName);
+
+  final String wireName;
+
+  static PageKind? fromWire(Object? value) {
+    for (final kind in values) {
+      if (kind.wireName == value) return kind;
+    }
+    return null;
+  }
+}
+
+/// Why the engine left an image out of the chapter.
+enum DropReason {
+  adContainer('ad_container', 'Inside an ad slot'),
+  adHost('ad_host', 'Ad network image'),
+  adSize('ad_size', 'Standard ad size'),
+  externalLink('external_link', 'Links to another site'),
+  tiny('tiny', 'Too small to be a page'),
+  placeholder('placeholder', 'Placeholder image'),
+  duplicate('duplicate', 'Duplicate of another page');
+
+  const DropReason(this.wireName, this.label);
+
+  final String wireName;
+  final String label;
+
+  static DropReason? fromWire(Object? value) {
+    for (final reason in values) {
+      if (reason.wireName == value) return reason;
+    }
+    return null;
+  }
+}
+
+@freezed
+abstract class ChapterPage with _$ChapterPage {
+  const factory ChapterPage({
+    required int index,
+    required String url,
+    int? width,
+    int? height,
+
+    /// Kept although it does not clearly match the other pages.
+    @Default(false) bool uncertain,
+  }) = _ChapterPage;
+}
+
+@freezed
+abstract class DroppedImage with _$DroppedImage {
+  const factory DroppedImage({
+    required String url,
+    required DropReason reason,
+  }) = _DroppedImage;
+}
+
+@freezed
+abstract class NavLink with _$NavLink {
+  const factory NavLink({required String url, required double confidence}) =
+      _NavLink;
+}
+
+@freezed
+abstract class ChapterExtraction with _$ChapterExtraction {
+  const factory ChapterExtraction({
+    String? titleName,
+    String? chapterLabel,
+    double? chapterNumber,
+    @Default(<ChapterPage>[]) List<ChapterPage> pages,
+    @Default(<DroppedImage>[]) List<DroppedImage> dropped,
+    @Default(0) int pendingCount,
+    @Default(0) int omittedCount,
+    NavLink? next,
+    NavLink? prev,
+    NavLink? chapterList,
+
+    /// Set when the pages are drawn on canvases the engine cannot read.
+    String? unsupportedReason,
+  }) = _ChapterExtraction;
+
+  const ChapterExtraction._();
+
+  int get uncertainCount => pages.where((page) => page.uncertain).length;
+}
+
+@freezed
+abstract class PageAnalysis with _$PageAnalysis {
+  const factory PageAnalysis({
+    required String url,
+    required int seq,
+    required PageKind kind,
+    required Map<PageKind, double> confidence,
+    @Default(<String>[]) List<String> signals,
+    ChapterExtraction? extraction,
+    int? textParagraphs,
+    @Default(0) double timingMs,
+  }) = _PageAnalysis;
+
+  const PageAnalysis._();
+
+  double get kindConfidence => confidence[kind] ?? 0;
+}

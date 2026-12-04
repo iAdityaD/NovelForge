@@ -5,4 +5,5 @@ abstract final class AppRoutes {
   static const history = '/history';
   static const more = '/more';
   static const bookmarks = '/more/bookmarks';
+  static const developer = '/more/developer';
 }

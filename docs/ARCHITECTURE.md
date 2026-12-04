@@ -100,13 +100,14 @@ The built `dist/engine.js` is copied into `app/assets/engine/engine.js` by a bui
 
 - Engine → app via `window.flutter_inappwebview.callHandler('nf', message)`.
 - Every message: `{ v: <protocolVersion>, type, tabNonce, payload }`.
-- `tabNonce` is a random value injected with the script per page load; messages with the wrong nonce are dropped (stops random page scripts from spoofing the engine).
+- `tabNonce` is a random value the app makes for each tab and injects with the script on every page load; messages with the wrong nonce are dropped (stops random page scripts from spoofing the engine). Messages from iframes are dropped too.
 - Injection: the app's user script sets `window.__NF_CONFIG__ = { tabNonce }` immediately followed by the bundle. At boot the engine reads and **deletes** that global, captures `flutter_inappwebview.callHandler` before any page script runs, and keeps both the nonce and the handler only in a closure. A page that later replaces `callHandler` cannot intercept engine messages.
-- Open item for M3: the app → engine API below must not be a plain global that page scripts can call. Options: a random per-page global name passed in the config, or calls that must carry the nonce.
+- The app → engine API is a function on a random global name (`apiName`, passed in the config) that is non-enumerable and non-writable, and every call must carry the nonce. A page script that finds the function still cannot use it.
 - Payloads have size limits (e.g. max 2,000 image entries, max string lengths) and are validated in Dart before use.
-- App → engine only through `evaluateJavascript` calling a fixed API: `__nf.analyze()`, `__nf.setRules(json)`, `__nf.startPicker()`, `__nf.devOverlay(bool)`, `__nf.scrollLoad()`.
+- App → engine only through `evaluateJavascript` calling `window[apiName](tabNonce, command)`. Commands in protocol v2: `analyze`, `devOverlayOn`, `devOverlayOff`. Later milestones add `setRules`, `startPicker` and `scrollLoad`.
+- Contract samples: `engine/contract/*.json` are real engine messages written by an engine test and parsed by an app test, so both sides are checked against the same example.
 
-Message types (v1):
+Message types (protocol v2):
 
 | Type | Direction | Purpose |
 |---|---|---|

@@ -58,7 +58,7 @@ Bottom nav
 ### Browser
 - Bottom bar: back · address field (shows domain only; full URL when focused) · tab count · page-sheet button.
 - Bar hides on scroll down, shows on scroll up.
-- **Reader chip** floats above the bar when the engine detects a chapter: `Reader ready · Ch. 12` (≥ 0.8) or `Open in reader?` (0.5–0.8). Chip does not cover content and can be swiped away.
+- **Reader chip** floats above the bar when the engine detects a chapter: `Reader ready · Ch. 12 · 24 pages · 92%` (≥ 0.8) or `Open in reader?` (0.5–0.8). Chip does not cover content and can be swiped away for that page. Tapping it opens the chapter sheet: pages, uncertain and loading counts, confidence, next/previous links, what was left out and why, and the signals behind the decision.
 - Address-field focus opens a full **search/suggest screen**: history and bookmark matches, recent sites, clipboard URL.
 - Long-press link → sheet: open in new tab, new private tab, copy, share.
 - Loading progress as a thin line on the bar, not a spinner.

@@ -20,12 +20,14 @@ Built-in per-site adapters (data-only JSON) are a later addition and slot in bet
 
 ## 1. Lifecycle
 
-- Injected at `DOCUMENT_START`, main frame only (v1).
-- Boots lazily: registers observers, does nothing heavy until `DOMContentLoaded`.
-- Hooks `history.pushState/replaceState` + `popstate` + `hashchange` to detect SPA navigation → resets state.
-- `MutationObserver` on `document.body` collects mutations; analysis is **debounced** (≈250 ms idle, max wait ≈1 s) and only runs if mutations touched image/text-heavy regions.
-- Image `load` events (captured at document level) trigger incremental `EXTRACTION_UPDATED` messages instead of full re-analysis.
-- Heavy work is chunked with `requestIdleCallback` (fallback `setTimeout`) to stay off the critical path.
+As built in M3 (`src/index.ts`, `src/boot.ts`, `src/live/`):
+
+- Injected at `DOCUMENT_START`, main frame only, right after the app's `__NF_CONFIG__ = { tabNonce, apiName }`. Boot reads and deletes the config, captures `flutter_inappwebview.callHandler`, and posts `READY`. If the WebView defines the bridge a moment later, boot finishes on the `flutterInAppWebViewPlatformReady` event.
+- Triggers, each debounced through one scheduler (`live/scheduler.ts`): document ready (0 ms), window `load` (50 ms), image `load` events captured at document level (120 ms), `MutationObserver` on the whole document for child changes and the attributes lazy loaders touch (`src`, `srcset`, `data-src`, `data-lazy-src`, `data-original`, `data-url`, `style`, `class`) (250 ms), and SPA navigation through wrapped `history.pushState/replaceState`, `popstate` and `hashchange` (200 ms). A steady stream of changes still runs at least every 800 ms.
+- After three runs in a row with no change, mutation-driven runs back off (up to 8 times slower), so pages with busy ads or carousels don't keep the engine busy. Image loads and navigation are never slowed.
+- Each run is a full `analyzePage` (typically 2 to 10 ms on fixtures in Chromium). Only changes are posted: a fingerprint of kind, rounded confidence, page list, pending count, navigation and metadata decides. The first result on a URL, or a change of kind, is `PAGE_ANALYZED`; later changes that only touch the extraction are `EXTRACTION_UPDATED`. Every message carries an increasing `seq`.
+- A new URL (SPA navigation) resets the state and always sends a fresh `PAGE_ANALYZED`.
+- The app → engine API is a function on a random, non-enumerable, non-writable global (`apiName`) that ignores calls without the nonce. Commands: `analyze`, `devOverlayOn`, `devOverlayOff`.
 
 ## 2. Classification
 
@@ -147,13 +149,11 @@ Every fix is also logged in `corrections` (engine output vs. user fix) for futur
 
 ## 8. Developer overlay
 
-Toggle in More → Developer. Shows on the page:
-- container outline + score
-- each image badge: `#index`, kept/dropped/uncertain, reason
-- detected next/prev links
-- classification scores and top signals
-- timing (ms per stage)
-Also lists engine errors from `ENGINE_ERROR`.
+Toggle in More → Developer (`src/devtools/`). Drawn inside a closed shadow root that never takes pointer events and that the observers ignore. It shows:
+- every image found on the page, outlined and labelled: `page N` (teal), `page N (kept, uncertain)` (amber), `dropped: <reason>` (red), `waiting for the real image URL` (purple), or `outside the chapter area` / `canvas` (grey)
+- a panel with the page kind, confidence, analysis time, and counts of pages, uncertain, dropped and pending images
+
+Next and previous links, signals and drop reasons also appear in the app's chapter sheet (tap the Reader chip).
 
 ## 9. Testing strategy
 

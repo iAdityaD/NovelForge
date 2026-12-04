@@ -69,9 +69,9 @@ class MoreScreen extends StatelessWidget {
             ],
           ),
           const SectionHeader('App'),
-          const GroupedCard(
+          GroupedCard(
             children: [
-              _HubTile(
+              const _HubTile(
                 icon: Icons.tune_rounded,
                 tint: IconTint.neutral,
                 title: 'Settings',
@@ -80,8 +80,10 @@ class MoreScreen extends StatelessWidget {
                 icon: Icons.code_rounded,
                 tint: IconTint.tertiary,
                 title: 'Developer',
+                subtitle: 'Analysis overlay and engine tools',
+                onTap: () => context.go(AppRoutes.developer),
               ),
-              _HubTile(
+              const _HubTile(
                 icon: Icons.info_outline_rounded,
                 tint: IconTint.neutral,
                 title: 'About',
