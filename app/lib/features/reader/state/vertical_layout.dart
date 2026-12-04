@@ -23,9 +23,13 @@ class VerticalLayout {
 
   final List<double> aspects;
 
+  /// Space after every page (reader setting "Gap size").
+  double gap = 0;
+
   int get length => aspects.length;
 
-  double heightOf(int index, double width) => width * aspects[index];
+  /// Height of page [index] including the gap after it.
+  double heightOf(int index, double width) => width * aspects[index] + gap;
 
   /// Scroll offset where page [index] starts.
   double offsetOf(int index, double width) {

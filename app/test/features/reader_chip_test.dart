@@ -68,7 +68,7 @@ void main() {
 
     // Auto reader mode is on by default: the reader opens on its own.
     expect(find.byType(ReaderScreen), findsOneWidget);
-    expect(find.text('Hero Academy'), findsOneWidget);
+    expect(find.byTooltip('Chapters'), findsOneWidget);
     Navigator.of(tester.element(find.byType(ReaderScreen))).pop();
     await tester.pumpAndSettle();
 

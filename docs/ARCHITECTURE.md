@@ -122,7 +122,7 @@ Message types (protocol v4; v3 adds `title` to `PAGE_ANALYZED` on series pages; 
 
 ```text
 PageAnalysis { url, canonicalUrl?, kind, confidence: {kind: score}, signals[], extraction?, title? }
-TitleInfo { name, coverUrl?, chapters: [{ url, label, number? }], listPages? }   // series pages; newest first, ≤ 2,000; listPages = other pages of the list (v4, ≤ 100)
+TitleInfo { name, coverUrl?, chapters: [{ url, label, number? }], listPages?, tags? }   // series pages; newest first, ≤ 2,000; listPages = other pages of the list (v4, ≤ 100)
 ChapterExtraction {
   titleName?, chapterLabel?, chapterNumber?, readingDirectionHint?,
   pages: [{ index, url, srcset?, width?, height?, sourceSelector }],
@@ -145,7 +145,8 @@ ChapterExtraction {
 | `redirect_rules` | from_host, to_host (sites), allow, created_at (v6) |
 | `app_settings` | key, value (auto reader mode, recently-read limit, reader background; v3; ad-blocker and redirect switches; v6) |
 | `reading_progress` | chapter_url (PK), host, title_name, chapter_label, page_index, page_count, updated_at (v4; drives resume and Recently read) |
-| `library_titles` | title_key (host + normalized name, unique), name, host, title_url?, cover_url?, cover_referer?, status (`reading`/`paused`/`plan`/`completed`), added_at, updated_at, last chapter url/label/number, last_read_at, last page index/count, next_chapter_url? (v5) |
+| `library_titles` | title_key (host + normalized name, unique), name, host, title_url?, cover_url?, cover_referer?, status (`reading`/`paused`/`plan`/`completed`/`dropped`), added_at, updated_at, last chapter url/label/number, last_read_at, last page index/count, next_chapter_url? (v5); language?, score?, started_on?, tags (newline-separated), read_through_url? (v7) |
+| `reader_prefs` | title_key, settings (JSON reader settings for one series; defaults are `app_settings.reader_defaults`; v7) |
 | `library_chapters` | title_id → library_titles (cascade), url, label, number?, position (newest first; the series page's chapter list; v5) |
 | `corrections` | url, domain, engine_version, engine_output_json, user_fix_json, created_at |
 | `shortcuts` | url (unique; tools use `novelforge:`), title, position, created_at |

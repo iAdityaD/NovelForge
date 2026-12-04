@@ -495,18 +495,36 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     await settleImages();
+    // Controls show when a chapter opens.
+    await shot(tester, '10b_reader_controls');
+    await tester.tapAt(const Offset(196, 420));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     await shot(tester, '10_reader_vertical');
     await tester.tapAt(const Offset(196, 420));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    await shot(tester, '10b_reader_controls');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.byTooltip('Reader settings'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     await shot(tester, '10c_reader_settings');
-    await tester.tap(find.text('Paged RTL'));
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Single page'));
     await tester.pump(const Duration(milliseconds: 300));
-    Navigator.of(tester.element(find.text('Background'))).pop();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Right to left'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    Navigator.of(tester.element(find.text('Style'))).pop();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     await settleImages();
@@ -545,6 +563,7 @@ void main() {
               title: TitleInfo(
                 name: 'Solo Leveling',
                 coverUrl: 'https://cdn.webtoons.example/cover/5.jpg',
+                tags: const ['Action', 'Fantasy', 'Dungeon', 'Webtoon'],
                 chapters: [
                   for (var i = 112; i >= 1; i--)
                     TitleChapterLink(
@@ -567,13 +586,17 @@ void main() {
     }
 
     await letDatabaseFinish();
-    await shot(tester, '11_title_chip');
-    await tester.tap(find.textContaining('Add to library'));
+    await shot(tester, '11_series_bar');
+    await tester.tap(find.text('Add to library'));
     await letDatabaseFinish();
-    ScaffoldMessenger.of(tester.element(find.textContaining('In library')))
-        .hideCurrentSnackBar();
+    await tester.pump(const Duration(milliseconds: 500));
+    await settleImages();
+    await shot(tester, '11a_add_to_library');
+    await tester.tap(find.text('Add to Reading'));
+    await letDatabaseFinish();
     await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('In library'));
+    await shot(tester, '11d_series_bar_in_library');
+    await tester.tap(find.text('Reading'));
     await letDatabaseFinish();
     await tester.pump(const Duration(milliseconds: 500));
     await settleImages();

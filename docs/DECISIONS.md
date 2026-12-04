@@ -108,3 +108,11 @@ Sunny asked for the reference app's top header ("when a popup or redirect ad com
 - **Next/previous order**: the page's link, then the library's chapter list (by chapter number), then the page's button.
 - **No model**: the problem is following links the page already has, which heuristics do exactly and testably. A Hugging Face model (for example a MarkupLM-class page model) would be 100M+ parameters, slow on a phone and opaque when wrong. ENGINE.md §10's plan stands: a small on-device model is considered only for "page or ad" decisions on uncertain images, once correction data exists.
 
+## D21 — Reader settings, add-to-library sheet and series bar (2026-12-04)
+- **Feature parity, own look.** Built from the user's reference screenshots, in NovelForge's design system (shared `OptionChips` in `ui/components`), names and copy.
+- **Reader settings live in two places**: defaults as JSON in `app_settings`, per-series overrides in `reader_prefs` (schema v7), keyed by the library title key so they work before a title is added. JSON (not columns) because the set of options will keep growing; unknown or broken values fall back field by field. Private tabs keep no series settings.
+- **Hide controls defaults to "on first move"**: controls are visible when a chapter opens, which makes next/previous discoverable.
+- **Double-tap zoom is on by default** even though it delays single taps by the double-tap time; it can be turned off.
+- **Progress from the sheet** is stored as `read_through_url`: chapters at or below it count as read without writing a progress row per chapter. Migrate carries progress over by chapter number.
+- **Tags come from the page** (engine, protocol v4 `title.tags`); no tag lists are shipped.
+

@@ -62,9 +62,8 @@ Future<ProviderContainer> _openReader(
   return container;
 }
 
+/// Controls show when a chapter opens (hide on first move by default).
 Future<void> _showControls(WidgetTester tester) async {
-  await tester.tapAt(tester.getCenter(find.byType(Scaffold)));
-  await tester.pump();
   await tester.pump(const Duration(milliseconds: 400));
 }
 

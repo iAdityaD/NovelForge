@@ -147,6 +147,7 @@ When the page is classified `title_details`, the engine adds `title` (protocol v
 - **Name**: same chain as above.
 - **Cover**: the best-scoring image: portrait aspect, `cover`/`poster`/`thumb` hints, alt text matching the title, earlier in the page; images inside links (other series in sidebars) score lower. Lazy placeholders ≤ 16 px are ignored. Falls back to `og:image`.
 - **Chapters**: same-host links whose text or URL carries a chapter number, one per URL, newest (highest number) first, capped at 2,000.
+- **Tags** (v4): same-site links to one genre or tag listing (`/genres/action`, `/manga-genre/x/`, `?genre=drama`), outside menus, sidebars, headers and footers; at most 20, else none (a genre directory, not this series).
 Fixtures: `title-details`, `title-details-sidebar`.
 
 ## 7. Site rules (user-assisted)

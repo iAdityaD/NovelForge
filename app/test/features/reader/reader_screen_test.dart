@@ -55,9 +55,8 @@ void main() {
     expect(find.byType(RawImage), findsWidgets);
     expect(fetched.first, '$ch12/0.jpg <- $ch12');
 
-    // Center tap shows the controls; the next chapter loads in the tab.
-    await tester.tapAt(tester.getCenter(find.byType(Scaffold)));
-    await tester.pump();
+    // Controls show when a chapter opens; the next chapter loads in the
+    // tab.
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.byTooltip('Next chapter'));
     await tester.pump();
