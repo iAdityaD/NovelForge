@@ -338,7 +338,6 @@ void main() {
                 .first,
           );
           await settle();
-          await scrollSheetTo('Open original page');
         }, close: popTop);
         await step('12_reader_chip', () async {
           await tester.tap(find.byTooltip('Close reader').last);
