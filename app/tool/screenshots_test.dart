@@ -13,9 +13,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novelforge/app/app.dart';
+import 'package:novelforge/core/library/library_status.dart';
 import 'package:novelforge/core/settings/theme_setting.dart';
 import 'package:novelforge/data/repositories/bookmark_repository.dart';
 import 'package:novelforge/data/repositories/history_repository.dart';
+import 'package:novelforge/data/repositories/library_repository.dart';
 import 'package:novelforge/data/repositories/shortcut_repository.dart';
 import 'package:novelforge/data/repositories/site_icon_repository.dart';
 import 'package:novelforge/engine_host/bridge/engine_message.dart';
@@ -211,6 +213,34 @@ void main() {
         ('novelforge:bookmarks', 'Bookmarks'),
       ]) {
         await shortcuts.add(url: url, title: title);
+      }
+      final library = container.read(libraryRepositoryProvider);
+      for (final (name, host, status, cover) in [
+        ('Ember Court', 'inkstone.example', LibraryStatus.reading, 1),
+        ('Paper Lanterns', 'paneltide.example', LibraryStatus.reading, 2),
+        ('Tidebound', 'scanlate.example', LibraryStatus.reading, 3),
+        ('Night Market', 'inkstone.example', LibraryStatus.paused, 4),
+      ]) {
+        await library.add(
+          name: name,
+          host: host,
+          status: status,
+          titleUrl:
+              'https://$host/series/${name.toLowerCase().replaceAll(' ', '-')}',
+          coverUrl: 'https://cdn.$host/cover/$cover.jpg',
+          coverReferer: 'https://$host/',
+        );
+        await library.recordReading((
+          host: host,
+          titleName: name,
+          chapterUrl: 'https://$host/read/${cover * 7}',
+          chapterLabel: 'Chapter ${cover * 7}',
+          chapterNumber: cover * 7.0,
+          pageIndex: cover * 3,
+          pageCount: 20,
+          nextUrl: null,
+          titleUrl: null,
+        ));
       }
       final icons = container.read(siteIconRepositoryProvider);
       for (final (host, color, glyph) in [
@@ -412,6 +442,59 @@ void main() {
     await tester.tapAt(const Offset(200, 60));
     await tester.pumpAndSettle();
 
+    const seriesUrl = 'https://www.webtoons.example/solo-leveling';
+    tabs
+      ..navigate(first, seriesUrl)
+      ..onLoadStopped(first);
+    container
+        .read(engineResultsProvider.notifier)
+        .onMessage(
+          first,
+          PageAnalyzed(
+            PageAnalysis(
+              url: seriesUrl,
+              seq: 2,
+              kind: PageKind.titleDetails,
+              confidence: const {PageKind.titleDetails: 0.9},
+              title: TitleInfo(
+                name: 'Solo Leveling',
+                coverUrl: 'https://cdn.webtoons.example/cover/5.jpg',
+                chapters: [
+                  for (var i = 112; i >= 1; i--)
+                    TitleChapterLink(
+                      url: '$seriesUrl/episode-$i',
+                      label: 'Episode $i',
+                      number: i.toDouble(),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        );
+    Future<void> letDatabaseFinish() async {
+      for (var i = 0; i < 5; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 30)),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    await letDatabaseFinish();
+    await shot(tester, '11_title_chip');
+    await tester.tap(find.textContaining('Add to library'));
+    await letDatabaseFinish();
+    ScaffoldMessenger.of(tester.element(find.textContaining('In library')))
+        .hideCurrentSnackBar();
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('In library'));
+    await letDatabaseFinish();
+    await tester.pump(const Duration(milliseconds: 500));
+    await settleImages();
+    await shot(tester, '11b_title_sheet');
+    await tester.tapAt(const Offset(200, 60));
+    await tester.pumpAndSettle();
+
     await tester.tap(find.byTooltip('Page options'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
@@ -426,6 +509,13 @@ void main() {
     await shot(tester, '5_history');
     await tester.pageBack();
     await tester.pumpAndSettle();
+
+    tabs.openTab();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Reading'));
+    await tester.pumpAndSettle();
+    await settleImages();
+    await shot(tester, '11c_home_reading');
 
     tabs.openTab(isPrivate: true);
     await tester.pumpAndSettle();

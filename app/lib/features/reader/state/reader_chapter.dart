@@ -11,6 +11,8 @@ class ReaderChapter {
     this.chapterLabel = '',
     this.nextUrl,
     this.prevUrl,
+    this.chapterListUrl,
+    this.chapterNumber,
   });
 
   /// The chapter's pages, or null when the analysis has none the reader can
@@ -32,6 +34,8 @@ class ReaderChapter {
       chapterLabel: extraction.chapterLabel ?? _numberLabel(extraction),
       nextUrl: extraction.next?.url,
       prevUrl: extraction.prev?.url,
+      chapterListUrl: extraction.chapterList?.url,
+      chapterNumber: extraction.chapterNumber,
     );
   }
 
@@ -41,6 +45,10 @@ class ReaderChapter {
   final String chapterLabel;
   final String? nextUrl;
   final String? prevUrl;
+
+  /// The series page ("all chapters" link), when the page has one.
+  final String? chapterListUrl;
+  final double? chapterNumber;
 
   String get host => displayHost(url);
 

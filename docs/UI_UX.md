@@ -87,6 +87,12 @@ The site icons on shortcuts are the favicons the WebView already loaded while br
 ### Recently read (home)
 - Up to the limit set in the page menu (5, 10, 20 or 50; default 10), one row per title: site icon, title, "Chapter · page N of M · time ago", a thin progress bar and a play icon. Tapping loads the chapter and opens the reader as soon as its pages are found. "Clear recently read" in the page menu, with Undo. Private tabs record nothing.
 
+### Library (home tabs)
+- The home page has swipeable tabs without borders: **Home**, **Reading**, **Paused**, **Plan**, **Completed**. Each status tab is a cover grid with the last chapter and time under each cover and a thin progress bar; empty tabs say how titles get there.
+- **Add to library**: on a series page the floating chip reads "Add to library · N chapters", then "In library · N chapters" (opens the title sheet). The reader's top bar has an add button. Reading done before adding still counts.
+- **Title sheet** (bottom sheet): cover, name, site, last read ("Episode 110 · page 1 of 42 · just now"), status menu, **Continue** (resume the started chapter, else the next one), **Chapters** (opens the series page), the stored chapter list with read / next / page badges, and Remove with Undo.
+- Search has a Library tab. Private tabs never add to or update the library.
+
 ### History
 - Top tabs inside the screen (Reading / Browsing) — related views, one place.
 - Reading entries show thumbnail (first page), site, chapter, "Resume".

@@ -95,6 +95,7 @@ Each milestone ends with a working, installable APK.
 - Title sheet: cover, site, last-read chapter and when, status, Chapters link, and a Continue button for the next chapter
 - Resume the last chapter; per-title chapter state shown as read, next ready, or started
 - Updates, categories, tags, downloads and the full title model stay in v2/v3 (`ROADMAP.md`)
+- Status: built (D18); the device check is shared with M4.
 - **Done when:** a title added while reading shows in Library with the right state, and Resume opens the next unread chapter.
 
 ### M5 — Ad blocking + site rules

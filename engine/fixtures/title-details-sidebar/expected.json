@@ -1,0 +1,11 @@
+{
+  "description": "A series page with relative chapter links, read-first/latest buttons that repeat chapters, a lazy cover, a sidebar of other series' covers and a link to another site.",
+  "url": "https://mangasite.test/series/moon-river/",
+  "kind": "title_details",
+  "title": {
+    "name": "Moon River",
+    "coverUrl": "https://cdn.mangasite.test/covers/moon-river.webp",
+    "chapterCount": 12,
+    "newestChapter": "https://mangasite.test/series/moon-river/ch-12/"
+  }
+}

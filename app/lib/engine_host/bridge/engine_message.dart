@@ -161,6 +161,29 @@ ChapterExtraction _extraction(Object? value) {
   );
 }
 
+TitleInfo _title(Object? value) {
+  final map = _map(value);
+  final cover = map['coverUrl'];
+  return TitleInfo(
+    name: _string(map['name']),
+    coverUrl: cover == null ? null : _webUrl(cover),
+    chapters: [
+      for (final entry in _list(map['chapters'], EngineLimits.maxChapters))
+        () {
+          final chapter = _map(entry);
+          final number = chapter['number'];
+          return TitleChapterLink(
+            url: _webUrl(chapter['url']),
+            label: _string(chapter['label']),
+            number: number == null
+                ? null
+                : _number(number, min: -1e6, max: 1e6),
+          );
+        }(),
+    ],
+  );
+}
+
 PageAnalysis _analysis(Map<String, Object?> payload) {
   final kind = PageKind.fromWire(payload['kind']);
   if (kind == null) throw const _Invalid();
@@ -173,6 +196,7 @@ PageAnalysis _analysis(Map<String, Object?> payload) {
   }
   final extraction = payload['extraction'];
   final paragraphs = payload['textParagraphs'];
+  final title = payload['title'];
   return PageAnalysis(
     url: _webUrl(payload['url']),
     seq: _int(payload['seq']),
@@ -184,6 +208,7 @@ PageAnalysis _analysis(Map<String, Object?> payload) {
     ],
     extraction: extraction == null ? null : _extraction(extraction),
     textParagraphs: paragraphs == null ? null : _int(paragraphs),
+    title: title == null ? null : _title(title),
     timingMs: _number(payload['timingMs'], max: 60000),
   );
 }

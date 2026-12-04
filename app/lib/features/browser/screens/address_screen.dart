@@ -8,6 +8,7 @@ import '../../../core/url/address_input.dart';
 import '../../../data/db/app_database.dart';
 import '../../../data/repositories/bookmark_repository.dart';
 import '../../../data/repositories/history_repository.dart';
+import '../../../data/repositories/library_repository.dart';
 import '../../../data/repositories/site_icon_repository.dart';
 import '../../../ui/components/empty_state.dart';
 import '../../../ui/components/site_icon.dart';
@@ -15,13 +16,14 @@ import '../../../ui/theme/tokens.dart';
 import '../state/visited_sites.dart';
 
 /// Where a suggestion comes from.
-enum SuggestionSource { history, bookmark, site }
+enum SuggestionSource { history, bookmark, site, library }
 
 /// Filter tabs of the search screen.
 enum SearchFilter {
   all('All'),
   history('History'),
   bookmarks('Bookmarks'),
+  library('Library'),
   sites('Sites');
 
   const SearchFilter(this.label);
@@ -54,6 +56,7 @@ Future<List<AddressSuggestion>> loadAddressSuggestions(
   String query, {
   SearchFilter filter = SearchFilter.all,
   List<VisitedSite> sites = const [],
+  LibraryRepository? library,
 }) async {
   final trimmed = query.trim().toLowerCase();
   switch (filter) {
@@ -95,6 +98,19 @@ Future<List<AddressSuggestion>> loadAddressSuggestions(
             url: bookmark.url,
             title: bookmark.title,
             source: SuggestionSource.bookmark,
+          ),
+      ];
+    case SearchFilter.library:
+      if (library == null) return const [];
+      return [
+        for (final title in await library.search(trimmed))
+          AddressSuggestion(
+            url:
+                title.lastChapterUrl ??
+                title.titleUrl ??
+                'https://${title.host}/',
+            title: title.name,
+            source: SuggestionSource.library,
           ),
       ];
     case SearchFilter.sites:
@@ -184,10 +200,18 @@ class _AddressScreenState extends ConsumerState<AddressScreen>
       SearchFilter.all,
       SearchFilter.history,
       SearchFilter.bookmarks,
+      SearchFilter.library,
     ];
+    final library = ref.read(libraryRepositoryProvider);
     final lists = await Future.wait([
       for (final filter in filters)
-        loadAddressSuggestions(bookmarks, history, _query, filter: filter),
+        loadAddressSuggestions(
+          bookmarks,
+          history,
+          _query,
+          filter: filter,
+          library: library,
+        ),
     ]);
     final results = {
       for (var i = 0; i < filters.length; i++) filters[i]: lists[i],

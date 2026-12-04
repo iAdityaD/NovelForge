@@ -7,12 +7,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/navigation/library_hooks.dart';
 import '../../core/navigation/open_url_request.dart';
 import '../../core/navigation/reader_request.dart';
 import '../../core/navigation/routes.dart';
 import '../../core/url/address_input.dart';
 import '../../data/repositories/browser_settings_repository.dart';
 import '../../data/repositories/history_repository.dart';
+import '../../data/repositories/library_repository.dart';
 import '../../data/repositories/reading_progress_repository.dart';
 import '../../engine_host/bridge/engine_models.dart';
 import '../../engine_host/engine_results.dart';
@@ -125,11 +127,16 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     final manual = manualReaderOfferFor(
       ref.read(engineResultsProvider)[tab.id],
     );
+    final engineState = ref.read(engineResultsProvider)[tab.id];
+    final libraryName =
+        _titlePageInfo(engineState)?.name ??
+        engineState?.analysis?.extraction?.titleName;
     final action = await showPageSheet(
       context,
       tab,
       tabCount: tabCount,
       readerSummary: manual == null ? null : _readerSummary(manual),
+      libraryName: tab.isPrivate ? null : libraryName,
       onDesktopModeChanged: (enabled) =>
           _tabs.setDesktopMode(tab.id, enabled: enabled),
     );
@@ -157,6 +164,10 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
         _tabs.openTab(isPrivate: true);
       case PageAction.menu:
         await _openHomeMenu();
+      case PageAction.addToLibrary:
+        await _addToLibrary(tab);
+      case PageAction.openInLibrary:
+        await _showLibraryTitle(tab);
       case PageAction.engineDetails:
         _showEngineDetails(tab);
       case PageAction.recentReadLimit:
@@ -250,6 +261,105 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     _readerWhenReadyUrl = null;
     _autoOpenedUrl = url;
     WidgetsBinding.instance.addPostFrameCallback((_) => _pushReader(tab));
+  }
+
+  // ---- Library ----
+
+  /// Series details when the page is a title page the engine is sure of.
+  static TitleInfo? _titlePageInfo(TabEngineState? state) {
+    final analysis = state?.analysis;
+    if (analysis == null ||
+        analysis.kind != PageKind.titleDetails ||
+        analysis.kindConfidence < readerConfidenceThreshold) {
+      return null;
+    }
+    return analysis.title;
+  }
+
+  /// Opens a library link in this tab; chapters open in the reader once
+  /// their pages are found.
+  void _openLibraryUrl(String url, {bool openReader = false}) {
+    final tab = ref.read(tabsControllerProvider).activeTab;
+    if (tab == null) return;
+    _load(tab, url);
+    if (openReader) _readerWhenReadyUrl = url;
+  }
+
+  /// Adds the series of this page (a title page or a chapter) to Reading.
+  Future<void> _addToLibrary(BrowserTab tab) async {
+    final state = ref.read(engineResultsProvider)[tab.id];
+    final library = ref.read(libraryRepositoryProvider);
+    final host = displayHost(tab.url);
+    final title = _titlePageInfo(state);
+    String? name;
+    if (title != null) {
+      name = title.name;
+      final id = await library.add(
+        name: title.name,
+        host: host,
+        titleUrl: state!.analysis!.url,
+        coverUrl: title.coverUrl,
+        coverReferer: state.analysis!.url,
+      );
+      await library.replaceChapters(id, _chapterInputs(title));
+    } else {
+      final extraction = state?.analysis?.extraction;
+      name = extraction?.titleName;
+      if (name == null || name.isEmpty) return;
+      await library.add(
+        name: name,
+        host: host,
+        titleUrl: extraction?.chapterList?.url,
+      );
+    }
+    _showSnack('Added $name to Reading');
+  }
+
+  Future<void> _showLibraryTitle(BrowserTab tab) async {
+    final state = ref.read(engineResultsProvider)[tab.id];
+    final name =
+        _titlePageInfo(state)?.name ?? state?.analysis?.extraction?.titleName;
+    final hooks = ref.read(libraryHooksProvider);
+    if (name == null || hooks == null) return;
+    final entry = await ref
+        .read(libraryRepositoryProvider)
+        .watchTitle(displayHost(tab.url), name)
+        .first;
+    if (entry == null || !mounted) return;
+    await hooks.showTitle(context, entry.id, _openLibraryUrl);
+  }
+
+  static List<LibraryChapterInput> _chapterInputs(TitleInfo title) => [
+    for (final chapter in title.chapters)
+      (url: chapter.url, label: chapter.label, number: chapter.number),
+  ];
+
+  /// Keeps library titles' covers and chapter lists fresh when their series
+  /// page is opened in a normal tab.
+  void _onEngineResults(
+    Map<String, TabEngineState>? previous,
+    Map<String, TabEngineState> next,
+  ) {
+    final tabs = ref.read(tabsControllerProvider).tabs;
+    for (final entry in next.entries) {
+      final title = _titlePageInfo(entry.value);
+      if (title == null) continue;
+      if (identical(_titlePageInfo(previous?[entry.key]), title)) continue;
+      final tab = tabs.where((tab) => tab.id == entry.key).firstOrNull;
+      if (tab == null || tab.isPrivate) continue;
+      final url = entry.value.analysis!.url;
+      unawaited(
+        ref
+            .read(libraryRepositoryProvider)
+            .updateFromTitlePage(
+              host: displayHost(url),
+              name: title.name,
+              pageUrl: url,
+              chapters: _chapterInputs(title),
+              coverUrl: title.coverUrl,
+            ),
+      );
+    }
   }
 
   Future<void> _setRecentReadLimit() async {
@@ -422,6 +532,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(engineResultsProvider, _onEngineResults);
     ref.listen(openUrlRequestsProvider, (_, request) {
       if (request != null) _consumeOpenUrlRequest();
     });
@@ -442,6 +553,9 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     if (tab != null && !tab.isStartPage) {
       _maybeOpenReaderFor(tab, engineState, autoReader: autoReader);
     }
+    final titlePage = tab == null || tab.isPrivate
+        ? null
+        : _titlePageInfo(engineState);
     final readerToggle = manualReaderOfferFor(engineState) == null
         ? ReaderToggle.unavailable
         : ReaderToggle.available;
@@ -462,10 +576,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
         tabCount: tabCount,
         onSearchTap: () => _openAddress(tab),
         onSiteTap: (url) => _load(tab, url),
-        onReadingTap: (url) {
-          _load(tab, url);
-          _readerWhenReadyUrl = url;
-        },
+        onReadingTap: (url) => _openLibraryUrl(url, openReader: true),
         onTabsTap: () => _openTabSwitcher(tab),
         onMenuTap: _openHomeMenu,
         onEditShortcuts: () => showShortcutsEditor(context),
@@ -519,13 +630,20 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
                       right: Spacing.lg,
                       bottom: Spacing.lg,
                       child: Center(
-                        child: ReaderChipSlot(
-                          offer: offer,
-                          onTap: (_) => _openReader(tab),
-                          onDismissed: (offer) => setState(
-                            () => _dismissedOfferUrl = offer.analysis.url,
-                          ),
-                        ),
+                        child: titlePage != null
+                            ? _TitleChip(
+                                host: displayHost(tab.url),
+                                title: titlePage,
+                                onAdd: () => _addToLibrary(tab),
+                                onOpen: () => _showLibraryTitle(tab),
+                              )
+                            : ReaderChipSlot(
+                                offer: offer,
+                                onTap: (_) => _openReader(tab),
+                                onDismissed: (offer) => setState(
+                                  () => _dismissedOfferUrl = offer.analysis.url,
+                                ),
+                              ),
                       ),
                     ),
                   ],
@@ -540,5 +658,42 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     return tab.isPrivate
         ? Theme(data: AppTheme.private(), child: screen)
         : screen;
+  }
+}
+
+/// On a series page: "Add to library", or "In library" to open its sheet.
+class _TitleChip extends ConsumerWidget {
+  const _TitleChip({
+    required this.host,
+    required this.title,
+    required this.onAdd,
+    required this.onOpen,
+  });
+
+  final String host;
+  final TitleInfo title;
+  final VoidCallback onAdd;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final inLibrary =
+        ref.watch(libraryEntryProvider((host: host, name: title.name))).value !=
+        null;
+    final chapters = title.chapters.length;
+    return FloatingActionButton.extended(
+      heroTag: null,
+      onPressed: inLibrary ? onOpen : onAdd,
+      icon: Icon(
+        inLibrary
+            ? Icons.library_add_check_rounded
+            : Icons.library_add_outlined,
+      ),
+      label: Text(
+        inLibrary
+            ? 'In library · $chapters chapters'
+            : 'Add to library · $chapters chapters',
+      ),
+    );
   }
 }

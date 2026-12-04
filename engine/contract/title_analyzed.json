@@ -1,0 +1,88 @@
+{
+  "v": 3,
+  "type": "PAGE_ANALYZED",
+  "tabNonce": "contract-nonce-0123456789",
+  "payload": {
+    "url": "https://mangasite.test/series/moon-river/",
+    "seq": 1,
+    "kind": "title_details",
+    "confidence": {
+      "chapter_images": 0.02,
+      "chapter_text": 0.02,
+      "title_details": 0.7,
+      "listing": 0.05,
+      "other": 0.2
+    },
+    "signals": [
+      "chapter_links:13",
+      "thumbnail_links:6"
+    ],
+    "title": {
+      "name": "Moon River",
+      "coverUrl": "https://cdn.mangasite.test/covers/moon-river.webp",
+      "chapters": [
+        {
+          "url": "https://mangasite.test/series/moon-river/ch-12/",
+          "label": "Chapter 12",
+          "number": 12
+        },
+        {
+          "url": "https://mangasite.test/series/moon-river/ch-11/",
+          "label": "Chapter 11",
+          "number": 11
+        },
+        {
+          "url": "https://mangasite.test/series/moon-river/ch-10/",
+          "label": "Chapter 10",
+          "number": 10
+        },
+        {
+          "url": "https://mangasite.test/series/moon-river/ch-9/",
+          "label": "Chapter 9",
+          "number": 9
+        },
+        {
+          "url": "https://mangasite.test/series/moon-river/ch-8/",
+          "label": "Chapter 8",
+          "number": 8
+        },
+        {
+          "url": "https://mangasite.test/series/moon-river/ch-7/",
+          "label": "Chapter 7",
+          "number": 7
+        },
+        {
+          "url": "https://mangasite.test/series/moon-river/ch-6/",
+          "label": "Chapter 6",
+          "number": 6
+        },
+        {
+          "url": "https://mangasite.test/series/moon-river/ch-5/",
+          "label": "Chapter 5",
+          "number": 5
+        },
+        {
+          "url": "https://mangasite.test/series/moon-river/ch-4/",
+          "label": "Chapter 4",
+          "number": 4
+        },
+        {
+          "url": "https://mangasite.test/series/moon-river/ch-3/",
+          "label": "Chapter 3",
+          "number": 3
+        },
+        {
+          "url": "https://mangasite.test/series/moon-river/ch-2/",
+          "label": "Chapter 2",
+          "number": 2
+        },
+        {
+          "url": "https://mangasite.test/series/moon-river/ch-1/",
+          "label": "Chapter 1",
+          "number": 1
+        }
+      ]
+    },
+    "timingMs": 0
+  }
+}

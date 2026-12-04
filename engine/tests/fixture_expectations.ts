@@ -23,6 +23,13 @@ export interface FixtureExpectation {
   readonly pendingCount?: number;
   readonly unsupported?: 'canvas';
   readonly minParagraphs?: number;
+  /** Title pages: series name, cover URL, chapter count and newest chapter. */
+  readonly title?: {
+    readonly name: string;
+    readonly coverUrl?: string;
+    readonly chapterCount: number;
+    readonly newestChapter?: string;
+  };
   /** Legacy smoke fixtures: expected bridge messages. */
   readonly messages?: ReadonlyArray<{ readonly type: string }>;
 }
@@ -80,6 +87,14 @@ export function checkAnalysis(analysis: PageAnalysis, expected: FixtureExpectati
   if (expected.chapterNumber !== undefined) expect(extraction?.chapterNumber, 'chapter number').toBe(expected.chapterNumber);
   if (expected.pendingCount !== undefined) expect(extraction?.pendingCount, 'pending').toBe(expected.pendingCount);
   if (expected.unsupported !== undefined) expect(extraction?.unsupportedReason, 'unsupported').toBe(expected.unsupported);
+  if (expected.title !== undefined) {
+    expect(analysis.title?.name, 'title name').toBe(expected.title.name);
+    expect(analysis.title?.coverUrl, 'cover').toBe(expected.title.coverUrl);
+    expect(analysis.title?.chapters.length, 'chapter count').toBe(expected.title.chapterCount);
+    if (expected.title.newestChapter !== undefined) {
+      expect(analysis.title?.chapters[0]?.url, 'newest chapter').toBe(expected.title.newestChapter);
+    }
+  }
   if (expected.minParagraphs !== undefined) {
     expect(analysis.text?.paragraphCount ?? 0, 'paragraphs').toBeGreaterThanOrEqual(expected.minParagraphs);
   }
