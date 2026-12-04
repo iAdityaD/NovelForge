@@ -47,9 +47,11 @@ docs/       plans and design docs
 ```bash
 # engine
 cd engine && npm ci && npm test          # unit tests
-cd engine && npm run e2e                 # Playwright fixture tests
+cd engine && npm run typecheck           # tsc --noEmit
+cd engine && npm run e2e                 # build + Playwright fixture tests
+                                         # (PLAYWRIGHT_CHROMIUM_PATH=... to use a preinstalled Chromium)
 cd engine && npm run build               # → dist/engine.js
-./scripts/sync_engine.sh                 # copy bundle into app/assets/engine/
+./scripts/sync_engine.sh [--build]       # copy bundle into app/assets/engine/
 
 # app
 cd app && flutter pub get

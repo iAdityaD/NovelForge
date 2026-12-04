@@ -22,3 +22,14 @@ Use WebView cookies + Referer + User-Agent for native image loading; fall back t
 
 ## D7 — Bottom-tab shell with per-tab stacks
 `go_router` `StatefulShellRoute`. Contextual page options in a bottom sheet; app settings split into focused sub-screens.
+
+## D8 — Private tabs and the shared cookie store (2026-12-04)
+Android WebView keeps one cookie store per app process. The original plan cleared cookies when a private tab closed, which would also sign the user out of every normal tab. Private tabs therefore skip history and progress writes in v1, and get separate cookies only once a separate WebView profile (`androidx.webkit.Profile`) is wired up, probably through a small native plugin. Until then, the UI must not promise cookie isolation.
+
+## D9 — M0 toolchain choices (2026-12-04)
+- Flutter stable 3.50 (pinned in CI). Its templates import `package:material_ui`, the Material library published separately from the SDK; the app follows that.
+- Generated Dart code (`*.g.dart`, `*.freezed.dart`) is not committed; CI and developers run `build_runner`.
+- The engine bundle is a build output: CI builds it once and hands it to the app job; locally `scripts/sync_engine.sh` copies it into `app/assets/engine/`.
+- The engine receives its per-page config through a `__NF_CONFIG__` global that it deletes at boot (see ARCHITECTURE.md, Bridge protocol).
+- A Dart test reads `engine/src/protocol.ts` and fails if the Dart mirror's version, names, limits or message types drift.
+- TypeScript 7, esbuild, Vitest with happy-dom, Playwright (Chromium). Bundle size budget (60 KB) is enforced by `engine/build.mjs`.

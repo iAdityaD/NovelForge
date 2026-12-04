@@ -14,7 +14,7 @@ v1 is the foundation. Everything later (library, updates, downloads, sync, track
 - History (searchable, clearable)
 - Bookmarks (simple list)
 - Desktop/mobile site toggle per tab
-- Private tabs (no history, separate cookie jar where the platform allows)
+- Private tabs (no history, no progress writes; separate cookies only once WebView profiles are wired up, see DECISIONS.md D8)
 - Download of ordinary files delegated to Android's DownloadManager
 - Ad and tracker blocking (global + per-site toggle, blocked-count badge)
 
@@ -46,7 +46,7 @@ v1 is the foundation. Everything later (library, updates, downloads, sync, track
 - Update checking, notifications (v2)
 - Offline downloads of chapters (v2)
 - Novel reader (v2; engine classifies text chapters in v1 but only offers "open in simple text view")
-- Tracker integrations, cloud sync, accounts, backend (v3+)
+- Tracker integrations, cloud sync, accounts, backend (v4)
 - Any neural/ML model in the app (heuristics only; logs corrections for later)
 - iOS build (keep code portable; do not ship)
 
@@ -85,7 +85,7 @@ Each milestone ends with a working, installable APK.
 - **Done when:** a site that heuristics fail on can be fixed in under 30 seconds by the user and stays fixed.
 
 ### M6 — Polish
-- Performance pass (see budgets in `UI_UX.md`), accessibility pass, settings complete
+- Performance pass (see budgets in `ARCHITECTURE.md`), accessibility pass, settings complete
 - **Done when:** release APK is shareable with friends.
 
 ## Success criteria for v1

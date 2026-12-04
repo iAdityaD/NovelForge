@@ -1,0 +1,27 @@
+// Bundles src/index.ts into a single minified IIFE at dist/engine.js and
+// enforces the size budget from docs/ARCHITECTURE.md.
+import { build } from 'esbuild';
+import { readFile, stat } from 'node:fs/promises';
+
+const MAX_BUNDLE_BYTES = 60 * 1024;
+const outfile = 'dist/engine.js';
+const pkg = JSON.parse(await readFile('package.json', 'utf8'));
+
+await build({
+  entryPoints: ['src/index.ts'],
+  outfile,
+  bundle: true,
+  format: 'iife',
+  minify: true,
+  target: ['chrome80'],
+  legalComments: 'none',
+  define: { __ENGINE_VERSION__: JSON.stringify(pkg.version) },
+  logLevel: 'info',
+});
+
+const { size } = await stat(outfile);
+console.log(`engine.js: ${size} bytes (budget ${MAX_BUNDLE_BYTES})`);
+if (size > MAX_BUNDLE_BYTES) {
+  console.error('engine.js is over the size budget');
+  process.exit(1);
+}
