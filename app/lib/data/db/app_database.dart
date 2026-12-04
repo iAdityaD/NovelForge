@@ -163,6 +163,15 @@ class LibraryTitles extends Table {
   IntColumn get lastPageIndex => integer().withDefault(const Constant(0))();
   IntColumn get lastPageCount => integer().withDefault(const Constant(0))();
   TextColumn get nextChapterUrl => text().nullable()();
+
+  /// From the add-to-library sheet (v7): translated language code
+  /// (`en`, `ja`, …), score 1–10, the day the user started, tags
+  /// (newline-separated), and the chapter the user marked as read up to.
+  TextColumn get language => text().nullable()();
+  IntColumn get score => integer().nullable()();
+  DateTimeColumn get startedOn => dateTime().nullable()();
+  TextColumn get tags => text().withDefault(const Constant(''))();
+  TextColumn get readThroughUrl => text().nullable()();
 }
 
 /// Chapters listed on a library title's series page, newest first.
@@ -179,6 +188,17 @@ class LibraryChapters extends Table {
   Set<Column<Object>> get primaryKey => {titleId, url};
 }
 
+/// Reader settings chosen for one series (v7), as JSON; the defaults live
+/// in `app_settings`.
+@DataClassName('ReaderPrefsRow')
+class ReaderPrefs extends Table {
+  TextColumn get titleKey => text()();
+  TextColumn get settings => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {titleKey};
+}
+
 @DriftDatabase(
   tables: [
     HistoryEntries,
@@ -193,6 +213,7 @@ class LibraryChapters extends Table {
     LibraryChapters,
     FilterLists,
     RedirectRules,
+    ReaderPrefs,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -202,7 +223,7 @@ class AppDatabase extends _$AppDatabase {
   factory AppDatabase.open() => AppDatabase(driftDatabase(name: 'novelforge'));
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -246,6 +267,18 @@ class AppDatabase extends _$AppDatabase {
         if (from >= 3) await migrator.addColumn(sitePrefs, sitePrefs.adBlock);
         await migrator.createTable(filterLists);
         await migrator.createTable(redirectRules);
+      }
+      if (from < 7) {
+        // library_titles exists from v5; before that it was just created
+        // with every column.
+        if (from >= 5) {
+          await migrator.addColumn(libraryTitles, libraryTitles.language);
+          await migrator.addColumn(libraryTitles, libraryTitles.score);
+          await migrator.addColumn(libraryTitles, libraryTitles.startedOn);
+          await migrator.addColumn(libraryTitles, libraryTitles.tags);
+          await migrator.addColumn(libraryTitles, libraryTitles.readThroughUrl);
+        }
+        await migrator.createTable(readerPrefs);
       }
     },
     beforeOpen: (details) async {

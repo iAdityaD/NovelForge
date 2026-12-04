@@ -23,6 +23,8 @@ abstract final class EngineLimits {
   static const int maxChapters = 2000;
   static const int maxChapterParts = 500;
   static const int maxListPages = 100;
+  static const int maxTitleTags = 20;
+  static const int maxTagLength = 40;
 }
 
 /// Message types the engine can send.

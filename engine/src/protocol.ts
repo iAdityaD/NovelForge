@@ -24,6 +24,8 @@ export const LIMITS = {
   maxChapters: 2000,
   maxChapterParts: 500,
   maxListPages: 100,
+  maxTitleTags: 20,
+  maxTagLength: 40,
 } as const;
 
 export type MessageType =
@@ -133,6 +135,8 @@ export interface WireTitle {
   readonly chapters: readonly WireTitleChapter[];
   /** v4: the other pages of the chapter list, in order. */
   readonly listPages?: readonly string[];
+  /** v4: genres and tags of the series (≤ maxTitleTags, each ≤ 40 chars). */
+  readonly tags?: readonly string[];
 }
 
 export interface PageAnalyzedPayload {

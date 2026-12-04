@@ -36,6 +36,7 @@ export interface FixtureExpectation {
     readonly chapterCount: number;
     readonly newestChapter?: string;
     readonly listPages?: readonly string[];
+    readonly tags?: readonly string[];
   };
   /** Legacy smoke fixtures: expected bridge messages. */
   readonly messages?: ReadonlyArray<{ readonly type: string }>;
@@ -109,6 +110,9 @@ export function checkAnalysis(analysis: PageAnalysis, expected: FixtureExpectati
     expect(extraction?.pagination?.current, 'current part').toBe(expected.partCurrent);
   } else if (expected.kind === 'chapter_images') {
     expect(extraction?.pagination, 'no parts').toBeUndefined();
+  }
+  if (expected.title !== undefined) {
+    expect(analysis.title?.tags ?? [], 'tags').toEqual(expected.title.tags ?? []);
   }
   if (expected.title?.listPages !== undefined) {
     expect(analysis.title?.listPages, 'list pages').toEqual(expected.title.listPages);

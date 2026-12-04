@@ -236,6 +236,12 @@ TitleInfo _title(Object? value, String pageUrl) {
             for (final url in _list(listPages, EngineLimits.maxListPages))
               _sameSiteUrl(url, pageUrl),
           ],
+    tags: map['tags'] == null
+        ? const []
+        : [
+            for (final tag in _list(map['tags'], EngineLimits.maxTitleTags))
+              _string(tag, max: EngineLimits.maxTagLength).trim(),
+          ],
   );
 }
 

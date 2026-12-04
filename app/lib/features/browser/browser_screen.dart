@@ -7,11 +7,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/library/library_status.dart';
 import '../../core/navigation/library_hooks.dart';
 import '../../core/navigation/open_url_request.dart';
 import '../../core/navigation/reader_request.dart';
 import '../../core/navigation/routes.dart';
 import '../../core/url/address_input.dart';
+import '../../data/db/app_database.dart';
 import '../../data/repositories/ad_block_repository.dart';
 import '../../data/repositories/browser_settings_repository.dart';
 import '../../data/repositories/history_repository.dart';
@@ -31,6 +33,7 @@ import 'screens/tab_switcher_screen.dart';
 import 'state/browser_tab.dart';
 import 'state/desktop_mode.dart';
 import 'state/full_chapter_list.dart';
+import 'state/series_action.dart';
 import 'state/site_data.dart';
 import 'state/tabs_controller.dart';
 import 'state/web_view_registry.dart';
@@ -310,6 +313,21 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     final host = displayHost(tab.url);
     final title = _titlePageInfo(state);
     String? name;
+    final hooks = ref.read(libraryHooksProvider);
+    if (title != null && hooks != null) {
+      final pageUrl = state!.analysis!.url;
+      final saved = await hooks.addTitle(context, (
+        name: title.name,
+        host: host,
+        titleUrl: pageUrl,
+        coverUrl: title.coverUrl,
+        coverReferer: pageUrl,
+        chapters: _chapterInputs(title),
+        tags: title.tags,
+      ));
+      if (saved != null) _loadFullChapterList(tab, pageUrl, title);
+      return;
+    }
     if (title != null) {
       name = title.name;
       final id = await library.add(
@@ -747,11 +765,13 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
                       bottom: Spacing.lg,
                       child: Center(
                         child: titlePage != null
-                            ? _TitleChip(
+                            ? _SeriesBar(
                                 host: displayHost(tab.url),
                                 title: titlePage,
                                 onAdd: () => _addToLibrary(tab),
                                 onOpen: () => _showLibraryTitle(tab),
+                                onRead: (url) =>
+                                    _openLibraryUrl(url, openReader: true),
                               )
                             : ReaderChipSlot(
                                 offer: offer,
@@ -777,38 +797,77 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
   }
 }
 
-/// On a series page: "Add to library", or "In library" to open its sheet.
-class _TitleChip extends ConsumerWidget {
-  const _TitleChip({
+/// On a series page: "Add to library" (or the folder it is in, to open its
+/// sheet) next to "Read first" / "Continue" (UI_UX.md, Series bar).
+class _SeriesBar extends ConsumerWidget {
+  const _SeriesBar({
     required this.host,
     required this.title,
     required this.onAdd,
     required this.onOpen,
+    required this.onRead,
   });
 
   final String host;
   final TitleInfo title;
   final VoidCallback onAdd;
   final VoidCallback onOpen;
+  final ValueChanged<String> onRead;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final inLibrary =
-        ref.watch(libraryEntryProvider((host: host, name: title.name))).value !=
-        null;
-    final chapters = title.chapters.length;
-    return FloatingActionButton.extended(
-      heroTag: null,
-      onPressed: inLibrary ? onOpen : onAdd,
-      icon: Icon(
-        inLibrary
-            ? Icons.library_add_check_rounded
-            : Icons.library_add_outlined,
-      ),
-      label: Text(
-        inLibrary
-            ? 'In library · $chapters chapters'
-            : 'Add to library · $chapters chapters',
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final entry = ref
+        .watch(libraryEntryProvider((host: host, name: title.name)))
+        .value;
+    final progress =
+        ref.watch(hostProgressProvider(host)).value ??
+        const <String, ReadingProgressEntry>{};
+    final action = seriesAction(
+      chapters: title.chapters,
+      entry: entry,
+      progress: progress,
+    );
+    return Material(
+      elevation: 3,
+      color: colors.surfaceContainerHigh,
+      shadowColor: Colors.black54,
+      borderRadius: BorderRadius.circular(Radii.pill),
+      child: Padding(
+        padding: const EdgeInsets.all(Spacing.xs),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextButton.icon(
+              onPressed: entry != null ? onOpen : onAdd,
+              icon: Icon(
+                entry != null
+                    ? Icons.library_add_check_rounded
+                    : Icons.library_add_outlined,
+              ),
+              label: Text(
+                entry != null
+                    ? LibraryStatus.fromWire(entry.status).label
+                    : 'Add to library',
+              ),
+            ),
+            if (action != null) ...[
+              const SizedBox(width: Spacing.xs),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 200),
+                child: FilledButton(
+                  onPressed: () => onRead(action.url),
+                  child: Text(
+                    action.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

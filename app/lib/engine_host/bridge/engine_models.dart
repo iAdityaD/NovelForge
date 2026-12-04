@@ -136,6 +136,9 @@ abstract class TitleInfo with _$TitleInfo {
 
     /// Other pages of the chapter list, in order (v4). Same site.
     @Default(<String>[]) List<String> listPages,
+
+    /// Genres and tags linked from the series page (v4).
+    @Default(<String>[]) List<String> tags,
   }) = _TitleInfo;
 }
 

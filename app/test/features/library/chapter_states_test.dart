@@ -41,6 +41,7 @@ LibraryTitle title({
   lastPageIndex: page,
   lastPageCount: count,
   nextChapterUrl: next,
+  tags: '',
 );
 
 void main() {
@@ -119,4 +120,16 @@ void main() {
       expect(continueTarget(title(), const [], const {}), isNull);
     },
   );
+
+  test('chapters marked as read in the sheet count as read', () {
+    final states = chapterStates(
+      chapters,
+      const {},
+      readThroughUrl: 'https://site.test/ch-3',
+    );
+    expect(states['https://site.test/ch-3'], ChapterState.read);
+    expect(states['https://site.test/ch-1'], ChapterState.read);
+    expect(states['https://site.test/ch-4'], ChapterState.next);
+    expect(states['https://site.test/ch-5'], ChapterState.unread);
+  });
 }

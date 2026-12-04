@@ -31,7 +31,7 @@ def imgs(urls, w=800, h=1200, attr="src", extra=""):
 def chrome_top(title="Hero Academy Chapter 12 - MangaSite"):
     return f"""<header class="site-header">
   <a href="/"><img src="{SITE}/static/logo.png" alt="logo" width="120" height="40"></a>
-  <nav class="menu"><a href="/latest">Latest</a> <a href="/popular">Popular</a> <a href="/genres">Genres</a></nav>
+  <nav class="menu"><a href="/latest">Latest</a> <a href="/popular">Popular</a> <a href="/genres">Genres</a> <a href="/genres/romance">Romance</a></nav>
 </header>"""
 
 
@@ -376,7 +376,8 @@ def _():
         f'<li><a href="{SITE}/manga/hero/chapter-{n}">Chapter {n}</a> <span>2 days ago</span></li>' for n in range(40, 0, -1)
     )
     body = f"""{chrome_top()}<main><div class="info"><img src="{CDN}/covers/hero.jpg" width="300" height="420" alt="Hero Academy cover">
-<h1>Hero Academy</h1><p>A boy with no powers enrolls in the academy for heroes.</p></div>
+<h1>Hero Academy</h1><p>A boy with no powers enrolls in the academy for heroes.</p>
+<div class="genres"><a href="/genres/action">Action</a>, <a href="/genres/school-life">School Life</a>, <a href="/genre/action">action</a> <a href="/tag/super-powers"># Super Powers</a> <a href="/genres">All genres</a></div></div>
 <ul class="chapter-list">{chapters}</ul></main>{chrome_bottom()}"""
     return doc("Hero Academy - Read Manga Online - MangaSite", body), {
         "url": f"{SITE}/manga/hero",
@@ -386,6 +387,7 @@ def _():
             "coverUrl": f"{CDN}/covers/hero.jpg",
             "chapterCount": 40,
             "newestChapter": f"{SITE}/manga/hero/chapter-40",
+            "tags": ["Action", "School Life", "Super Powers"],
         },
     }
 
@@ -405,6 +407,7 @@ def _():
     )
     body = f"""{chrome_top()}<main><div class="summary_image"><img class="img-responsive" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" data-src="{CDN}/covers/moon-river.webp" width="193" height="278" alt="Moon River"></div>
 <div class="post-title"><h1>Moon River</h1></div>
+<div class="genres-content"><a href="/manga-genre/fantasy/" rel="tag">Fantasy</a>, <a href="/manga-genre/romance/" rel="tag">Romance</a></div>
 <div class="buttons"><a href="/series/moon-river/ch-1/">Read first</a> <a href="/series/moon-river/ch-12/">Read last</a></div>
 <a href="https://otherreader.test/series/moon-river/chapter-13">Chapter 13 on another site</a>
 <ul class="main version-chap">{chapters}</ul>
@@ -417,6 +420,7 @@ def _():
             "coverUrl": f"{CDN}/covers/moon-river.webp",
             "chapterCount": 12,
             "newestChapter": f"{SITE}/series/moon-river/ch-12/",
+            "tags": ["Fantasy", "Romance"],
         },
     }
 

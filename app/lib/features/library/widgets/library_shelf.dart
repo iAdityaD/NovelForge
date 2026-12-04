@@ -31,12 +31,14 @@ class LibraryShelf extends ConsumerWidget {
           LibraryStatus.paused => Icons.pause_circle_outline_rounded,
           LibraryStatus.plan => Icons.bookmark_add_outlined,
           LibraryStatus.completed => Icons.task_alt_rounded,
+          LibraryStatus.dropped => Icons.do_not_disturb_on_outlined,
         },
         title: switch (status) {
           LibraryStatus.reading => 'Nothing in Reading yet',
           LibraryStatus.paused => 'No paused titles',
           LibraryStatus.plan => 'Nothing planned yet',
           LibraryStatus.completed => 'No completed titles',
+          LibraryStatus.dropped => 'No dropped titles',
         },
         message: status == LibraryStatus.reading
             ? 'Add a series from the reader or its series page, and it '

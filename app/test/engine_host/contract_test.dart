@@ -44,6 +44,7 @@ void main() {
     expect(analysis.title!.coverUrl, endsWith('moon-river.webp'));
     expect(analysis.title!.chapters, hasLength(12));
     expect(analysis.title!.chapters.first.number, 12);
+    expect(analysis.title!.tags, ['Fantasy', 'Romance']);
   });
 
   test('split chapter sample carries its parts (v4)', () {

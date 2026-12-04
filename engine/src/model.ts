@@ -85,6 +85,8 @@ export interface TitleInfo {
   readonly chapters: readonly TitleChapter[];
   /** Other pages of the chapter list, in order (page 2 onwards). */
   readonly listPages?: readonly string[];
+  /** Genres and tags linked from the series page. */
+  readonly tags?: readonly string[];
 }
 
 export interface PageAnalysis {

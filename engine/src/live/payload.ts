@@ -73,6 +73,13 @@ export function toWireTitle(title: TitleInfo): WireTitle {
     ...(title.listPages && title.listPages.length > 0
       ? { listPages: title.listPages.filter(fitsUrl).slice(0, LIMITS.maxListPages) }
       : {}),
+    ...(title.tags && title.tags.length > 0
+      ? {
+          tags: title.tags
+            .filter((tag) => tag.length <= LIMITS.maxTagLength)
+            .slice(0, LIMITS.maxTitleTags),
+        }
+      : {}),
   };
 }
 
@@ -118,6 +125,7 @@ export function fingerprintOf(analysis: PageAnalysis): string {
       analysis.title.coverUrl ?? '',
       String(analysis.title.chapters.length),
       String(analysis.title.listPages?.length ?? 0),
+      (analysis.title.tags ?? []).join(','),
     );
   }
   return parts.join('\u0000');

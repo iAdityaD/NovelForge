@@ -6,6 +6,11 @@
     "name": "Hero Academy",
     "coverUrl": "https://cdn.mangasite.test/covers/hero.jpg",
     "chapterCount": 40,
-    "newestChapter": "https://mangasite.test/manga/hero/chapter-40"
+    "newestChapter": "https://mangasite.test/manga/hero/chapter-40",
+    "tags": [
+      "Action",
+      "School Life",
+      "Super Powers"
+    ]
   }
 }
