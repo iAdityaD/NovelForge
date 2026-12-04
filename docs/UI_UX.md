@@ -25,7 +25,7 @@ Browser (root)
 │   ├── Shortcuts grid (user-added sites and tools, + tile) → Shortcuts editor sheet
 │   │   └── On your home (remove badges, hold and drag to reorder) · Tools ·
 │   │       Sites you visit (from history) · search by site name or address
-│   ├── Recently visited (→ History)                 [M4: Recently read]
+│   ├── Recently read (continue in the reader) · Recently visited (→ History)
 │   ├── Status tabs: Home · Reading · Paused · Plan · Completed   [M4.5]
 │   └── Library cover grid with last chapter          [M4.5]
 ├── Web page with top header: back · forward (only when possible) ·
@@ -73,13 +73,19 @@ The site icons on shortcuts are the favicons the WebView already loaded while br
 - Save → toast "Rule saved for example.com" with Undo.
 
 ### Reader
-- Immersive by default; tap center toggles controls.
-- Top controls: back, title + chapter label, settings.
-- Bottom controls: page slider (paged) or progress bar (vertical), prev/next chapter.
-- Tap zones (configurable, visual guide shown once): left/right thirds for paged; vertical mode uses top/bottom.
-- Settings sheet tabs: **Mode** (vertical / paged LTR / paged RTL / double page later), **Display** (fit width/height/original, background, brightness), **Behavior** (preload, keep screen on, volume-key paging).
-- End of chapter: card with *Next chapter* (primary), *Previous*, *Back to page*. Vertical mode can auto-continue into next chapter (setting).
+- Opens from the reader toggle, the Reader chip, "Open reader" in the page menu or the engine details sheet, a "Recently read" row, or on its own when auto reader mode is on for the site and the engine is sure (≥ 0.8). It opens on its own once per page; after closing it, the chip stays.
+- Immersive: system bars hidden, controls hidden until a center tap.
+- Top controls: back, title + chapter label, settings. Bottom controls: previous chapter, page slider (right-to-left in Paged RTL), "12 / 42", next chapter.
+- Modes: **Vertical** (one long strip; pages sized from the engine's width/height until each loads, so resume lands on the right page), **Paged**, **Paged RTL**. The mode is remembered per site. Pinch to zoom.
+- Tap zones: paged uses left/right thirds (swapped in RTL); vertical uses top/bottom thirds to scroll by most of a screen. The center third toggles the controls.
+- Settings sheet: reading mode, background (black, gray, white), open original page. Later: fit, brightness, keep screen on, volume keys.
+- Next/previous load in the tab itself; the reader shows "Loading chapter…" until the engine finds the new chapter's pages (25 s, then "Open page"). A redirect the user did not ask for never replaces the chapter.
+- End of chapter: card with *Next chapter* (primary), *Previous*, *Back to page*.
 - Errors per page: placeholder with Retry and "Open original page".
+- Text chapters keep the chapter sheet for now; the reader shows image chapters.
+
+### Recently read (home)
+- Up to the limit set in the page menu (5, 10, 20 or 50; default 10), one row per title: site icon, title, "Chapter · page N of M · time ago", a thin progress bar and a play icon. Tapping loads the chapter and opens the reader as soon as its pages are found. "Clear recently read" in the page menu, with Undo. Private tabs record nothing.
 
 ### History
 - Top tabs inside the screen (Reading / Browsing) — related views, one place.

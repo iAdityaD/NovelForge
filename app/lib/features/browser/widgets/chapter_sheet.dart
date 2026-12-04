@@ -8,21 +8,28 @@ import '../../../ui/components/tinted_icon.dart';
 import '../../../ui/theme/tokens.dart';
 
 /// What the engine found on the page: chapter, pages, navigation, and why
-/// it believes this is a chapter. The reader itself arrives in M4.
-Future<void> showChapterSheet(BuildContext context, ReaderOffer offer) {
+/// it believes this is a chapter. [onOpenReader] is null when the reader
+/// can't show this page (text chapters for now).
+Future<void> showChapterSheet(
+  BuildContext context,
+  ReaderOffer offer, {
+  VoidCallback? onOpenReader,
+}) {
   return showModalBottomSheet<void>(
     context: context,
     useRootNavigator: true,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (context) => _ChapterSheet(offer: offer),
+    builder: (context) =>
+        _ChapterSheet(offer: offer, onOpenReader: onOpenReader),
   );
 }
 
 class _ChapterSheet extends StatelessWidget {
-  const _ChapterSheet({required this.offer});
+  const _ChapterSheet({required this.offer, required this.onOpenReader});
 
   final ReaderOffer offer;
+  final VoidCallback? onOpenReader;
 
   @override
   Widget build(BuildContext context) {
@@ -100,20 +107,27 @@ class _ChapterSheet extends StatelessWidget {
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton.icon(
-                    onPressed: null,
+                    onPressed: onOpenReader == null
+                        ? null
+                        : () {
+                            Navigator.pop(context);
+                            onOpenReader!();
+                          },
                     icon: const Icon(Icons.auto_stories_rounded),
                     label: const Text('Open reader'),
                   ),
                 ),
-                const SizedBox(height: Spacing.sm),
-                Center(
-                  child: Text(
-                    'The reader arrives in the next update.',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colors.onSurfaceVariant,
+                if (onOpenReader == null) ...[
+                  const SizedBox(height: Spacing.sm),
+                  Center(
+                    child: Text(
+                      'The reader shows image chapters for now.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
                     ),
                   ),
-                ),
+                ],
               ],
             ),
           ),

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:novelforge/app/app.dart';
 import 'package:novelforge/core/format/relative_time.dart';
 import 'package:novelforge/data/repositories/history_repository.dart';
+import 'package:novelforge/data/repositories/reading_progress_repository.dart';
 import 'package:novelforge/data/repositories/shortcut_repository.dart';
 import 'package:novelforge/features/browser/state/tabs_controller.dart';
 import 'package:novelforge/features/browser/state/visited_sites.dart';
@@ -92,5 +93,40 @@ void main() {
     expect(relativeTime(now.subtract(const Duration(hours: 2)), now), '2h ago');
     expect(relativeTime(now.subtract(const Duration(days: 3)), now), '3d ago');
     expect(relativeTime(now.subtract(const Duration(days: 15)), now), '2w ago');
+  });
+
+  testWidgets('recently read chapters show on the home and open again', (
+    tester,
+  ) async {
+    final container = await pumpApp(tester);
+    await tester.runAsync(
+      () => container
+          .read(readingProgressRepositoryProvider)
+          .save(
+            chapterUrl: 'https://read.test/hero/chapter-12',
+            host: 'read.test',
+            pageIndex: 4,
+            pageCount: 20,
+            titleName: 'Hero Academy',
+            chapterLabel: 'Chapter 12',
+          ),
+    );
+    for (var i = 0; i < 3; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    expect(find.text('Recently read'), findsOneWidget);
+    expect(find.text('Hero Academy'), findsOneWidget);
+    expect(find.textContaining('Chapter 12 · page 5 of 20'), findsOneWidget);
+
+    await tester.tap(find.text('Hero Academy'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(
+      container.read(tabsControllerProvider).activeTab!.url,
+      'https://read.test/hero/chapter-12',
+    );
   });
 }

@@ -77,3 +77,11 @@ Sunny asked for the reference app's top header ("when a popup or redirect ad com
 - **Clear cache and site data** clears the WebView cache, cookies and web storage only. History, bookmarks, shortcuts and site icons are app data and stay; history has its own row with Undo.
 - **Ad-blocker, blocked-links list and redirect allow/block list are M5**, shown as "Coming soon" rows so the menu's shape is final. Popups opened without a tap are already refused (`javaScriptCanOpenWindowsAutomatically: false`).
 
+## D17 — The reader follows the tab (M4, 2026-12-04)
+- **Pages come from the tab's engine results**, not from a separate fetch of the chapter page. Lazy pages that appear later join the open chapter, and Next/Previous load in the tab itself (through the same open-URL mailbox History uses), so the site's own session, redirects and scripts apply. The reader takes the first readable chapter at a new URL only while it is waiting for one, so an ad redirect never replaces what the user reads.
+- **Images are fetched natively** with the WebView's cookies for the image host, the chapter page as Referer and the tab's user agent (D6), checked by magic bytes, capped at 30 MB and decoded at screen width. Our own small `ImageProvider` replaces `extended_image`/`cached_network_image` (rule 9); there is no disk cache yet. The in-page fallback from ARCHITECTURE.md is still to do for sites that refuse outside image requests.
+- **Vertical mode sizes every page before it loads** from the engine's width/height (else 1.42), then corrects when the image decodes, keeping the view still when a page above changes. That gives exact resume and slider jumps without a positioned-list package.
+- **Auto reader mode opens the reader on its own** at ≥ 0.8 confidence, once per page, never while the reader is open, and not again for the page the user closed it on.
+- **Progress** (`reading_progress`, schema v4) is saved per chapter URL after 0.8 s on a page and when leaving; private tabs write nothing (and don't remember the reading mode). "Recently read" shows one row per title.
+- **Not verified on a device yet:** whether Android throttles the hidden WebView while the reader covers it (the engine's re-analysis of the next chapter depends on it), and image loading against real CDNs.
+

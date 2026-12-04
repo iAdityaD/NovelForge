@@ -87,6 +87,7 @@ Each milestone ends with a working, installable APK.
 - Vertical + paged reader, image loading with the WebView's cookies/referer
 - Next/previous chapter, resume position, per-site mode memory
 - Reader toggle and "Show reader mode" open the reader; auto reader mode opens it on its own per site; recently-read limit and clear; collapse the toolbar in the reader
+- Status: built (D17); waiting on the device check below.
 - **Done when:** reading 5 consecutive chapters on 3 different sites never needs the original page.
 
 ### M4.5 — Basic library

@@ -66,6 +66,10 @@ class SitePrefs extends Table {
   TextColumn get host => text()();
   BoolColumn get autoReader => boolean().nullable()();
 
+  /// Reader mode last used on this site (`vertical`, `paged_ltr`,
+  /// `paged_rtl`); null until the user reads there. Schema v4.
+  TextColumn get readingMode => text().nullable()();
+
   @override
   Set<Column<Object>> get primaryKey => {host};
 }
@@ -80,6 +84,23 @@ class AppSettings extends Table {
   Set<Column<Object>> get primaryKey => {key};
 }
 
+/// Where the user is in each chapter they opened in the reader, keyed by
+/// the chapter page URL. Drives resume and "Recently read". Private tabs
+/// never write here.
+@DataClassName('ReadingProgressEntry')
+class ReadingProgress extends Table {
+  TextColumn get chapterUrl => text()();
+  TextColumn get host => text()();
+  TextColumn get titleName => text().withDefault(const Constant(''))();
+  TextColumn get chapterLabel => text().withDefault(const Constant(''))();
+  IntColumn get pageIndex => integer()();
+  IntColumn get pageCount => integer()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {chapterUrl};
+}
+
 @DriftDatabase(
   tables: [
     HistoryEntries,
@@ -89,6 +110,7 @@ class AppSettings extends Table {
     SiteIcons,
     SitePrefs,
     AppSettings,
+    ReadingProgress,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -98,7 +120,7 @@ class AppDatabase extends _$AppDatabase {
   factory AppDatabase.open() => AppDatabase(driftDatabase(name: 'novelforge'));
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -106,6 +128,10 @@ class AppDatabase extends _$AppDatabase {
       await migrator.createAll();
       await customStatement(
         'CREATE INDEX history_visited_at ON history_entries (visited_at)',
+      );
+      await customStatement(
+        'CREATE INDEX reading_progress_updated_at '
+        'ON reading_progress (updated_at)',
       );
     },
     onUpgrade: (migrator, from, to) async {
@@ -116,6 +142,17 @@ class AppDatabase extends _$AppDatabase {
       if (from < 3) {
         await migrator.createTable(sitePrefs);
         await migrator.createTable(appSettings);
+      }
+      if (from < 4) {
+        // v3 databases have site_prefs without the new column.
+        if (from == 3) {
+          await migrator.addColumn(sitePrefs, sitePrefs.readingMode);
+        }
+        await migrator.createTable(readingProgress);
+        await customStatement(
+          'CREATE INDEX reading_progress_updated_at '
+          'ON reading_progress (updated_at)',
+        );
       }
     },
   );

@@ -2,14 +2,19 @@ import 'dart:async';
 
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/navigation/open_url_request.dart';
+import '../../core/navigation/reader_request.dart';
+import '../../core/navigation/routes.dart';
 import '../../core/url/address_input.dart';
 import '../../data/repositories/browser_settings_repository.dart';
 import '../../data/repositories/history_repository.dart';
+import '../../data/repositories/reading_progress_repository.dart';
+import '../../engine_host/bridge/engine_models.dart';
 import '../../engine_host/engine_results.dart';
 import '../../engine_host/reader_offer.dart';
 import '../../ui/theme/app_theme.dart';
@@ -17,6 +22,7 @@ import '../../ui/theme/tokens.dart';
 import 'screens/address_screen.dart';
 import 'screens/tab_switcher_screen.dart';
 import 'state/browser_tab.dart';
+import 'state/desktop_mode.dart';
 import 'state/site_data.dart';
 import 'state/tabs_controller.dart';
 import 'state/web_view_registry.dart';
@@ -47,6 +53,17 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
   /// Page whose Reader chip the user swiped away.
   String? _dismissedOfferUrl;
 
+  /// While the reader is on screen, auto reader mode stays quiet (the
+  /// reader loads next chapters in this tab itself).
+  bool _readerOpen = false;
+
+  /// Page the reader was opened for on its own, so it opens once per page.
+  String? _autoOpenedUrl;
+
+  /// A "Recently read" chapter loading in the tab; the reader opens as soon
+  /// as the engine finds its pages.
+  String? _readerWhenReadyUrl;
+
   TabsController get _tabs => ref.read(tabsControllerProvider.notifier);
   WebViewRegistry get _registry => ref.read(webViewRegistryProvider);
 
@@ -75,6 +92,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
 
   void _load(BrowserTab tab, String url) {
     if (url.isEmpty) return;
+    _readerWhenReadyUrl = null;
     final controller = _registry.controllerFor(tab.id);
     _tabs.navigate(tab.id, url);
     // A tab sent home keeps its WebView, so load into it directly.
@@ -139,6 +157,12 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
         _tabs.openTab(isPrivate: true);
       case PageAction.menu:
         await _openHomeMenu();
+      case PageAction.engineDetails:
+        _showEngineDetails(tab);
+      case PageAction.recentReadLimit:
+        await _setRecentReadLimit();
+      case PageAction.clearRecentlyRead:
+        await _clearRecentlyRead();
       case PageAction.clearHistory:
         await _clearHistory();
       case PageAction.clearSiteData:
@@ -160,7 +184,118 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
       _showSnack('No chapter found on this page yet');
       return;
     }
-    unawaited(showChapterSheet(context, offer));
+    if (_readerCanShow(offer)) {
+      unawaited(_pushReader(tab));
+    } else {
+      unawaited(showChapterSheet(context, offer));
+    }
+  }
+
+  /// The reader shows image chapters; text chapters get the sheet for now.
+  static bool _readerCanShow(ReaderOffer offer) =>
+      offer.kind == PageKind.chapterImages && offer.pageCount > 0;
+
+  void _showEngineDetails(BrowserTab tab) {
+    final offer = manualReaderOfferFor(ref.read(engineResultsProvider)[tab.id]);
+    if (offer == null) return;
+    unawaited(
+      showChapterSheet(
+        context,
+        offer,
+        onOpenReader: _readerCanShow(offer) ? () => _pushReader(tab) : null,
+      ),
+    );
+  }
+
+  Future<void> _pushReader(BrowserTab tab) async {
+    if (_readerOpen || !mounted) return;
+    _readerOpen = true;
+    await context.push<void>(
+      AppRoutes.reader,
+      extra: ReaderRequest(
+        tabId: tab.id,
+        isPrivate: tab.isPrivate,
+        userAgent: tab.desktopMode ? desktopUserAgent : null,
+      ),
+    );
+    _readerOpen = false;
+    if (!mounted) return;
+    // The reader may have moved the tab to another chapter; don't reopen it
+    // on its own for the page the user just closed it on.
+    _autoOpenedUrl = ref.read(engineResultsProvider)[tab.id]?.analysis?.url;
+    setState(() => _barVisible = true);
+  }
+
+  /// Opens the reader on its own when auto reader mode is on and the engine
+  /// is sure, once per page; or for a "Recently read" chapter once its pages
+  /// arrive.
+  void _maybeOpenReaderFor(
+    BrowserTab tab,
+    TabEngineState? engineState, {
+    required bool autoReader,
+  }) {
+    if (_readerOpen) return;
+    final manual = manualReaderOfferFor(engineState);
+    if (manual == null || !_readerCanShow(manual)) return;
+    final url = manual.analysis.url;
+    final waitingFor = _readerWhenReadyUrl;
+    final fromRecent = waitingFor != null && url == waitingFor;
+    final confident = readerOfferFor(engineState)?.isConfident ?? false;
+    final auto =
+        autoReader &&
+        confident &&
+        url != _autoOpenedUrl &&
+        url != _dismissedOfferUrl;
+    if (!fromRecent && !auto) return;
+    _readerWhenReadyUrl = null;
+    _autoOpenedUrl = url;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _pushReader(tab));
+  }
+
+  Future<void> _setRecentReadLimit() async {
+    final current = ref.read(recentReadLimitProvider).value ?? 10;
+    final chosen = await showDialog<int>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Recently read limit'),
+        children: [
+          RadioGroup<int>(
+            groupValue: current,
+            onChanged: (value) => Navigator.pop(context, value),
+            child: Column(
+              children: [
+                for (final limit in BrowserSettingsRepository.recentReadLimits)
+                  RadioListTile<int>(
+                    value: limit,
+                    title: Text('$limit chapters'),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    if (chosen != null) {
+      await ref
+          .read(browserSettingsRepositoryProvider)
+          .setRecentReadLimit(chosen);
+    }
+  }
+
+  Future<void> _clearRecentlyRead() async {
+    final repository = ref.read(readingProgressRepositoryProvider);
+    final cleared = await repository.clear();
+    if (!mounted || cleared.isEmpty) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text('Recently read cleared'),
+        behavior: SnackBarBehavior.floating,
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () => unawaited(repository.restore(cleared)),
+        ),
+      ),
+    );
   }
 
   Future<void> _openExternally(String url) async {
@@ -304,6 +439,9 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     // site; the toggle in the header works either way.
     final found = autoReader ? readerOfferFor(engineState) : null;
     final offer = found?.analysis.url == _dismissedOfferUrl ? null : found;
+    if (tab != null && !tab.isStartPage) {
+      _maybeOpenReaderFor(tab, engineState, autoReader: autoReader);
+    }
     final readerToggle = manualReaderOfferFor(engineState) == null
         ? ReaderToggle.unavailable
         : ReaderToggle.available;
@@ -324,6 +462,10 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
         tabCount: tabCount,
         onSearchTap: () => _openAddress(tab),
         onSiteTap: (url) => _load(tab, url),
+        onReadingTap: (url) {
+          _load(tab, url);
+          _readerWhenReadyUrl = url;
+        },
         onTabsTap: () => _openTabSwitcher(tab),
         onMenuTap: _openHomeMenu,
         onEditShortcuts: () => showShortcutsEditor(context),
@@ -379,7 +521,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
                       child: Center(
                         child: ReaderChipSlot(
                           offer: offer,
-                          onTap: (offer) => showChapterSheet(context, offer),
+                          onTap: (_) => _openReader(tab),
                           onDismissed: (offer) => setState(
                             () => _dismissedOfferUrl = offer.analysis.url,
                           ),

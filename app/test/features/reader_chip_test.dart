@@ -6,13 +6,13 @@ import 'package:novelforge/engine_host/bridge/engine_message.dart';
 import 'package:novelforge/engine_host/bridge/engine_models.dart';
 import 'package:novelforge/engine_host/engine_results.dart';
 import 'package:novelforge/features/browser/state/tabs_controller.dart';
+import 'package:novelforge/features/reader/reader_screen.dart';
 
 import '../helpers.dart';
 
 void main() {
-  testWidgets('a detected chapter shows the Reader chip and its sheet', (
-    tester,
-  ) async {
+  testWidgets('a confident chapter opens the reader once, then the chip and '
+      'the engine details stay available', (tester) async {
     final container = ProviderContainer(overrides: testOverrides());
     addTearDown(container.dispose);
     await tester.pumpWidget(
@@ -66,11 +66,28 @@ void main() {
       );
     await tester.pumpAndSettle();
 
+    // Auto reader mode is on by default: the reader opens on its own.
+    expect(find.byType(ReaderScreen), findsOneWidget);
+    expect(find.text('Hero Academy'), findsOneWidget);
+    Navigator.of(tester.element(find.byType(ReaderScreen))).pop();
+    await tester.pumpAndSettle();
+
+    // Closed for this page: it doesn't reopen, and the chip is there.
+    expect(find.byType(ReaderScreen), findsNothing);
     expect(find.text('Reader ready'), findsOneWidget);
     expect(find.text('3 pages'), findsOneWidget);
     expect(find.text('92%'), findsOneWidget);
 
     await tester.tap(find.text('Reader ready'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ReaderScreen), findsOneWidget);
+    Navigator.of(tester.element(find.byType(ReaderScreen))).pop();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Page options'));
+    await tester.pumpAndSettle();
+    expect(find.text('3 pages found'), findsOneWidget);
+    await tester.tap(find.byTooltip('What the engine found'));
     await tester.pumpAndSettle();
     expect(find.text('Chapter 12'), findsOneWidget);
     expect(find.text('Hero Academy'), findsOneWidget);
@@ -81,11 +98,6 @@ void main() {
       scrollable: sheetList,
     );
     expect(find.text('Standard ad size'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Has next or previous chapter links'),
-      200,
-      scrollable: sheetList,
-    );
     await tester.tapAt(const Offset(20, 20));
     await tester.pumpAndSettle();
 
