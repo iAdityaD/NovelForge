@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novelforge/app/app.dart';
+import 'package:novelforge/app/theme_setting.dart';
 import 'package:novelforge/data/repositories/bookmark_repository.dart';
 import 'package:novelforge/data/repositories/history_repository.dart';
 import 'package:novelforge/features/browser/state/tabs_controller.dart';
@@ -33,6 +34,10 @@ Future<void> loadFonts() async {
     ..addFont(read('Roboto-Medium.ttf'))
     ..addFont(read('Roboto-Bold.ttf'));
   await roboto.load();
+  Future<ByteData> asset(String name) async =>
+      ByteData.sublistView(await File('assets/fonts/$name').readAsBytes());
+  await (FontLoader('Manrope')..addFont(asset('Manrope-Variable.ttf'))).load();
+  await (FontLoader('Sora')..addFont(asset('Sora-Variable.ttf'))).load();
   final icons = FontLoader('MaterialIcons')
     ..addFont(read('MaterialIcons-Regular.otf'));
   await icons.load();
@@ -62,17 +67,6 @@ void main() {
 
     final container = ProviderContainer(overrides: testOverrides());
     addTearDown(container.dispose);
-    await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: Theme(
-          data: ThemeData(fontFamily: 'Roboto'),
-          child: const RepaintBoundary(child: NovelForgeApp()),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
     await tester.runAsync(() async {
       final history = container.read(historyRepositoryProvider);
       final rows = [
@@ -100,6 +94,14 @@ void main() {
             title: 'Solo Leveling',
           );
     });
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const RepaintBoundary(child: NovelForgeApp()),
+      ),
+    );
+    await tester.pumpAndSettle();
 
     await shot(tester, '1_start_page');
 
@@ -153,5 +155,24 @@ void main() {
     tabs.openTab(isPrivate: true);
     await tester.pumpAndSettle();
     await shot(tester, '6_private_tab');
+
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    await shot(tester, '7_more');
+
+    container
+        .read(appThemeSettingProvider.notifier)
+        .select(AppThemeSetting.dark);
+    await tester.pumpAndSettle();
+    await shot(tester, '8_more_dark');
+    await tester.tap(find.text('Browse'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('1 open tabs'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tabs (4)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New tab').last);
+    await tester.pumpAndSettle();
+    await shot(tester, '9_start_page_dark');
   });
 }

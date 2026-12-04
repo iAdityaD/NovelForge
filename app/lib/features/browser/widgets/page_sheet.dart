@@ -6,7 +6,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/url/address_input.dart';
 import '../../../data/repositories/bookmark_repository.dart';
-import '../../../ui/components/section_header.dart';
+import '../../../ui/components/sheet_header.dart';
+import '../../../ui/components/tinted_icon.dart';
+import '../../../ui/theme/tokens.dart';
 import '../state/bookmark_status.dart';
 import '../state/browser_tab.dart';
 
@@ -23,6 +25,7 @@ Future<PageAction?> showPageSheet(
     context: context,
     useRootNavigator: true,
     isScrollControlled: true,
+    showDragHandle: true,
     builder: (context) =>
         _PageSheet(tab: tab, onDesktopModeChanged: onDesktopModeChanged),
   );
@@ -42,63 +45,71 @@ class _PageSheet extends ConsumerWidget {
 
     return SafeArea(
       child: SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: Spacing.md),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (hasPage) ...[
-              ListTile(
-                title: Text(
-                  tab.title.isEmpty ? displayHost(tab.url) : tab.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                subtitle: Text(
-                  tab.url,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+              SheetHeader(
+                host: displayHost(tab.url),
+                title: tab.title.isEmpty ? displayHost(tab.url) : tab.title,
+                url: tab.url,
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Spacing.md),
+                child: Row(
+                  children: [
+                    SheetQuickAction(
+                      icon: tab.isLoading
+                          ? Icons.close_rounded
+                          : Icons.refresh_rounded,
+                      label: tab.isLoading ? 'Stop loading' : 'Reload',
+                      onTap: () => Navigator.pop(
+                        context,
+                        tab.isLoading ? PageAction.stop : PageAction.reload,
+                      ),
+                    ),
+                    SheetQuickAction(
+                      icon: Icons.arrow_forward_rounded,
+                      label: 'Forward',
+                      onTap: tab.canGoForward
+                          ? () => Navigator.pop(context, PageAction.forward)
+                          : null,
+                    ),
+                    SheetQuickAction(
+                      icon: bookmarked
+                          ? Icons.bookmark_rounded
+                          : Icons.bookmark_outline_rounded,
+                      label: bookmarked ? 'Bookmarked' : 'Bookmark',
+                      selected: bookmarked,
+                      onTap: () {
+                        final repository = ref.read(bookmarkRepositoryProvider);
+                        unawaited(
+                          bookmarked
+                              ? repository.remove(tab.url)
+                              : repository.add(url: tab.url, title: tab.title),
+                        );
+                      },
+                    ),
+                    SheetQuickAction(
+                      icon: Icons.link_rounded,
+                      label: 'Copy link',
+                      onTap: () async {
+                        await Clipboard.setData(ClipboardData(text: tab.url));
+                        if (context.mounted) Navigator.pop(context);
+                      },
+                    ),
+                  ],
                 ),
               ),
-              const SectionHeader('Page'),
-              ListTile(
-                leading: Icon(tab.isLoading ? Icons.close : Icons.refresh),
-                title: Text(tab.isLoading ? 'Stop loading' : 'Reload'),
-                onTap: () => Navigator.pop(
-                  context,
-                  tab.isLoading ? PageAction.stop : PageAction.reload,
-                ),
-              ),
-              if (tab.canGoForward)
-                ListTile(
-                  leading: const Icon(Icons.arrow_forward),
-                  title: const Text('Forward'),
-                  onTap: () => Navigator.pop(context, PageAction.forward),
-                ),
-              ListTile(
-                leading: Icon(
-                  bookmarked ? Icons.bookmark : Icons.bookmark_outline,
-                ),
-                title: Text(bookmarked ? 'Remove bookmark' : 'Bookmark'),
-                onTap: () {
-                  final repository = ref.read(bookmarkRepositoryProvider);
-                  unawaited(
-                    bookmarked
-                        ? repository.remove(tab.url)
-                        : repository.add(url: tab.url, title: tab.title),
-                  );
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.link),
-                title: const Text('Copy link'),
-                onTap: () async {
-                  await Clipboard.setData(ClipboardData(text: tab.url));
-                  if (context.mounted) Navigator.pop(context);
-                },
-              ),
-              const SectionHeader('This tab'),
+              const SizedBox(height: Spacing.sm),
+              const Divider(indent: Spacing.xl, endIndent: Spacing.xl),
               SwitchListTile(
-                secondary: const Icon(Icons.desktop_windows_outlined),
+                secondary: const TintedIcon(
+                  Icons.desktop_windows_outlined,
+                  tint: IconTint.secondary,
+                ),
                 title: const Text('Desktop site'),
                 subtitle: const Text('Ask sites for their desktop layout'),
                 value: tab.desktopMode,
@@ -108,15 +119,18 @@ class _PageSheet extends ConsumerWidget {
                 },
               ),
             ],
-            const SectionHeader('New'),
             ListTile(
-              leading: const Icon(Icons.add),
+              leading: const TintedIcon(Icons.add_rounded),
               title: const Text('New tab'),
               onTap: () => Navigator.pop(context, PageAction.newTab),
             ),
             ListTile(
-              leading: const Icon(Icons.visibility_off_outlined),
+              leading: const TintedIcon(
+                Icons.visibility_off_outlined,
+                tint: IconTint.tertiary,
+              ),
               title: const Text('New private tab'),
+              subtitle: const Text('Leaves no history on this device'),
               onTap: () => Navigator.pop(context, PageAction.newPrivateTab),
             ),
           ],

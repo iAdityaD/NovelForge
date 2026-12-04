@@ -10,6 +10,7 @@ import '../../core/url/address_input.dart';
 import '../../data/db/app_database.dart';
 import '../../data/repositories/bookmark_repository.dart';
 import '../../ui/components/empty_state.dart';
+import '../../ui/components/site_row.dart';
 import '../../ui/components/undo_snack_bar.dart';
 import '../../ui/theme/tokens.dart';
 
@@ -34,40 +35,27 @@ class BookmarksScreen extends ConsumerWidget {
           ? const SizedBox.shrink()
           : list.isEmpty
           ? EmptyState(
-              icon: Icons.bookmark_outline,
+              icon: Icons.bookmark_outline_rounded,
               title: 'No bookmarks yet',
               message: 'Use Bookmark in a page\'s options to save it here.',
               actionLabel: 'Start browsing',
               onAction: () => context.go(AppRoutes.browse),
             )
           : ListView.builder(
+              padding: const EdgeInsets.symmetric(vertical: Spacing.sm),
               itemCount: list.length,
               itemBuilder: (context, index) {
                 final bookmark = list[index];
                 return Dismissible(
                   key: ValueKey(bookmark.id),
                   direction: DismissDirection.endToStart,
-                  background: Container(
-                    color: Theme.of(context).colorScheme.errorContainer,
-                    alignment: Alignment.centerRight,
-                    padding: const EdgeInsets.only(right: Spacing.xl),
-                    child: const Icon(Icons.delete_outline),
-                  ),
+                  background: const DeleteSwipeBackground(),
                   onDismissed: (_) => _remove(context, ref, bookmark),
-                  child: ListTile(
-                    leading: const Icon(Icons.bookmark_outline),
-                    title: Text(
-                      bookmark.title.isEmpty
-                          ? displayHost(bookmark.url)
-                          : bookmark.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    subtitle: Text(
-                      displayHost(bookmark.url),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                  child: SiteRow(
+                    host: displayHost(bookmark.url),
+                    title: bookmark.title.isEmpty
+                        ? displayHost(bookmark.url)
+                        : bookmark.title,
                     onTap: () {
                       ref
                           .read(openUrlRequestsProvider.notifier)

@@ -11,6 +11,7 @@ import '../../data/db/app_database.dart';
 import '../../data/repositories/history_repository.dart';
 import '../../ui/components/empty_state.dart';
 import '../../ui/components/section_header.dart';
+import '../../ui/components/site_row.dart';
 import '../../ui/components/undo_snack_bar.dart';
 import '../../ui/theme/tokens.dart';
 import 'history_grouping.dart';
@@ -97,6 +98,7 @@ class _BrowsingHistoryState extends ConsumerState<_BrowsingHistory> {
     final history = ref.watch(browsingHistoryProvider(_query));
     final entries = history.value ?? const <HistoryEntry>[];
     final groups = groupHistoryByDay(entries, now: DateTime.now());
+    final localizations = MaterialLocalizations.of(context);
 
     return Column(
       children: [
@@ -104,21 +106,21 @@ class _BrowsingHistoryState extends ConsumerState<_BrowsingHistory> {
           padding: const EdgeInsets.fromLTRB(
             Spacing.lg,
             Spacing.md,
-            Spacing.sm,
             Spacing.xs,
+            0,
           ),
           child: Row(
             children: [
               Expanded(
                 child: SearchBar(
                   hintText: 'Search history',
-                  leading: const Icon(Icons.search),
-                  elevation: const WidgetStatePropertyAll(0),
+                  leading: const Icon(Icons.search_rounded),
                   onChanged: (value) => setState(() => _query = value),
                 ),
               ),
               PopupMenuButton<void>(
                 tooltip: 'More',
+                icon: const Icon(Icons.more_vert_rounded),
                 itemBuilder: (context) => [
                   PopupMenuItem(
                     enabled: entries.isNotEmpty,
@@ -135,7 +137,7 @@ class _BrowsingHistoryState extends ConsumerState<_BrowsingHistory> {
               ? const SizedBox.shrink()
               : entries.isEmpty
               ? EmptyState(
-                  icon: Icons.history,
+                  icon: Icons.history_rounded,
                   title: _query.isEmpty ? 'Nothing here yet' : 'No matches',
                   message: _query.isEmpty
                       ? 'Pages you visit will show up here. Private tabs are never saved.'
@@ -153,26 +155,17 @@ class _BrowsingHistoryState extends ConsumerState<_BrowsingHistory> {
                         Dismissible(
                           key: ValueKey(entry.id),
                           direction: DismissDirection.endToStart,
-                          background: Container(
-                            color: Theme.of(context).colorScheme.errorContainer,
-                            alignment: Alignment.centerRight,
-                            padding: const EdgeInsets.only(right: Spacing.xl),
-                            child: const Icon(Icons.delete_outline),
-                          ),
+                          background: const DeleteSwipeBackground(),
                           onDismissed: (_) => _delete(entry),
-                          child: ListTile(
-                            leading: const Icon(Icons.public),
-                            title: Text(
-                              entry.title.isEmpty
-                                  ? displayHost(entry.url)
-                                  : entry.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            subtitle: Text(
-                              displayHost(entry.url),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                          child: SiteRow(
+                            host: displayHost(entry.url),
+                            title: entry.title.isEmpty
+                                ? displayHost(entry.url)
+                                : entry.title,
+                            trailing: localizations.formatTimeOfDay(
+                              TimeOfDay.fromDateTime(entry.visitedAt),
+                              alwaysUse24HourFormat:
+                                  MediaQuery.alwaysUse24HourFormatOf(context),
                             ),
                             onTap: () => _open(entry),
                           ),

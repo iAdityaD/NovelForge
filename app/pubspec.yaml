@@ -32,3 +32,11 @@ flutter:
   assets:
     # Engine bundle, copied here by scripts/sync_engine.sh (not committed).
     - assets/engine/
+  fonts:
+    # Bundled so the app never fetches fonts (privacy rule 10). OFL 1.1.
+    - family: Manrope
+      fonts:
+        - asset: assets/fonts/Manrope-Variable.ttf
+    - family: Sora
+      fonts:
+        - asset: assets/fonts/Sora-Variable.ttf
