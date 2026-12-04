@@ -4,6 +4,9 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../engine_host/engine_results.dart';
+import '../../../engine_host/engine_script.dart';
+import '../../../engine_host/tab_engines.dart';
 import '../state/browser_tab.dart';
 import '../state/desktop_mode.dart';
 import '../state/tabs_controller.dart';
@@ -111,16 +114,30 @@ class _TabWebViewState extends ConsumerState<TabWebView> {
   @override
   Widget build(BuildContext context) {
     final registry = ref.watch(webViewRegistryProvider);
+    final engines = ref.watch(tabEnginesProvider);
+    final bundle = ref.watch(engineBundleProvider);
     final tab = widget.tab;
+
+    // The engine must be in the very first page load, so wait for the
+    // bundle (a quick asset read) before creating the WebView.
+    if (bundle.isLoading) return const SizedBox.expand();
 
     return InAppWebView(
       keepAlive: registry.keepAliveFor(_id),
       initialUrlRequest: URLRequest(url: WebUri(tab.url)),
       initialSettings: _settingsFor(tab),
+      initialUserScripts: engines.engineFor(_id).userScripts(bundle.value),
       pullToRefreshController: _pullToRefresh,
-      onWebViewCreated: (controller) => registry.attach(_id, controller),
+      onWebViewCreated: (controller) {
+        registry.attach(_id, controller);
+        engines.attach(_id, controller);
+      },
       onLoadStart: (controller, url) {
-        if (url != null) _tabs.onLoadStarted(_id, url.toString());
+        if (url == null) return;
+        _tabs.onLoadStarted(_id, url.toString());
+        ref
+            .read(engineResultsProvider.notifier)
+            .onNavigationStarted(_id, url.toString());
       },
       onProgressChanged: (controller, progress) {
         _tabs.onProgress(_id, progress / 100);

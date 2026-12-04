@@ -4,7 +4,7 @@
 /// with it and bump [protocolVersion] in both places together.
 library;
 
-const int protocolVersion = 1;
+const int protocolVersion = 2;
 
 /// Name of the JavaScript handler the engine posts to.
 const String engineHandlerName = 'nf';
@@ -18,6 +18,8 @@ abstract final class EngineLimits {
   static const int maxUrlLength = 4096;
   static const int maxStringLength = 1024;
   static const int maxNonceLength = 128;
+  static const int maxSignals = 64;
+  static const int maxApiNameLength = 64;
 }
 
 /// Message types the engine can send.
@@ -29,6 +31,17 @@ enum EngineMessageType {
   engineError('ENGINE_ERROR');
 
   const EngineMessageType(this.wireName);
+
+  final String wireName;
+}
+
+/// Commands the app sends through the engine's API function.
+enum EngineCommand {
+  analyze('analyze'),
+  devOverlayOn('devOverlayOn'),
+  devOverlayOff('devOverlayOff');
+
+  const EngineCommand(this.wireName);
 
   final String wireName;
 }

@@ -16,6 +16,9 @@ import 'package:novelforge/app/app.dart';
 import 'package:novelforge/app/theme_setting.dart';
 import 'package:novelforge/data/repositories/bookmark_repository.dart';
 import 'package:novelforge/data/repositories/history_repository.dart';
+import 'package:novelforge/engine_host/bridge/engine_message.dart';
+import 'package:novelforge/engine_host/bridge/engine_models.dart';
+import 'package:novelforge/engine_host/engine_results.dart';
 import 'package:novelforge/features/browser/state/tabs_controller.dart';
 
 import '../test/helpers.dart';
@@ -146,6 +149,66 @@ void main() {
     await tester.tapAt(const Offset(200, 100));
     await tester.pumpAndSettle();
 
+    const chapterUrl = 'https://www.webtoons.example/solo-leveling/episode-110';
+    container.read(engineResultsProvider.notifier)
+      ..onMessage(
+        first,
+        const EngineReady(engineVersion: '0.1.0', url: chapterUrl),
+      )
+      ..onMessage(
+        first,
+        PageAnalyzed(
+          PageAnalysis(
+            url: chapterUrl,
+            seq: 1,
+            kind: PageKind.chapterImages,
+            confidence: const {PageKind.chapterImages: 0.94},
+            signals: const ['pages:42', 'url:chapter', 'nav', 'title:chapter'],
+            extraction: ChapterExtraction(
+              titleName: 'Solo Leveling',
+              chapterLabel: 'Episode 110',
+              pages: [
+                for (var i = 0; i < 42; i++)
+                  ChapterPage(
+                    index: i,
+                    url: 'https://cdn.webtoons.example/110/$i.jpg',
+                    uncertain: i == 41,
+                  ),
+              ],
+              dropped: const [
+                DroppedImage(
+                  url: 'https://ads.example/a.gif',
+                  reason: DropReason.adSize,
+                ),
+                DroppedImage(
+                  url: 'https://ads.example/b.gif',
+                  reason: DropReason.adSize,
+                ),
+                DroppedImage(
+                  url: 'https://other.example/promo.jpg',
+                  reason: DropReason.externalLink,
+                ),
+              ],
+              prev: const NavLink(
+                url: 'https://www.webtoons.example/solo-leveling/episode-109',
+                confidence: 0.9,
+              ),
+              next: const NavLink(
+                url: 'https://www.webtoons.example/solo-leveling/episode-111',
+                confidence: 0.9,
+              ),
+            ),
+          ),
+        ),
+      );
+    await tester.pumpAndSettle();
+    await shot(tester, '4b_reader_chip');
+    await tester.tap(find.text('Reader ready'));
+    await tester.pumpAndSettle();
+    await shot(tester, '4c_chapter_sheet');
+    await tester.tapAt(const Offset(200, 60));
+    await tester.pumpAndSettle();
+
     await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
     await shot(tester, '5_history');
@@ -159,6 +222,13 @@ void main() {
     await tester.tap(find.text('More'));
     await tester.pumpAndSettle();
     await shot(tester, '7_more');
+    await tester.tap(find.text('Developer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    await shot(tester, '7b_developer');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
 
     container
         .read(appThemeSettingProvider.notifier)

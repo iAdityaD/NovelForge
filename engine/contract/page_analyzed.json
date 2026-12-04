@@ -1,0 +1,123 @@
+{
+  "v": 2,
+  "type": "PAGE_ANALYZED",
+  "tabNonce": "contract-nonce-0123456789",
+  "payload": {
+    "url": "https://mangasite.test/manga/hero/chapter-12",
+    "seq": 1,
+    "kind": "chapter_images",
+    "confidence": {
+      "chapter_images": 0.99,
+      "chapter_text": 0,
+      "title_details": 0,
+      "listing": 0,
+      "other": 0.01
+    },
+    "signals": [
+      "pages:9",
+      "url:chapter",
+      "nav",
+      "title:chapter",
+      "thumbnail_links:1"
+    ],
+    "extraction": {
+      "titleName": "Hero Academy",
+      "chapterLabel": "Chapter 12",
+      "chapterNumber": 12,
+      "pages": [
+        {
+          "index": 0,
+          "url": "https://cdn.mangasite.test/manga/hero/ch-12/001.jpg",
+          "width": 800,
+          "height": 1200,
+          "uncertain": false
+        },
+        {
+          "index": 1,
+          "url": "https://cdn.mangasite.test/manga/hero/ch-12/002.jpg",
+          "width": 800,
+          "height": 1200,
+          "uncertain": false
+        },
+        {
+          "index": 2,
+          "url": "https://cdn.mangasite.test/manga/hero/ch-12/003.jpg",
+          "width": 800,
+          "height": 1200,
+          "uncertain": false
+        },
+        {
+          "index": 3,
+          "url": "https://cdn.mangasite.test/manga/hero/ch-12/004.jpg",
+          "width": 800,
+          "height": 1200,
+          "uncertain": false
+        },
+        {
+          "index": 4,
+          "url": "https://cdn.mangasite.test/manga/hero/ch-12/005.jpg",
+          "width": 800,
+          "height": 1200,
+          "uncertain": false
+        },
+        {
+          "index": 5,
+          "url": "https://cdn.mangasite.test/manga/hero/ch-12/006.jpg",
+          "width": 800,
+          "height": 1200,
+          "uncertain": false
+        },
+        {
+          "index": 6,
+          "url": "https://cdn.mangasite.test/manga/hero/ch-12/007.jpg",
+          "width": 800,
+          "height": 1200,
+          "uncertain": false
+        },
+        {
+          "index": 7,
+          "url": "https://cdn.mangasite.test/manga/hero/ch-12/008.jpg",
+          "width": 800,
+          "height": 1200,
+          "uncertain": false
+        },
+        {
+          "index": 8,
+          "url": "https://cdn.mangasite.test/manga/hero/ch-12/009.jpg",
+          "width": 800,
+          "height": 1200,
+          "uncertain": false
+        }
+      ],
+      "dropped": [
+        {
+          "url": "https://googleads.g.doubleclick.net/pagead/x.jpg",
+          "reason": "ad_container"
+        },
+        {
+          "url": "https://mangasite.test/promo/banner-casino.jpg",
+          "reason": "ad_container"
+        },
+        {
+          "url": "https://mangasite.test/img/discord-invite.png",
+          "reason": "ad_container"
+        }
+      ],
+      "pendingCount": 0,
+      "omittedCount": 0,
+      "next": {
+        "url": "https://mangasite.test/manga/hero/chapter-13",
+        "confidence": 1
+      },
+      "prev": {
+        "url": "https://mangasite.test/manga/hero/chapter-11",
+        "confidence": 1
+      },
+      "chapterList": {
+        "url": "https://mangasite.test/manga/hero",
+        "confidence": 0.83
+      }
+    },
+    "timingMs": 0
+  }
+}

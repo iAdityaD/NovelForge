@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/url/address_input.dart';
+import '../../../engine_host/engine_results.dart';
+import '../../../engine_host/tab_engines.dart';
 import '../../../ui/components/brand_mark.dart';
 import '../../../ui/components/empty_state.dart';
 import '../../../ui/components/site_avatar.dart';
@@ -34,6 +36,7 @@ class _TabSwitcherScreenState extends ConsumerState<TabSwitcherScreen> {
   void _close(BrowserTab tab) {
     final closed = _tabs.closeTab(tab.id);
     if (closed == null) return;
+    _releaseEngine(tab.id);
     unawaited(ref.read(webViewRegistryProvider).release(tab.id));
     showUndoSnackBar(
       context,
@@ -46,6 +49,7 @@ class _TabSwitcherScreenState extends ConsumerState<TabSwitcherScreen> {
     final closed = _tabs.closeAll(isPrivate: _showPrivate);
     final registry = ref.read(webViewRegistryProvider);
     for (final tab in closed) {
+      _releaseEngine(tab.tab.id);
       unawaited(registry.release(tab.tab.id));
     }
     if (closed.isEmpty) return;
@@ -54,6 +58,11 @@ class _TabSwitcherScreenState extends ConsumerState<TabSwitcherScreen> {
       message: '${closed.length} ${_showPrivate ? 'private ' : ''}tabs closed',
       onUndo: () => _tabs.restoreAll(closed),
     );
+  }
+
+  void _releaseEngine(String tabId) {
+    ref.read(tabEnginesProvider).release(tabId);
+    ref.read(engineResultsProvider.notifier).forget(tabId);
   }
 
   void _select(BrowserTab tab) {

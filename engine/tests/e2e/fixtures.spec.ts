@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { PROTOCOL_VERSION } from '../../src/protocol';
 
 // Loads every fixture under engine/fixtures/ in Chromium with the built
 // engine injected at document start, and checks the messages it posts.
@@ -45,10 +46,15 @@ for (const name of fixtureNames) {
         },
       };
     });
-    await page.addInitScript(`window.__NF_CONFIG__ = ${JSON.stringify({ tabNonce: nonce })};`);
+    await page.addInitScript(`window.__NF_CONFIG__ = ${JSON.stringify({ tabNonce: nonce, apiName: '__nf_e2e_api_0001' })};`);
     await page.addInitScript({ path: bundlePath });
 
     await page.goto(url);
+    await page.waitForFunction(
+      (count) => ((window as unknown as Record<string, unknown[]>)['__received'] ?? []).length >= count,
+      expected.messages.length,
+    );
+    await page.waitForTimeout(300);
 
     const received = await page.evaluate(
       () => (window as unknown as Record<string, unknown>)['__received'] as Array<Record<string, unknown>>,
@@ -58,7 +64,7 @@ for (const name of fixtureNames) {
     );
     for (const message of received) {
       expect(message['tabNonce']).toBe(nonce);
-      expect(message['v']).toBe(1);
+      expect(message['v']).toBe(PROTOCOL_VERSION);
     }
     expect(await page.evaluate(() => '__NF_CONFIG__' in window)).toBe(false);
   });

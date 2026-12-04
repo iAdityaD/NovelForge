@@ -5,6 +5,7 @@ import '../core/navigation/routes.dart';
 import '../features/bookmarks/bookmarks_screen.dart';
 import '../features/browser/browser_screen.dart';
 import '../features/history/history_screen.dart';
+import '../features/more/developer_screen.dart';
 import '../features/more/more_screen.dart';
 import 'app_shell.dart';
 
@@ -46,6 +47,10 @@ GoRouter appRouter(Ref ref) {
                   GoRoute(
                     path: 'bookmarks',
                     builder: (context, state) => const BookmarksScreen(),
+                  ),
+                  GoRoute(
+                    path: 'developer',
+                    builder: (context, state) => const DeveloperScreen(),
                   ),
                 ],
               ),

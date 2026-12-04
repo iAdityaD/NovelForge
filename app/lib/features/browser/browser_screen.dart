@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/navigation/open_url_request.dart';
 import '../../core/url/address_input.dart';
+import '../../engine_host/engine_results.dart';
+import '../../engine_host/reader_offer.dart';
 import '../../ui/theme/app_theme.dart';
 import '../../ui/theme/tokens.dart';
 import 'screens/address_screen.dart';
@@ -15,8 +17,10 @@ import 'state/tabs_controller.dart';
 import 'state/web_view_registry.dart';
 import 'state/web_views_enabled.dart';
 import 'widgets/browser_bar.dart';
+import 'widgets/chapter_sheet.dart';
 import 'widgets/link_sheet.dart';
 import 'widgets/page_sheet.dart';
+import 'widgets/reader_chip.dart';
 import 'widgets/start_page.dart';
 import 'widgets/tab_web_view.dart';
 
@@ -32,6 +36,9 @@ class BrowserScreen extends ConsumerStatefulWidget {
 
 class _BrowserScreenState extends ConsumerState<BrowserScreen> {
   bool _barVisible = true;
+
+  /// Page whose Reader chip the user swiped away.
+  String? _dismissedOfferUrl;
 
   TabsController get _tabs => ref.read(tabsControllerProvider.notifier);
   WebViewRegistry get _registry => ref.read(webViewRegistryProvider);
@@ -152,6 +159,12 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     final state = ref.watch(tabsControllerProvider);
     final tab = state.activeTab;
     final webViewsEnabled = ref.watch(webViewsEnabledProvider);
+    final found = tab == null || tab.isStartPage
+        ? null
+        : readerOfferFor(
+            ref.watch(engineResultsProvider.select((all) => all[tab.id])),
+          );
+    final offer = found?.analysis.url == _dismissedOfferUrl ? null : found;
 
     if (tab == null) {
       return const Scaffold(body: SizedBox.shrink());
@@ -181,7 +194,27 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
         if (!didPop) unawaited(_goBack(tab));
       },
       child: Scaffold(
-        body: SafeArea(bottom: false, child: page),
+        body: SafeArea(
+          bottom: false,
+          child: Stack(
+            children: [
+              Positioned.fill(child: page),
+              Positioned(
+                left: Spacing.lg,
+                right: Spacing.lg,
+                bottom: Spacing.lg,
+                child: Center(
+                  child: ReaderChipSlot(
+                    offer: offer,
+                    onTap: (offer) => showChapterSheet(context, offer),
+                    onDismissed: (offer) =>
+                        setState(() => _dismissedOfferUrl = offer.analysis.url),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
         bottomNavigationBar: AnimatedSlide(
           duration: Motion.short,
           offset: _barVisible ? Offset.zero : const Offset(0, 1),

@@ -53,3 +53,11 @@ Sunny compared NovelForge with the app it is modelled on and chose to add a smal
 
 ## D13 — Visual identity (2026-12-04)
 Sunny asked for a richer design with a real colour palette. NovelForge gets its own identity rather than the reference app's: an **Ember / Tide / Plum** palette with warm paper and cool ink neutrals, **Sora + Manrope** (variable fonts, SIL OFL, bundled so the app never downloads fonts), a code-drawn brand mark, and host-coloured site monograms instead of favicons (favicons would mean extra network requests, CLAUDE.md rule 10). Colour schemes are written by hand instead of `ColorScheme.fromSeed`, so contrast is chosen per role. Private browsing turns the whole chrome plum, so a private tab can't be mistaken for a normal one. Material You dynamic colour is postponed to an opt-in Appearance setting, because it would replace the palette by default. The two fonts add about 280 KB to the APK.
+
+## D14 — M3 engine-in-browser choices (2026-12-04)
+- **The nonce is per tab, not per page load.** `flutter_inappwebview` sets user scripts when the WebView is created, and tabs keep their WebView alive natively, so swapping the script on every navigation would race with the page load. Pages cannot read the nonce either way: the engine deletes the config before any page script runs. New tabs, and tabs restored after a restart, get new credentials.
+- **The app → engine API is a random, hidden global that also needs the nonce** (it closes the M3 open item in ARCHITECTURE.md).
+- **Re-analyse in full instead of diffing incrementally.** A full run costs a few milliseconds, and one code path is easier to trust than an incremental one. The engine sends only what changed (fingerprint), and backs off on pages that keep mutating without changing the result.
+- **The Reader chip follows UI_UX.md:** "Reader ready" from 80% confidence, "Open in reader?" from 50%, and nothing below that. Image chapters also need at least two readable pages, and canvas readers get no chip until a fallback exists. Swiping the chip away hides it for that page.
+- **The chip opens a chapter sheet for now.** It shows what was found and why, and has the Open reader button disabled until M4 builds the reader.
+- **The developer overlay is in memory** like the theme setting, until the settings repository lands.

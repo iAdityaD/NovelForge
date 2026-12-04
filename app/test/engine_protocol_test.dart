@@ -33,6 +33,22 @@ void main() {
     expect(EngineLimits.maxUrlLength, tsNumber('maxUrlLength'));
     expect(EngineLimits.maxStringLength, tsNumber('maxStringLength'));
     expect(EngineLimits.maxNonceLength, tsNumber('maxNonceLength'));
+    expect(EngineLimits.maxSignals, tsNumber('maxSignals'));
+    expect(EngineLimits.maxApiNameLength, tsNumber('maxApiNameLength'));
+  });
+
+  test('commands match', () {
+    final list = RegExp(r'ENGINE_COMMANDS: [^=]+= \[([^\]]+)\]')
+        .firstMatch(source)!
+        .group(1)!;
+    final tsCommands = RegExp("'([A-Za-z]+)'")
+        .allMatches(list)
+        .map((match) => match.group(1)!)
+        .toSet();
+    expect(
+      EngineCommand.values.map((command) => command.wireName).toSet(),
+      tsCommands,
+    );
   });
 
   test('message types match', () {

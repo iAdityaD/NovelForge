@@ -5,7 +5,7 @@
  * mirror in app/lib/engine_host/bridge/ and bump PROTOCOL_VERSION in both.
  */
 
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 
 /** Name of the flutter_inappwebview JavaScript handler the engine posts to. */
 export const HANDLER_NAME = 'nf';
@@ -19,6 +19,8 @@ export const LIMITS = {
   maxUrlLength: 4096,
   maxStringLength: 1024,
   maxNonceLength: 128,
+  maxSignals: 64,
+  maxApiNameLength: 64,
 } as const;
 
 export type MessageType =
@@ -30,9 +32,19 @@ export type MessageType =
 
 /** Configuration the app injects with the bundle on every page load. */
 export interface EngineConfig {
-  /** Random per-page value; the app drops messages that do not carry it. */
+  /** Random per-tab value; the app drops messages that do not carry it. */
   readonly tabNonce: string;
+  /**
+   * Random global name for the app → engine API. Calls must also pass
+   * [tabNonce], so a page script that finds the function cannot use it.
+   */
+  readonly apiName: string;
 }
+
+/** Commands the app can send through the API function. */
+export type EngineCommand = 'analyze' | 'devOverlayOn' | 'devOverlayOff';
+
+export const ENGINE_COMMANDS: readonly EngineCommand[] = ['analyze', 'devOverlayOn', 'devOverlayOff'];
 
 export interface ReadyPayload {
   readonly engineVersion: string;
@@ -44,9 +56,74 @@ export interface EngineErrorPayload {
   readonly stage: string;
 }
 
-/** Payload type for each message. Later milestones fill in the rest. */
+export type WireKind = 'chapter_images' | 'chapter_text' | 'title_details' | 'listing' | 'other';
+
+export type WireDropReason =
+  | 'ad_container'
+  | 'ad_host'
+  | 'ad_size'
+  | 'external_link'
+  | 'tiny'
+  | 'placeholder'
+  | 'duplicate';
+
+export interface WirePage {
+  readonly index: number;
+  readonly url: string;
+  readonly width?: number;
+  readonly height?: number;
+  readonly uncertain: boolean;
+}
+
+export interface WireDropped {
+  readonly url: string;
+  readonly reason: WireDropReason;
+}
+
+export interface WireNavLink {
+  readonly url: string;
+  readonly confidence: number;
+}
+
+export interface WireExtraction {
+  readonly titleName?: string;
+  readonly chapterLabel?: string;
+  readonly chapterNumber?: number;
+  readonly pages: readonly WirePage[];
+  readonly dropped: readonly WireDropped[];
+  readonly pendingCount: number;
+  /** Pages left out because their URL is over the length limit. */
+  readonly omittedCount: number;
+  readonly next?: WireNavLink;
+  readonly prev?: WireNavLink;
+  readonly chapterList?: WireNavLink;
+  readonly unsupportedReason?: 'canvas';
+}
+
+export interface PageAnalyzedPayload {
+  readonly url: string;
+  /** Increases with every analysis message on this page. */
+  readonly seq: number;
+  readonly kind: WireKind;
+  readonly confidence: Readonly<Record<WireKind, number>>;
+  readonly signals: readonly string[];
+  readonly extraction?: WireExtraction;
+  readonly textParagraphs?: number;
+  readonly timingMs: number;
+}
+
+/** Same page and kind as the last PAGE_ANALYZED; only the extraction changed. */
+export interface ExtractionUpdatedPayload {
+  readonly url: string;
+  readonly seq: number;
+  readonly extraction: WireExtraction;
+  readonly timingMs: number;
+}
+
 export interface PayloadByType {
   READY: ReadyPayload;
+  PAGE_ANALYZED: PageAnalyzedPayload;
+  EXTRACTION_UPDATED: ExtractionUpdatedPayload;
   ENGINE_ERROR: EngineErrorPayload;
 }
 
@@ -70,10 +147,13 @@ export function createMessage<T extends ImplementedMessageType>(
 /** Returns the config if `value` is a well-formed EngineConfig, else null. */
 export function parseConfig(value: unknown): EngineConfig | null {
   if (typeof value !== 'object' || value === null) return null;
-  const tabNonce: unknown = (value as Record<string, unknown>)['tabNonce'];
-  if (typeof tabNonce !== 'string') return null;
+  const record = value as Record<string, unknown>;
+  const tabNonce = record['tabNonce'];
+  const apiName = record['apiName'];
+  if (typeof tabNonce !== 'string' || typeof apiName !== 'string') return null;
   if (tabNonce.length < 16 || tabNonce.length > LIMITS.maxNonceLength) return null;
-  return { tabNonce };
+  if (!/^[A-Za-z_$][\w$]{11,63}$/.test(apiName)) return null;
+  return { tabNonce, apiName };
 }
 
 /** Cuts a string to the protocol's maximum length. */
