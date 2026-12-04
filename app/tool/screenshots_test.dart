@@ -185,6 +185,10 @@ void main() {
       () => Future<void>.delayed(const Duration(milliseconds: 300)),
     );
     await tester.pumpAndSettle();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+    );
+    await tester.pump();
     await shot(tester, '2_address_suggestions');
     Navigator.of(tester.element(find.byType(TextField))).pop();
     await tester.pumpAndSettle();
@@ -213,10 +217,30 @@ void main() {
     await tester.tap(find.text('Solo Leveling · Episode 110'));
     await tester.pumpAndSettle();
 
+    await shot(tester, '4_header');
+
+    await tester.tap(find.text('webtoons.example'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('History'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+    );
+    await tester.pumpAndSettle();
+    await shot(tester, '2b_search_history');
+    Navigator.of(tester.element(find.byType(TextField))).pop();
+    await tester.pumpAndSettle();
+
     await tester.tap(find.byTooltip('Page options'));
     await tester.pumpAndSettle();
     await shot(tester, '4_page_sheet');
-    await tester.tapAt(const Offset(200, 100));
+    await tester.scrollUntilVisible(
+      find.text('Clear cache and site data'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    await shot(tester, '4a_page_sheet_settings');
+    Navigator.of(tester.element(find.text('Clear browsing history'))).pop();
     await tester.pumpAndSettle();
 
     const chapterUrl = 'https://www.webtoons.example/solo-leveling/episode-110';

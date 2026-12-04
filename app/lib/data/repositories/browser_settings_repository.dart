@@ -1,0 +1,85 @@
+import 'package:drift/drift.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+import '../db/app_database.dart';
+import '../db/database_provider.dart';
+
+part 'browser_settings_repository.g.dart';
+
+/// Global switches from the page menu, and per-site overrides.
+class BrowserSettingsRepository {
+  BrowserSettingsRepository(this._db);
+
+  final AppDatabase _db;
+
+  static const String autoReaderKey = 'auto_reader';
+
+  /// Whether reader mode is offered on its own when a chapter is found.
+  /// On by default.
+  Stream<bool> watchAutoReader() =>
+      (_db.select(_db.appSettings)
+            ..where((setting) => setting.key.equals(autoReaderKey)))
+          .watchSingleOrNull()
+          .map((row) => row == null || row.value == 'true');
+
+  Future<void> setAutoReader({required bool enabled}) => _db
+      .into(_db.appSettings)
+      .insertOnConflictUpdate(
+        AppSettingsCompanion.insert(key: autoReaderKey, value: '$enabled'),
+      );
+
+  /// The override for [host], or null to follow the global setting.
+  Stream<bool?> watchSiteAutoReader(String host) =>
+      (_db.select(_db.sitePrefs)..where((pref) => pref.host.equals(host)))
+          .watchSingleOrNull()
+          .map((row) => row?.autoReader);
+
+  /// Sets or clears (null) the override for [host].
+  Future<void> setSiteAutoReader(String host, {required bool? enabled}) async {
+    if (host.isEmpty) return;
+    if (enabled == null) {
+      await (_db.delete(
+        _db.sitePrefs,
+      )..where((pref) => pref.host.equals(host))).go();
+      return;
+    }
+    await _db
+        .into(_db.sitePrefs)
+        .insertOnConflictUpdate(
+          SitePrefsCompanion.insert(host: host, autoReader: Value(enabled)),
+        );
+  }
+}
+
+@Riverpod(keepAlive: true)
+BrowserSettingsRepository browserSettingsRepository(Ref ref) =>
+    BrowserSettingsRepository(ref.watch(appDatabaseProvider));
+
+// Written by hand like the other Drift-backed streams (DECISIONS.md D10).
+
+/// Global "Auto reader mode".
+final autoReaderProvider = StreamProvider<bool>(
+  (ref) => ref.watch(browserSettingsRepositoryProvider).watchAutoReader(),
+);
+
+/// Per-site "Auto reader mode" override, by host.
+final siteAutoReaderProvider = StreamProvider.autoDispose.family<bool?, String>(
+  (ref, host) =>
+      ref.watch(browserSettingsRepositoryProvider).watchSiteAutoReader(host),
+);
+
+/// What applies on [host]: its override, else the global setting.
+final effectiveAutoReaderProvider = Provider.autoDispose.family<bool, String>((
+  ref,
+  host,
+) {
+  return resolveAutoReader(
+    site: ref.watch(siteAutoReaderProvider(host)).value,
+    global: ref.watch(autoReaderProvider).value,
+  );
+});
+
+/// A site's override wins; otherwise the global setting, on by default.
+bool resolveAutoReader({required bool? site, required bool? global}) =>
+    site ?? global ?? true;

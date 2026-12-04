@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novelforge/app/app.dart';
+import 'package:novelforge/data/repositories/browser_settings_repository.dart';
 import 'package:novelforge/data/repositories/history_repository.dart';
 import 'package:novelforge/features/browser/state/tabs_controller.dart';
 
@@ -51,7 +52,9 @@ void main() {
         .openTab(url: 'https://a.test/');
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('2 open tabs'));
+    await tester.tap(find.byTooltip('Page options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open tabs'));
     await tester.pumpAndSettle();
     expect(find.text('Tabs (2)'), findsOneWidget);
 
@@ -95,6 +98,8 @@ void main() {
       'https://read.test/ch-7',
     );
     expect(find.text('read.test'), findsOneWidget);
+    // Forward shows up only when there is a page to go forward to.
+    expect(find.byTooltip('Forward'), findsNothing);
   });
 
   testWidgets('bookmarks screen is reachable from the menu', (tester) async {
@@ -104,5 +109,53 @@ void main() {
     await tester.tap(find.text('Bookmarks'));
     await tester.pumpAndSettle();
     expect(find.text('No bookmarks yet'), findsOneWidget);
+  });
+
+  testWidgets('the header goes home and the menu sets auto reader per site', (
+    tester,
+  ) async {
+    final container = await pumpApp(tester);
+    final tabs = container.read(tabsControllerProvider.notifier);
+    final id = container.read(tabsControllerProvider).activeTab!.id;
+    tabs
+      ..navigate(id, 'https://read.test/ch-1')
+      ..onLoadStopped(id);
+    await tester.pumpAndSettle();
+
+    for (final tooltip in ['Back', 'Reload', 'Page options', 'Home']) {
+      expect(find.byTooltip(tooltip), findsOneWidget);
+    }
+    expect(find.text('read.test'), findsOneWidget);
+    // Forward shows up only when there is a page to go forward to.
+    expect(find.byTooltip('Forward'), findsNothing);
+
+    await tester.tap(find.byTooltip('Page options'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('On read.test'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('On read.test'), findsOneWidget);
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Auto reader mode').first);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pumpAndSettle();
+    final repository = container.read(browserSettingsRepositoryProvider);
+    final override = await tester.runAsync(
+      () => repository.watchSiteAutoReader('read.test').first,
+    );
+    expect(override, isFalse);
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Home'));
+    await tester.pumpAndSettle();
+    expect(
+      container.read(tabsControllerProvider).activeTab!.isStartPage,
+      isTrue,
+    );
+    expect(find.byTooltip('Page options'), findsNothing);
   });
 }

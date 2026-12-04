@@ -16,7 +16,7 @@
 
 ## Navigation map
 
-No bottom tab bar (DECISIONS.md D15). The browser is the root; its **home page** (a new tab) carries a search pill, the tab count and a **menu** button. The menu sheet opens every other screen on top of the browser, so tabs stay alive underneath. On web pages the bottom browser bar's page sheet has a **Menu** row that opens the same menu.
+No bottom tab bar (DECISIONS.md D15). The browser is the root; its **home page** (a new tab) carries a search pill, the tab count and a **menu** button. The menu sheet opens every other screen on top of the browser, so tabs stay alive underneath. On web pages a **top browsing header** replaces the bottom bar (D16); its ⋮ page menu has a **Menu** row that opens the same menu.
 
 ```
 Browser (root)
@@ -28,10 +28,15 @@ Browser (root)
 │   ├── Recently visited (→ History)                 [M4: Recently read]
 │   ├── Status tabs: Home · Reading · Paused · Plan · Completed   [M4.5]
 │   └── Library cover grid with last chapter          [M4.5]
-├── Web page with bottom bar: back · address · tab count · page sheet
-│   ├── Reader chip → Chapter sheet → Reader (M4)
-│   ├── Page sheet: reload/forward/bookmark/copy · desktop site · new tab ·
-│   │   new private tab · Menu
+├── Web page with top header: back · forward (only when possible) ·
+│   │   address pill with reader toggle · reload/stop · ⋮ page menu · home
+│   ├── Address pill → Search screen, swipeable tabs: All · History · Bookmarks · Sites
+│   │   (rows: site icon, title, domain, ↖ arrow fills the field)   [M4.5: Library]
+│   ├── Reader chip (auto reader mode on) or reader toggle → Chapter sheet → Reader (M4)
+│   ├── Page menu: reload/share/bookmark/copy · show reader mode · open tabs ·
+│   │   open in external browser · desktop site · On <site>: auto reader mode ·
+│   │   Browser: auto reader mode, ad-blocker [M5], redirects [M5] ·
+│   │   new tab · new private tab · Menu · Clear history · Clear cache and site data
 │   └── Title sheet (M4.5): cover, last read, status, Chapters, Continue
 ├── Tab switcher (full screen grid; normal / private sections)
 └── Menu sheet
@@ -46,20 +51,21 @@ The site icons on shortcuts are the favicons the WebView already loaded while br
 ## Screen notes
 
 ### Browser
-- Bottom bar: back · address field (shows domain only; full URL when focused) · tab count · page-sheet button.
-- Bar hides on scroll down, shows on scroll up.
-- **Reader chip** floats above the bar when the engine detects a chapter: `Reader ready · Ch. 12 · 24 pages · 92%` (≥ 0.8) or `Open in reader?` (0.5–0.8). Chip does not cover content and can be swiped away for that page. Tapping it opens the chapter sheet: pages, uncertain and loading counts, confidence, next/previous links, what was left out and why, and the signals behind the decision.
-- Address-field focus opens a full **search/suggest screen**: history and bookmark matches, recent sites, clipboard URL.
+- Top header (D16): back · forward (shown only when there is a page to go forward to) · address pill (lock or private icon, domain only) with the **reader toggle** at its end · reload/stop · ⋮ page menu · home. Always one tap away when a popup or redirect takes over the page.
+- Header hides on scroll down, shows on scroll up. Loading progress is a thin line under the header, not a spinner.
+- **Reader toggle**: filled on a tinted pill when the engine found chapter pages or text (any confidence); outlined when nothing was found, and tapping then says so. It opens the chapter sheet now and the reader in M4.
+- **Auto reader mode**: global switch plus a per-site override in the page menu. When on, the **Reader chip** floats at the bottom when the engine detects a chapter: `Reader ready · Ch. 12 · 24 pages · 92%` (≥ 0.8) or `Open in reader?` (0.5–0.8). When off for a site, no chip; the toggle still works. Setting a site to the same value as the global switch clears the override. The chip can be swiped away for that page. Tapping it opens the chapter sheet: pages, uncertain and loading counts, confidence, next/previous links, what was left out and why, and the signals behind the decision.
+- Address pill opens a full **search screen** with swipeable tabs (All · History · Bookmarks · Sites; underline indicator, no chip borders). All shows recent history when empty, then a search row, bookmark and history matches, and the clipboard URL. Each row has the site icon, title, domain and a ↖ arrow that puts the address in the field to edit.
 - Long-press link → sheet: open in new tab, new private tab, copy, share.
-- Loading progress as a thin line on the bar, not a spinner.
 
 ### Tab switcher
 - Grid of thumbnails, two columns; private tabs in a separate segment with distinct (dark) styling.
 - Swipe to close, Undo snackbar. "Close all" behind an overflow menu.
 
-### Page sheet
-- Half-height bottom sheet, sections with headers: *Reader*, *This site*, *Page*.
-- Shows engine status in plain words: "Chapter detected (92%)", "No chapter found — Fix this page?".
+### Page menu (⋮)
+- Draggable sheet: site header, quick row (Reload/Stop · Share · Bookmark · Copy link), then Show reader mode (with "24 pages found"), Open tabs (count), Open in external browser, Desktop site.
+- Sections: *On <site>* (auto reader mode; ad-blocker in M5) · *Browser* (auto reader mode; ad-blocker and blocked links, redirect allow/block list: M5) · *More* (new tab, new private tab, Menu) · *Clear* (browsing history with Undo; cache and site data after a confirm dialog).
+- Switches apply in place; other rows close the sheet.
 
 ### Element picker ("Fix this page")
 - Step header: 1 Content → 2 Next (optional) → 3 Previous (optional) → Save.

@@ -3,9 +3,13 @@ import 'dart:async';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/navigation/open_url_request.dart';
 import '../../core/url/address_input.dart';
+import '../../data/repositories/browser_settings_repository.dart';
+import '../../data/repositories/history_repository.dart';
 import '../../engine_host/engine_results.dart';
 import '../../engine_host/reader_offer.dart';
 import '../../ui/theme/app_theme.dart';
@@ -13,10 +17,11 @@ import '../../ui/theme/tokens.dart';
 import 'screens/address_screen.dart';
 import 'screens/tab_switcher_screen.dart';
 import 'state/browser_tab.dart';
+import 'state/site_data.dart';
 import 'state/tabs_controller.dart';
 import 'state/web_view_registry.dart';
 import 'state/web_views_enabled.dart';
-import 'widgets/browser_bar.dart';
+import 'widgets/browser_header.dart';
 import 'widgets/chapter_sheet.dart';
 import 'widgets/home_menu_sheet.dart';
 import 'widgets/link_sheet.dart';
@@ -26,7 +31,7 @@ import 'widgets/shortcuts_editor.dart';
 import 'widgets/start_page.dart';
 import 'widgets/tab_web_view.dart';
 
-/// The browser: the active tab's page with the bottom bar (UI_UX.md,
+/// The browser: the active tab's page under the browsing header (UI_UX.md,
 /// Browser). Only the active tab's WebView widget is built; the others stay
 /// alive natively (see WebViewRegistry).
 class BrowserScreen extends ConsumerStatefulWidget {
@@ -72,7 +77,8 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     if (url.isEmpty) return;
     final controller = _registry.controllerFor(tab.id);
     _tabs.navigate(tab.id, url);
-    if (controller != null && !tab.isStartPage) {
+    // A tab sent home keeps its WebView, so load into it directly.
+    if (controller != null) {
       unawaited(controller.loadUrl(urlRequest: URLRequest(url: WebUri(url))));
     }
     setState(() => _barVisible = true);
@@ -97,13 +103,19 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
         ),
       );
 
-  Future<void> _openPageSheet(BrowserTab tab) async {
+  Future<void> _openPageSheet(BrowserTab tab, {required int tabCount}) async {
+    final manual = manualReaderOfferFor(
+      ref.read(engineResultsProvider)[tab.id],
+    );
     final action = await showPageSheet(
       context,
       tab,
+      tabCount: tabCount,
+      readerSummary: manual == null ? null : _readerSummary(manual),
       onDesktopModeChanged: (enabled) =>
           _tabs.setDesktopMode(tab.id, enabled: enabled),
     );
+    if (!mounted) return;
     final controller = _registry.controllerFor(tab.id);
     switch (action) {
       case PageAction.reload:
@@ -111,17 +123,102 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
       case PageAction.stop:
         await controller?.stopLoading();
         _tabs.onLoadStopped(tab.id);
-      case PageAction.forward:
-        await controller?.goForward();
+      case PageAction.share:
+        await SharePlus.instance.share(
+          ShareParams(uri: Uri.tryParse(tab.url), subject: tab.title),
+        );
+      case PageAction.readerMode:
+        _openReader(tab);
+      case PageAction.openExternal:
+        await _openExternally(tab.url);
+      case PageAction.tabs:
+        await _openTabSwitcher(tab);
       case PageAction.newTab:
         _tabs.openTab();
       case PageAction.newPrivateTab:
         _tabs.openTab(isPrivate: true);
       case PageAction.menu:
         await _openHomeMenu();
+      case PageAction.clearHistory:
+        await _clearHistory();
+      case PageAction.clearSiteData:
+        await _clearSiteData();
       case null:
         break;
     }
+  }
+
+  static String _readerSummary(ReaderOffer offer) => offer.pageCount > 0
+      ? '${offer.pageCount} ${offer.pageCount == 1 ? 'page' : 'pages'} found'
+      : 'Chapter text found';
+
+  /// The reader toggle: opens what the engine found on this page, even when
+  /// it was not sure enough to offer it on its own.
+  void _openReader(BrowserTab tab) {
+    final offer = manualReaderOfferFor(ref.read(engineResultsProvider)[tab.id]);
+    if (offer == null) {
+      _showSnack('No chapter found on this page yet');
+      return;
+    }
+    unawaited(showChapterSheet(context, offer));
+  }
+
+  Future<void> _openExternally(String url) async {
+    final uri = Uri.tryParse(url);
+    final opened =
+        uri != null &&
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!opened) _showSnack('No other browser could open this page');
+  }
+
+  Future<void> _clearHistory() async {
+    final cleared = await ref.read(historyRepositoryProvider).clear();
+    if (!mounted || cleared.isEmpty) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text('Browsing history cleared'),
+        behavior: SnackBarBehavior.floating,
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () =>
+              unawaited(ref.read(historyRepositoryProvider).restore(cleared)),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _clearSiteData() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        icon: const Icon(Icons.cleaning_services_outlined),
+        title: const Text('Clear cache and site data?'),
+        content: const Text(
+          'Sites will forget your logins and preferences. Your history, '
+          'bookmarks and shortcuts stay.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Clear'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await clearCacheAndSiteData();
+    _showSnack('Cache and site data cleared');
+  }
+
+  void _showSnack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+    );
   }
 
   Future<void> _openHomeMenu() async {
@@ -168,6 +265,26 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     await _registry.controllerFor(tab.id)?.goBack();
   }
 
+  Future<void> _goForward(BrowserTab tab) async {
+    await _registry.controllerFor(tab.id)?.goForward();
+  }
+
+  Future<void> _reloadOrStop(BrowserTab tab) async {
+    final controller = _registry.controllerFor(tab.id);
+    if (tab.isLoading) {
+      await controller?.stopLoading();
+      _tabs.onLoadStopped(tab.id);
+    } else {
+      await controller?.reload();
+    }
+  }
+
+  void _goHome(BrowserTab tab) {
+    unawaited(_registry.controllerFor(tab.id)?.stopLoading());
+    _tabs.goHome(tab.id);
+    setState(() => _barVisible = true);
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen(openUrlRequestsProvider, (_, request) {
@@ -176,12 +293,20 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     final state = ref.watch(tabsControllerProvider);
     final tab = state.activeTab;
     final webViewsEnabled = ref.watch(webViewsEnabledProvider);
-    final found = tab == null || tab.isStartPage
+    final engineState = tab == null || tab.isStartPage
         ? null
-        : readerOfferFor(
-            ref.watch(engineResultsProvider.select((all) => all[tab.id])),
-          );
+        : ref.watch(engineResultsProvider.select((all) => all[tab.id]));
+    final autoReader =
+        tab != null &&
+        !tab.isStartPage &&
+        ref.watch(effectiveAutoReaderProvider(displayHost(tab.url)));
+    // The chip appears on its own only with auto reader mode on for this
+    // site; the toggle in the header works either way.
+    final found = autoReader ? readerOfferFor(engineState) : null;
     final offer = found?.analysis.url == _dismissedOfferUrl ? null : found;
+    final readerToggle = manualReaderOfferFor(engineState) == null
+        ? ReaderToggle.unavailable
+        : ReaderToggle.available;
 
     if (tab == null) {
       return const Scaffold(body: SizedBox.shrink());
@@ -190,7 +315,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
         ? state.privateTabs.length
         : state.normalTabs.length;
     // The home page has its own search pill and menu at the top.
-    final showBar = !tab.isStartPage;
+    final showHeader = !tab.isStartPage;
 
     final Widget page;
     if (tab.isStartPage) {
@@ -221,46 +346,52 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
       },
       child: Scaffold(
         body: SafeArea(
-          bottom: false,
-          child: Stack(
+          child: Column(
             children: [
-              Positioned.fill(child: page),
-              Positioned(
-                left: Spacing.lg,
-                right: Spacing.lg,
-                bottom: Spacing.lg,
-                child: Center(
-                  child: ReaderChipSlot(
-                    offer: offer,
-                    onTap: (offer) => showChapterSheet(context, offer),
-                    onDismissed: (offer) =>
-                        setState(() => _dismissedOfferUrl = offer.analysis.url),
+              if (showHeader)
+                ClipRect(
+                  child: AnimatedAlign(
+                    duration: Motion.of(context, Motion.short),
+                    curve: Motion.standard,
+                    alignment: Alignment.bottomCenter,
+                    heightFactor: _barVisible ? 1 : 0,
+                    child: BrowserHeader(
+                      tab: tab,
+                      reader: readerToggle,
+                      onBack: () => _goBack(tab),
+                      onForward: () => _goForward(tab),
+                      onAddressTap: () => _openAddress(tab),
+                      onReaderTap: () => _openReader(tab),
+                      onReload: () => _reloadOrStop(tab),
+                      onMenuTap: () => _openPageSheet(tab, tabCount: tabCount),
+                      onHome: () => _goHome(tab),
+                    ),
                   ),
+                ),
+              Expanded(
+                child: Stack(
+                  children: [
+                    Positioned.fill(child: page),
+                    Positioned(
+                      left: Spacing.lg,
+                      right: Spacing.lg,
+                      bottom: Spacing.lg,
+                      child: Center(
+                        child: ReaderChipSlot(
+                          offer: offer,
+                          onTap: (offer) => showChapterSheet(context, offer),
+                          onDismissed: (offer) => setState(
+                            () => _dismissedOfferUrl = offer.analysis.url,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
         ),
-        bottomNavigationBar: !showBar
-            ? null
-            : AnimatedSlide(
-                duration: Motion.short,
-                offset: _barVisible ? Offset.zero : const Offset(0, 1),
-                child: AnimatedSize(
-                  duration: Motion.short,
-                  child: SizedBox(
-                    height: _barVisible ? null : 0,
-                    child: BrowserBar(
-                      tab: tab,
-                      tabCount: tabCount,
-                      onBack: () => _goBack(tab),
-                      onAddressTap: () => _openAddress(tab),
-                      onTabsTap: () => _openTabSwitcher(tab),
-                      onMenuTap: () => _openPageSheet(tab),
-                    ),
-                  ),
-                ),
-              ),
       ),
     );
     // Private tabs get the plum theme end to end (bar, start page, sheets).

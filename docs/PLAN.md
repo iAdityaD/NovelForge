@@ -78,12 +78,15 @@ Each milestone ends with a working, installable APK.
 - Home page with search pill, tab count and menu; no bottom tab bar
 - User-added shortcuts with site icons captured from the WebView; editor sheet with reorder, tools, sites from history, search
 - Menu sheet with tool tiles and grouped settings rows
-- **Done when:** a site added from history or by address opens from the home in one tap, and History, Bookmarks and Developer are reachable from the menu.
+- Top browsing header on web pages (back, forward, address pill with reader toggle, reload, ⋮, home); search screen with All / History / Bookmarks / Sites filters
+- ⋮ page menu: share, open in external browser, show reader mode, open tabs, per-site and global auto reader mode, clear history, clear cache and site data (D16)
+- **Done when:** a site added from history or by address opens from the home in one tap, History, Bookmarks and Developer are reachable from the menu, and the user can always go back or home from a hijacked page.
 
 ### M4 — Reader
 - "Recently read" on the home page: title, chapter, site, time ago
 - Vertical + paged reader, image loading with the WebView's cookies/referer
 - Next/previous chapter, resume position, per-site mode memory
+- Reader toggle and "Show reader mode" open the reader; auto reader mode opens it on its own per site; recently-read limit and clear; collapse the toolbar in the reader
 - **Done when:** reading 5 consecutive chapters on 3 different sites never needs the original page.
 
 ### M4.5 — Basic library
@@ -94,7 +97,9 @@ Each milestone ends with a working, installable APK.
 - **Done when:** a title added while reading shows in Library with the right state, and Resume opens the next unread chapter.
 
 ### M5 — Ad blocking + site rules
-- Filter-list based request blocking + cosmetic hiding, per-site toggle
+- Filter-list based request blocking + cosmetic hiding, global and per-site toggle in the page menu
+- List of blocked links and requests for the current page; allowed/blocked redirect and popup list
+- "Report an issue" opens the Fix this page flow
 - Element-picker flow to create/edit/delete site rules; correction log
 - **Done when:** a site that heuristics fail on can be fixed in under 30 seconds by the user and stays fixed.
 

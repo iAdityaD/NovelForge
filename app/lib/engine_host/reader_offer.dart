@@ -67,3 +67,20 @@ ReaderOffer? readerOfferFor(TabEngineState? state) {
       return null;
   }
 }
+
+/// What the reader toggle can open when the user asks for reader mode
+/// themselves: any page with chapter images or text, whatever the
+/// confidence. Null when the engine found nothing to read.
+ReaderOffer? manualReaderOfferFor(TabEngineState? state) {
+  final automatic = readerOfferFor(state);
+  if (automatic != null) return automatic;
+  final analysis = state?.analysis;
+  if (analysis == null) return null;
+  final extraction = analysis.extraction;
+  final hasPages =
+      extraction != null &&
+      extraction.unsupportedReason == null &&
+      extraction.pages.isNotEmpty;
+  final hasText = (analysis.textParagraphs ?? 0) > 0;
+  return hasPages || hasText ? ReaderOffer(analysis: analysis) : null;
+}
