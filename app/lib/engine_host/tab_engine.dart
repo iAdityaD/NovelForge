@@ -50,11 +50,12 @@ class TabEngine {
 
   Future<void> send(
     InAppWebViewController controller,
-    EngineCommand command,
-  ) async {
+    EngineCommand command, [
+    Object? argument,
+  ]) async {
     try {
       await controller.evaluateJavascript(
-        source: credentials.commandSource(command),
+        source: credentials.commandSource(command, argument),
       );
     } on Object {
       // The page may be navigating away; the next READY re-syncs state.

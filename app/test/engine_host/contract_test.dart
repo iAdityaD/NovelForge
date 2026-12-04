@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelforge/engine_host/bridge/engine_message.dart';
 import 'package:novelforge/engine_host/bridge/engine_models.dart';
+import 'package:novelforge/engine_host/bridge/protocol.dart';
 
 /// Parses real engine messages saved by engine/tests/unit/contract.test.ts,
 /// so the Dart validator and the TypeScript payloads can't drift apart.
@@ -87,5 +88,32 @@ void main() {
       ..[3] = 'https://evil.test/collect';
     pagination['urls'] = urls;
     expect(parseEngineMessage(raw, expectedNonce: nonce), isNull);
+  });
+
+  test('rule applied sample carries the rule state (v5)', () {
+    final parsed = parseEngineMessage(
+      load('rule_analyzed.json'),
+      expectedNonce: nonce,
+    );
+    final analysis = (parsed! as PageAnalyzed).analysis;
+    expect(analysis.rule, RuleState.applied);
+    expect(analysis.kind, PageKind.chapterImages);
+  });
+
+  test('PICKER_RESULT samples validate (v5)', () {
+    final content =
+        parseEngineMessage(load('picker_result.json'), expectedNonce: nonce)!
+            as PickerResult;
+    expect(content.step, PickerStep.content);
+    expect(content.selector, '#reader');
+    expect(content.imageCount, 12);
+    final next =
+        parseEngineMessage(
+              load('picker_next_result.json'),
+              expectedNonce: nonce,
+            )!
+            as PickerResult;
+    expect(next.step, PickerStep.next);
+    expect(next.href, 'https://example.test/series/ch-2');
   });
 }

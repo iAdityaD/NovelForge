@@ -93,6 +93,7 @@ export function toPageAnalyzedPayload(analysis: PageAnalysis, seq: number): Page
     ...(analysis.extraction ? { extraction: toWireExtraction(analysis.extraction) } : {}),
     ...(analysis.text ? { textParagraphs: analysis.text.paragraphCount } : {}),
     ...(analysis.title ? { title: toWireTitle(analysis.title) } : {}),
+    ...(analysis.rule ? { rule: analysis.rule } : {}),
     timingMs: analysis.timingMs,
   };
 }
@@ -104,7 +105,11 @@ export function toPageAnalyzedPayload(analysis: PageAnalysis, seq: number): Page
  */
 export function fingerprintOf(analysis: PageAnalysis): string {
   const extraction = analysis.extraction;
-  const parts: string[] = [analysis.kind, String(Math.round((analysis.confidence[analysis.kind] ?? 0) * 20))];
+  const parts: string[] = [
+    analysis.kind,
+    String(Math.round((analysis.confidence[analysis.kind] ?? 0) * 20)),
+    analysis.rule ?? '',
+  ];
   if (extraction) {
     parts.push(
       extraction.pages.map((page) => `${page.url}${page.uncertain ? '?' : ''}`).join('|'),

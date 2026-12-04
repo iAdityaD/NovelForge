@@ -10,6 +10,7 @@ import '../features/history/history_screen.dart';
 import '../features/reader/reader_screen.dart';
 import '../features/settings/ad_blocker_screen.dart';
 import '../features/settings/redirects_screen.dart';
+import '../features/site_rules/site_rules_screen.dart';
 
 part 'router.g.dart';
 
@@ -43,6 +44,10 @@ GoRouter appRouter(Ref ref) {
       GoRoute(
         path: AppRoutes.redirects,
         builder: (context, state) => const RedirectsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.siteRules,
+        builder: (context, state) => const SiteRulesScreen(),
       ),
       GoRoute(
         path: AppRoutes.reader,

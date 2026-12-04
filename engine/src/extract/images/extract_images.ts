@@ -30,13 +30,22 @@ function factsOf(candidate: ImageCandidate & { url: string }, pageSite: string):
   };
 }
 
-export function extractImages(document: Document, pageUrl: string): ImageExtractionResult {
+/**
+ * [ruleContainer], when given (a site rule), replaces container detection;
+ * every image in it is a candidate, however few.
+ */
+export function extractImages(
+  document: Document,
+  pageUrl: string,
+  ruleContainer: Element | null = null,
+): ImageExtractionResult {
   const viewportWidth = document.defaultView?.innerWidth || 1024;
   const candidates = collectImageCandidates(document);
+  const forced = ruleContainer === null ? null : { element: ruleContainer, largeCount: 0 };
   const largeImageCount = candidates.filter(
     (candidate) => candidate.kind !== 'canvas' && isLargeCandidate(candidate, viewportWidth) && !candidate.inAdContainer,
   ).length;
-  const container = findContentContainer(candidates, viewportWidth);
+  const container = forced ?? findContentContainer(candidates, viewportWidth);
   if (container === null) {
     return { container: null, pages: [], dropped: [], pendingCount: 0, largeImageCount, canvasCount: 0 };
   }

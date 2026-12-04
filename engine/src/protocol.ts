@@ -5,7 +5,7 @@
  * mirror in app/lib/engine_host/bridge/ and bump PROTOCOL_VERSION in both.
  */
 
-export const PROTOCOL_VERSION = 4;
+export const PROTOCOL_VERSION = 5;
 
 /** Name of the flutter_inappwebview JavaScript handler the engine posts to. */
 export const HANDLER_NAME = 'nf';
@@ -26,6 +26,7 @@ export const LIMITS = {
   maxListPages: 100,
   maxTitleTags: 20,
   maxTagLength: 40,
+  maxSelectorLength: 512,
 } as const;
 
 export type MessageType =
@@ -46,8 +47,26 @@ export interface EngineConfig {
   readonly apiName: string;
 }
 
-/** Commands the app can send through the API function. */
-export type EngineCommand = 'analyze' | 'devOverlayOn' | 'devOverlayOff' | 'clickNext' | 'clickPrev';
+/**
+ * Commands the app can send through the API function, as
+ * `api(nonce, command, argument?)`.
+ *
+ * v5: `setRule` (argument: WireSiteRule or null) applies the host's site
+ * rule and re-analyses; `pickerStart` (argument: 'content' | 'next' |
+ * 'prev'), `pickerGrow`, `pickerShrink` and `pickerStop` drive the
+ * "Fix this page" picker, which answers with PICKER_RESULT.
+ */
+export type EngineCommand =
+  | 'analyze'
+  | 'devOverlayOn'
+  | 'devOverlayOff'
+  | 'clickNext'
+  | 'clickPrev'
+  | 'setRule'
+  | 'pickerStart'
+  | 'pickerGrow'
+  | 'pickerShrink'
+  | 'pickerStop';
 
 export const ENGINE_COMMANDS: readonly EngineCommand[] = [
   'analyze',
@@ -55,7 +74,28 @@ export const ENGINE_COMMANDS: readonly EngineCommand[] = [
   'devOverlayOff',
   'clickNext',
   'clickPrev',
+  'setRule',
+  'pickerStart',
+  'pickerGrow',
+  'pickerShrink',
+  'pickerStop',
 ];
+
+/** A site rule as the app sends it (v5); every field is a CSS selector. */
+export interface WireSiteRule {
+  readonly content?: string;
+  readonly next?: string;
+  readonly prev?: string;
+}
+
+/** What the picker has selected (v5). */
+export interface PickerResultPayload {
+  readonly step: 'content' | 'next' | 'prev';
+  readonly selector: string | null;
+  readonly imageCount: number;
+  readonly label: string;
+  readonly href?: string;
+}
 
 export interface ReadyPayload {
   readonly engineVersion: string;
@@ -149,6 +189,8 @@ export interface PageAnalyzedPayload {
   readonly extraction?: WireExtraction;
   readonly textParagraphs?: number;
   readonly title?: WireTitle;
+  /** v5: the site rule matched ('applied') or no longer does ('stale'). */
+  readonly rule?: 'applied' | 'stale';
   readonly timingMs: number;
 }
 
@@ -164,6 +206,7 @@ export interface PayloadByType {
   READY: ReadyPayload;
   PAGE_ANALYZED: PageAnalyzedPayload;
   EXTRACTION_UPDATED: ExtractionUpdatedPayload;
+  PICKER_RESULT: PickerResultPayload;
   ENGINE_ERROR: EngineErrorPayload;
 }
 

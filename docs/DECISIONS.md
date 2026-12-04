@@ -127,3 +127,10 @@ Sunny asked for the reference app's top header ("when a popup or redirect ad com
 - CI passes `--build-number=<run number>` so each APK has a higher version code than the last.
 - Installing the first key-signed APK still needs one uninstall of debug-signed builds.
 
+## D24 — Fix this page: one selector per part, per host (2026-12-04)
+- **Protocol v5.** Commands now take an optional JSON argument (`setRule`, `pickerStart`); the engine answers the picker with `PICKER_RESULT` and marks analyses `rule: applied | stale`.
+- **One selector, not candidates.** The picker sends the single most robust selector it can verify (exactly one match). Several candidates would push a choice onto the user that they can't judge; Smaller/Larger already let them pick the element.
+- **Rules are per host** (without `www.`), stored in `site_rules` (schema v8) with a `stale` flag the app updates from each analysis. Path patterns wait until a real site needs them.
+- **A rule wins over heuristics but never hides them.** If the content selector stops matching, heuristics run as before and the rule is flagged stale instead of breaking the page.
+- **Corrections stay on the device** in `corrections` (engine verdict + saved rule) for tuning heuristics later; private tabs log nothing. Nothing is uploaded (rule 10).
+- "Report an issue" is the same flow (PLAN M5): there is no server to report to.

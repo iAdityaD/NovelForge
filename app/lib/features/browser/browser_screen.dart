@@ -12,6 +12,7 @@ import '../../core/navigation/library_hooks.dart';
 import '../../core/navigation/open_url_request.dart';
 import '../../core/navigation/reader_request.dart';
 import '../../core/navigation/routes.dart';
+import '../../core/navigation/site_rule_hooks.dart';
 import '../../core/url/address_input.dart';
 import '../../data/db/app_database.dart';
 import '../../data/repositories/ad_block_repository.dart';
@@ -75,6 +76,9 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
   /// A "Recently read" chapter loading in the tab; the reader opens as soon
   /// as the engine finds its pages.
   String? _readerWhenReadyUrl;
+
+  /// Tab and page the "Fix this page" picker is running on.
+  ({String tabId, String url})? _picker;
 
   TabsController get _tabs => ref.read(tabsControllerProvider.notifier);
   WebViewRegistry get _registry => ref.read(webViewRegistryProvider);
@@ -181,6 +185,8 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
         await _showLibraryTitle(tab);
       case PageAction.engineDetails:
         _showEngineDetails(tab);
+      case PageAction.fixPage:
+        _startPicker(tab);
       case PageAction.recentReadLimit:
         await _setRecentReadLimit();
       case PageAction.blockedList:
@@ -213,7 +219,21 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
   void _openReader(BrowserTab tab) {
     final offer = manualReaderOfferFor(ref.read(engineResultsProvider)[tab.id]);
     if (offer == null) {
-      _showSnack('No chapter found on this page yet');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            content: const Text('No chapter found on this page yet'),
+            action: ref.read(siteRuleHooksProvider) == null
+                ? null
+                : SnackBarAction(
+                    label: 'Fix this page',
+                    onPressed: () => _startPicker(tab),
+                  ),
+          ),
+        );
       return;
     }
     if (_readerCanShow(offer)) {
@@ -227,6 +247,16 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
   static bool _readerCanShow(ReaderOffer offer) =>
       offer.kind == PageKind.chapterImages && offer.pageCount > 0;
 
+  /// "Fix this page" / "Report an issue" (UI_UX.md, Element picker).
+  void _startPicker(BrowserTab tab) {
+    if (tab.isStartPage || ref.read(siteRuleHooksProvider) == null) return;
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    setState(() {
+      _picker = (tabId: tab.id, url: tab.url);
+      _barVisible = true;
+    });
+  }
+
   void _showEngineDetails(BrowserTab tab) {
     final offer = manualReaderOfferFor(ref.read(engineResultsProvider)[tab.id]);
     if (offer == null) return;
@@ -235,6 +265,9 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
         context,
         offer,
         onOpenReader: _readerCanShow(offer) ? () => _pushReader(tab) : null,
+        onFixPage: ref.read(siteRuleHooksProvider) == null
+            ? null
+            : () => _startPicker(tab),
       ),
     );
   }
@@ -743,6 +776,13 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     final tabCount = tab.isPrivate
         ? state.privateTabs.length
         : state.normalTabs.length;
+    final siteRuleHooks = ref.watch(siteRuleHooksProvider);
+    final picker = _picker;
+    final picking =
+        picker != null &&
+        siteRuleHooks != null &&
+        picker.tabId == tab.id &&
+        !tab.isStartPage;
     // The home page has its own search pill and menu at the top.
     final showHeader = !tab.isStartPage;
 
@@ -804,29 +844,48 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
                 child: Stack(
                   children: [
                     Positioned.fill(child: page),
-                    Positioned(
-                      left: Spacing.lg,
-                      right: Spacing.lg,
-                      bottom: Spacing.lg,
-                      child: Center(
-                        child: titlePage != null
-                            ? _SeriesBar(
-                                host: displayHost(tab.url),
-                                title: titlePage,
-                                onAdd: () => _addToLibrary(tab),
-                                onOpen: () => _showLibraryTitle(tab),
-                                onRead: (url) =>
-                                    _openLibraryUrl(url, openReader: true),
-                              )
-                            : ReaderChipSlot(
-                                offer: offer,
-                                onTap: (_) => _openReader(tab),
-                                onDismissed: (offer) => setState(
-                                  () => _dismissedOfferUrl = offer.analysis.url,
+                    if (picking)
+                      Positioned(
+                        left: Spacing.sm,
+                        right: Spacing.sm,
+                        bottom: Spacing.sm,
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 560),
+                            child: siteRuleHooks.pickerBar(
+                              tabId: tab.id,
+                              pageUrl: picker.url,
+                              isPrivate: tab.isPrivate,
+                              onClose: () => setState(() => _picker = null),
+                            ),
+                          ),
+                        ),
+                      )
+                    else
+                      Positioned(
+                        left: Spacing.lg,
+                        right: Spacing.lg,
+                        bottom: Spacing.lg,
+                        child: Center(
+                          child: titlePage != null
+                              ? _SeriesBar(
+                                  host: displayHost(tab.url),
+                                  title: titlePage,
+                                  onAdd: () => _addToLibrary(tab),
+                                  onOpen: () => _showLibraryTitle(tab),
+                                  onRead: (url) =>
+                                      _openLibraryUrl(url, openReader: true),
+                                )
+                              : ReaderChipSlot(
+                                  offer: offer,
+                                  onTap: (_) => _openReader(tab),
+                                  onDismissed: (offer) => setState(
+                                    () =>
+                                        _dismissedOfferUrl = offer.analysis.url,
+                                  ),
                                 ),
-                              ),
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),

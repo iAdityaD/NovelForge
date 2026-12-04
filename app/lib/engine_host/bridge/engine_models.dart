@@ -155,10 +155,31 @@ abstract class PageAnalysis with _$PageAnalysis {
 
     /// Only on title pages.
     TitleInfo? title,
+
+    /// v5: whether the host's site rule matched this page.
+    RuleState? rule,
     @Default(0) double timingMs,
   }) = _PageAnalysis;
 
   const PageAnalysis._();
 
   double get kindConfidence => confidence[kind] ?? 0;
+}
+
+/// Whether a site rule matched the page (v5). A stale rule's selectors no
+/// longer find their elements; the heuristics ran instead.
+enum RuleState {
+  applied('applied'),
+  stale('stale');
+
+  const RuleState(this.wireName);
+
+  final String wireName;
+
+  static RuleState? fromWire(Object? value) {
+    for (final state in values) {
+      if (state.wireName == value) return state;
+    }
+    return null;
+  }
 }

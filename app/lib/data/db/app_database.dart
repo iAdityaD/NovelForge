@@ -199,6 +199,45 @@ class ReaderPrefs extends Table {
   Set<Column<Object>> get primaryKey => {titleKey};
 }
 
+/// "Fix this page" rules (v8), keyed by host (without `www.`). Each column
+/// is a CSS selector made by the engine's picker; null means "let the
+/// heuristics decide". See ENGINE.md §7.
+@DataClassName('SiteRuleRow')
+class SiteRules extends Table {
+  TextColumn get host => text()();
+  TextColumn get content => text().nullable()();
+  TextColumn get next => text().nullable()();
+  TextColumn get prev => text().nullable()();
+
+  /// The rule's selectors stopped matching on the last page checked.
+  BoolColumn get stale => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {host};
+}
+
+/// What the engine said about a page and what the user fixed it to (v8),
+/// for tuning heuristics later (ENGINE.md §10). Stays on the device.
+@DataClassName('CorrectionRow')
+class Corrections extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get host => text()();
+  TextColumn get url => text()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  /// The engine's page kind and its confidence before the fix.
+  TextColumn get engineKind => text()();
+  RealColumn get engineConfidence => real()();
+  IntColumn get enginePageCount => integer()();
+  TextColumn get engineNext => text().nullable()();
+
+  /// The rule as saved, JSON.
+  TextColumn get rule => text()();
+  IntColumn get rulePageCount => integer()();
+}
+
 @DriftDatabase(
   tables: [
     HistoryEntries,
@@ -214,6 +253,8 @@ class ReaderPrefs extends Table {
     FilterLists,
     RedirectRules,
     ReaderPrefs,
+    SiteRules,
+    Corrections,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -223,7 +264,7 @@ class AppDatabase extends _$AppDatabase {
   factory AppDatabase.open() => AppDatabase(driftDatabase(name: 'novelforge'));
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -279,6 +320,10 @@ class AppDatabase extends _$AppDatabase {
           await migrator.addColumn(libraryTitles, libraryTitles.readThroughUrl);
         }
         await migrator.createTable(readerPrefs);
+      }
+      if (from < 8) {
+        await migrator.createTable(siteRules);
+        await migrator.createTable(corrections);
       }
     },
     beforeOpen: (details) async {

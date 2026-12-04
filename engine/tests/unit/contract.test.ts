@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { analyzePage } from '../../src/analyze';
 import { toPageAnalyzedPayload, toWireExtraction } from '../../src/live/payload';
 import { createMessage } from '../../src/protocol';
+import type { SiteRule } from '../../src/rules/site_rule';
 import { loadFixtures } from '../fixture_expectations';
 
 // Real engine messages saved to engine/contract/. The app's tests parse the
@@ -15,7 +16,7 @@ import { loadFixtures } from '../fixture_expectations';
 const contractDir = join(import.meta.dirname, '..', '..', 'contract');
 const nonce = 'contract-nonce-0123456789';
 
-function analyse(name: string) {
+function analyse(name: string, rule: SiteRule | null = null) {
   const fixture = loadFixtures().find((entry) => entry.name === name);
   if (!fixture) throw new Error(`missing fixture ${name}`);
   const window = new Window({
@@ -28,7 +29,7 @@ function analyse(name: string) {
     },
   });
   window.document.write(fixture.html);
-  const analysis = analyzePage(window.document as unknown as Document, fixture.expected.url, () => 0);
+  const analysis = analyzePage(window.document as unknown as Document, fixture.expected.url, () => 0, rule);
   void window.happyDOM.close();
   return analysis;
 }
@@ -80,5 +81,36 @@ describe('bridge contract samples', () => {
   it('PAGE_ANALYZED for a series with chapter list pages (v4)', () => {
     const analysis = analyse('title-details-paged');
     check('paged_title_analyzed.json', createMessage('PAGE_ANALYZED', nonce, toPageAnalyzedPayload(analysis, 1)));
+  });
+
+  it('PAGE_ANALYZED with a site rule applied (v5)', () => {
+    const analysis = analyse('ads-between-pages', { content: '#reader' });
+    expect(analysis.rule).toBe('applied');
+    check('rule_analyzed.json', createMessage('PAGE_ANALYZED', nonce, toPageAnalyzedPayload(analysis, 1)));
+  });
+
+  it('PICKER_RESULT for the content step (v5)', () => {
+    check(
+      'picker_result.json',
+      createMessage('PICKER_RESULT', nonce, {
+        step: 'content',
+        selector: '#reader',
+        imageCount: 12,
+        label: 'div#reader',
+      }),
+    );
+  });
+
+  it('PICKER_RESULT for the next step (v5)', () => {
+    check(
+      'picker_next_result.json',
+      createMessage('PICKER_RESULT', nonce, {
+        step: 'next',
+        selector: 'a.next',
+        imageCount: 0,
+        label: 'Next',
+        href: 'https://example.test/series/ch-2',
+      }),
+    );
   });
 });

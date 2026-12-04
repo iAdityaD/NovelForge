@@ -98,5 +98,7 @@ export interface PageAnalysis {
   readonly text?: TextExtraction;
   /** Only on title pages. */
   readonly title?: TitleInfo;
+  /** A site rule was given: it matched ('applied') or not ('stale'). */
+  readonly rule?: 'applied' | 'stale';
   readonly timingMs: number;
 }

@@ -54,6 +54,13 @@ void main() {
 
     await tester.tap(find.byTooltip('Page options'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Open tabs'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.ensureVisible(find.text('Open tabs'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Open tabs'));
     await tester.pumpAndSettle();
     expect(find.text('Tabs (2)'), findsOneWidget);
@@ -132,7 +139,7 @@ void main() {
     await tester.tap(find.byTooltip('Page options'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
-      find.text('On read.test'),
+      find.text('Follows the browser setting'),
       200,
       scrollable: find.byType(Scrollable).last,
     );

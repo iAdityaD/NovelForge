@@ -5,10 +5,12 @@
  */
 
 import { findNavButton } from '../extract/nav/navigation';
+import { createPicker, PICKER_STEPS, type Picker, type PickerStep } from '../picker/picker';
+import { matchOne, parseSiteRule, type SiteRule } from '../rules/site_rule';
 import type { Bridge } from '../bridge';
 import { createDevOverlay, OVERLAY_ATTRIBUTE, type DevOverlay } from '../devtools/overlay';
 import type { PageAnalysis } from '../model';
-import { ENGINE_COMMANDS, type EngineCommand, type EngineConfig } from '../protocol';
+import { clampString, ENGINE_COMMANDS, LIMITS, type EngineCommand, type EngineConfig } from '../protocol';
 import { fingerprintOf, onlyExtractionChanged, toPageAnalyzedPayload, toWireExtraction } from './payload';
 import { createScheduler, type Clock } from './scheduler';
 
@@ -34,7 +36,7 @@ export interface LiveEngineDeps {
   readonly bridge: Bridge;
   readonly config: EngineConfig;
   readonly clock: Clock;
-  readonly analyze: (document: Document, url: string) => PageAnalysis;
+  readonly analyze: (document: Document, url: string, rule: SiteRule | null) => PageAnalysis;
 }
 
 export interface LiveEngine {
@@ -57,6 +59,8 @@ export function startLiveEngine(deps: LiveEngineDeps): LiveEngine {
   let quietRuns = 0;
   let overlay: DevOverlay | null = null;
   let stopped = false;
+  let rule: SiteRule | null = null;
+  let picker: Picker | null = null;
 
   const run = (): void => {
     if (stopped) return;
@@ -69,7 +73,7 @@ export function startLiveEngine(deps: LiveEngineDeps): LiveEngine {
     }
     let analysis: PageAnalysis;
     try {
-      analysis = analyze(document, url);
+      analysis = analyze(document, url, rule);
     } catch (error) {
       bridge.send('ENGINE_ERROR', {
         message: String(error instanceof Error ? error.message : error).slice(0, 300),
@@ -170,7 +174,7 @@ export function startLiveEngine(deps: LiveEngineDeps): LiveEngine {
   };
 
   // App → engine API: a random, non-enumerable global that also needs the nonce.
-  const api = (nonce: unknown, command: unknown): void => {
+  const api = (nonce: unknown, command: unknown, argument?: unknown): void => {
     if (nonce !== config.tabNonce || !isCommand(command)) return;
     switch (command) {
       case 'analyze':
@@ -186,7 +190,41 @@ export function startLiveEngine(deps: LiveEngineDeps): LiveEngine {
       case 'clickPrev':
         // Only the reader sends these, when the user asks for the next or
         // previous chapter and the page has a button instead of a link.
-        findNavButton(document, command === 'clickNext' ? 'next' : 'prev')?.click();
+        {
+          const direction = command === 'clickNext' ? 'next' : 'prev';
+          const fromRule = matchOne(document, direction === 'next' ? rule?.next : rule?.prev);
+          const target = fromRule instanceof HTMLElement ? fromRule : findNavButton(document, direction);
+          target?.click();
+        }
+        break;
+      case 'setRule':
+        rule = parseSiteRule(argument);
+        // A new rule can change the page kind, so send a full analysis.
+        lastFingerprint = null;
+        lastAnalysis = null;
+        scheduler.flush();
+        break;
+      case 'pickerStart':
+        if (typeof argument === 'string' && (PICKER_STEPS as readonly string[]).includes(argument)) {
+          picker ??= createPicker(document, (result) =>
+            bridge.send('PICKER_RESULT', {
+              ...result,
+              selector: result.selector !== null && result.selector.length <= LIMITS.maxSelectorLength ? result.selector : null,
+              label: clampString(result.label),
+              ...(result.href !== undefined && result.href.length <= LIMITS.maxUrlLength ? { href: result.href } : {}),
+            }),
+          );
+          picker.start(argument as PickerStep);
+        }
+        break;
+      case 'pickerGrow':
+        picker?.grow();
+        break;
+      case 'pickerShrink':
+        picker?.shrink();
+        break;
+      case 'pickerStop':
+        picker?.stop();
         break;
     }
   };
@@ -218,6 +256,8 @@ export function startLiveEngine(deps: LiveEngineDeps): LiveEngine {
       if (history.replaceState === wrappedReplace) history.replaceState = originalReplace;
       overlay?.destroy();
       overlay = null;
+      picker?.stop();
+      picker = null;
     },
   };
 }

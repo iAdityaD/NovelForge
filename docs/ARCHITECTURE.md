@@ -104,18 +104,18 @@ The built `dist/engine.js` is copied into `app/assets/engine/engine.js` by a bui
 - Injection: the app's user script sets `window.__NF_CONFIG__ = { tabNonce }` immediately followed by the bundle. At boot the engine reads and **deletes** that global, captures `flutter_inappwebview.callHandler` before any page script runs, and keeps both the nonce and the handler only in a closure. A page that later replaces `callHandler` cannot intercept engine messages.
 - The app → engine API is a function on a random global name (`apiName`, passed in the config) that is non-enumerable and non-writable, and every call must carry the nonce. A page script that finds the function still cannot use it.
 - Payloads have size limits (e.g. max 2,000 image entries, max string lengths) and are validated in Dart before use.
-- App → engine only through `evaluateJavascript` calling `window[apiName](tabNonce, command)`. Commands in protocol v4: `analyze`, `devOverlayOn`, `devOverlayOff`, and (v4) `clickNext`/`clickPrev`, which press the page's own next/previous control when it has no link. Later milestones add `setRules`, `startPicker` and `scrollLoad`.
+- App → engine only through `evaluateJavascript` calling `window[apiName](tabNonce, command, argument?)`; the argument is passed as a JSON literal. Commands in protocol v5: `analyze`, `devOverlayOn`, `devOverlayOff`; (v4) `clickNext`/`clickPrev`, which press the page's own next/previous control when it has no link; (v5) `setRule` (argument `{content?, next?, prev?}` selectors, or none to clear), sent after every `READY` on a host with a rule and after saving one, and the picker commands `pickerStart` (argument `content` / `next` / `prev`), `pickerGrow`, `pickerShrink`, `pickerStop`.
 - Off-screen pages: `engine_host/page_analyzer.dart` loads a same-site URL the engine reported (another part of a split chapter, another page of a chapter list) in a headless WebView with the engine injected, and returns its analysis. One page at a time, 20 s timeout.
 - Contract samples: `engine/contract/*.json` are real engine messages written by an engine test and parsed by an app test, so both sides are checked against the same example.
 
-Message types (protocol v4; v3 adds `title` to `PAGE_ANALYZED` on series pages; v4 adds `pagination`, `nextClick`/`prevClick` to extractions and `listPages` to `title`):
+Message types (protocol v5; v5 adds `PICKER_RESULT` and `rule: applied | stale` on `PAGE_ANALYZED`; v3 adds `title` to `PAGE_ANALYZED` on series pages; v4 adds `pagination`, `nextClick`/`prevClick` to extractions and `listPages` to `title`):
 
 | Type | Direction | Purpose |
 |---|---|---|
 | `READY` | engine → app | engine booted, protocol version |
 | `PAGE_ANALYZED` | engine → app | classification + confidence + optional extraction |
 | `EXTRACTION_UPDATED` | engine → app | more images resolved (lazy load) |
-| `PICKER_RESULT` | engine → app | user picked an element; returns robust selector candidates |
+| `PICKER_RESULT` | engine → app | the picker's selection: step, one robust selector (≤ 512 chars) or null, image count, label, link (v5) |
 | `ENGINE_ERROR` | engine → app | caught error with context (for dev tools) |
 
 ## Normalized models
