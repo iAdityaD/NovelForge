@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/settings/theme_setting.dart';
 import '../ui/theme/app_theme.dart';
 import 'router.dart';
-import 'theme_setting.dart';
 
 /// Root widget: wires the router and the design-system themes.
 class NovelForgeApp extends ConsumerWidget {

@@ -4,6 +4,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../data/repositories/site_icon_repository.dart';
 import '../../../engine_host/engine_results.dart';
 import '../../../engine_host/engine_script.dart';
 import '../../../engine_host/tab_engines.dart';
@@ -142,6 +143,18 @@ class _TabWebViewState extends ConsumerState<TabWebView> {
       onProgressChanged: (controller, progress) {
         _tabs.onProgress(_id, progress / 100);
         if (progress >= 100) unawaited(_pullToRefresh?.endRefreshing());
+      },
+      // The WebView already loaded this icon for the page; keep a copy for
+      // shortcuts. Private tabs leave nothing behind.
+      onFaviconChanged: (controller, request) async {
+        final icon = request.icon;
+        if (tab.isPrivate || icon == null) return;
+        final url = await controller.getUrl();
+        final host = url?.host ?? '';
+        if (host.isEmpty) return;
+        await ref
+            .read(siteIconRepositoryProvider)
+            .save(host.startsWith('www.') ? host.substring(4) : host, icon);
       },
       onTitleChanged: (controller, title) =>
           _tabs.onTitleChanged(_id, title ?? ''),

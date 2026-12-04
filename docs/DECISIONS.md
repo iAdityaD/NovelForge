@@ -61,3 +61,10 @@ Sunny asked for a richer design with a real colour palette. NovelForge gets its 
 - **The Reader chip follows UI_UX.md:** "Reader ready" from 80% confidence, "Open in reader?" from 50%, and nothing below that. Image chapters also need at least two readable pages, and canvas readers get no chip until a fallback exists. Swiping the chip away hides it for that page.
 - **The chip opens a chapter sheet for now.** It shows what was found and why, and has the Open reader button disabled until M4 builds the reader.
 - **The developer overlay is in memory** like the theme setting, until the settings repository lands.
+
+## D15 — Home page and menu instead of a bottom tab bar (2026-12-04)
+Sunny shared screenshots of the reference app and chose "Menu instead of tab bar". The browser is now the only root screen. A new tab shows a home page with a search pill, the tab count, a menu button, user-added shortcuts and recently visited pages. History, Bookmarks and Developer open from the menu on top of the browser. This replaces the Browse/History/More tabs in UI_UX.md and gives pages the full screen height.
+- **Shortcuts are only what the user adds**, from their own history or by typing an address. The app still ships no list of sites (D11).
+- **Site icons come from the WebView's own favicon callback** (`onFaviconChanged`) while the user browses normal tabs. They are checked to be PNGs of at most 64 KB and stored by host. Nothing is downloaded just for icons (CLAUDE.md rule 10), and private tabs store none. Sites without an icon use the monogram tile.
+- **Tools can be shortcuts too** (History, Bookmarks, Developer), stored as `novelforge:` URLs.
+- From the screenshots, these are planned later: Recently read (M4), status tabs, the Library grid and the title sheet with Continue (M4.5). Downloads, Upcoming, Lists, Notes and Statistics are v2. Premium and community links are not planned.

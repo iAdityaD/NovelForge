@@ -81,6 +81,8 @@ void main() {
         .read(historyRepositoryProvider)
         .recordVisit(url: 'https://read.test/ch-7', title: 'Chapter 7');
 
+    await tester.tap(find.byTooltip('Menu'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
     expect(find.text('Today'), findsOneWidget);
@@ -95,9 +97,9 @@ void main() {
     expect(find.text('read.test'), findsOneWidget);
   });
 
-  testWidgets('bookmarks screen is reachable from More', (tester) async {
+  testWidgets('bookmarks screen is reachable from the menu', (tester) async {
     await pumpApp(tester);
-    await tester.tap(find.text('More'));
+    await tester.tap(find.byTooltip('Menu'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Bookmarks'));
     await tester.pumpAndSettle();

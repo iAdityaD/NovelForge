@@ -36,7 +36,32 @@ class SessionTabs extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
-@DriftDatabase(tables: [HistoryEntries, Bookmarks, SessionTabs])
+/// Sites (and app tools) the user pinned to the home page, in their order.
+/// Tool shortcuts use a `novelforge:` URL such as `novelforge:history`.
+@DataClassName('Shortcut')
+class Shortcuts extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get url => text().unique()();
+  TextColumn get title => text()();
+  IntColumn get position => integer()();
+  DateTimeColumn get createdAt => dateTime()();
+}
+
+/// Site icons the WebView already loaded while browsing (never fetched
+/// separately), keyed by host. PNG bytes, capped in size.
+@DataClassName('StoredSiteIcon')
+class SiteIcons extends Table {
+  TextColumn get host => text()();
+  BlobColumn get png => blob()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {host};
+}
+
+@DriftDatabase(
+  tables: [HistoryEntries, Bookmarks, SessionTabs, Shortcuts, SiteIcons],
+)
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
@@ -44,7 +69,7 @@ class AppDatabase extends _$AppDatabase {
   factory AppDatabase.open() => AppDatabase(driftDatabase(name: 'novelforge'));
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -53,6 +78,12 @@ class AppDatabase extends _$AppDatabase {
       await customStatement(
         'CREATE INDEX history_visited_at ON history_entries (visited_at)',
       );
+    },
+    onUpgrade: (migrator, from, to) async {
+      if (from < 2) {
+        await migrator.createTable(shortcuts);
+        await migrator.createTable(siteIcons);
+      }
     },
   );
 }

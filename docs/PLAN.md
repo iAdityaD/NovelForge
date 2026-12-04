@@ -74,13 +74,21 @@ Each milestone ends with a working, installable APK.
 - Developer overlay
 - **Done when:** visiting a supported chapter page shows the chip within ~500 ms of images loading; overlay explains every kept/dropped image.
 
+### M3.5 — Home and shortcuts
+- Home page with search pill, tab count and menu; no bottom tab bar
+- User-added shortcuts with site icons captured from the WebView; editor sheet with reorder, tools, sites from history, search
+- Menu sheet with tool tiles and grouped settings rows
+- **Done when:** a site added from history or by address opens from the home in one tap, and History, Bookmarks and Developer are reachable from the menu.
+
 ### M4 — Reader
+- "Recently read" on the home page: title, chapter, site, time ago
 - Vertical + paged reader, image loading with the WebView's cookies/referer
 - Next/previous chapter, resume position, per-site mode memory
 - **Done when:** reading 5 consecutive chapters on 3 different sites never needs the original page.
 
 ### M4.5 — Basic library
-- "Add to library" from the reader and from title pages; a Library tab with the saved titles (one source each)
+- "Add to library" from the reader and from title pages; the home page gets status tabs (Reading, Paused, Plan, Completed) and a Library cover grid with the last chapter under each cover (one source each)
+- Title sheet: cover, site, last-read chapter and when, status, Chapters link, and a Continue button for the next chapter
 - Resume the last chapter; per-title chapter state shown as read, next ready, or started
 - Updates, categories, tags, downloads and the full title model stay in v2/v3 (`ROADMAP.md`)
 - **Done when:** a title added while reading shows in Library with the right state, and Resume opens the next unread chapter.

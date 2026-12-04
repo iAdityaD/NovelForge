@@ -13,9 +13,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novelforge/app/app.dart';
-import 'package:novelforge/app/theme_setting.dart';
+import 'package:novelforge/core/settings/theme_setting.dart';
 import 'package:novelforge/data/repositories/bookmark_repository.dart';
 import 'package:novelforge/data/repositories/history_repository.dart';
+import 'package:novelforge/data/repositories/shortcut_repository.dart';
+import 'package:novelforge/data/repositories/site_icon_repository.dart';
 import 'package:novelforge/engine_host/bridge/engine_message.dart';
 import 'package:novelforge/engine_host/bridge/engine_models.dart';
 import 'package:novelforge/engine_host/engine_results.dart';
@@ -60,6 +62,37 @@ Future<void> shot(WidgetTester tester, String name) async {
   });
 }
 
+/// A made-up site icon (the real app keeps the icons sites serve).
+Future<Uint8List> fakeIcon(Color color, String glyph) async {
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder);
+  const size = 64.0;
+  canvas.drawRRect(
+    RRect.fromRectAndRadius(
+      const Rect.fromLTWH(0, 0, size, size),
+      const Radius.circular(14),
+    ),
+    Paint()..color = color,
+  );
+  final builder =
+      ui.ParagraphBuilder(
+          ui.ParagraphStyle(
+            textAlign: TextAlign.center,
+            fontFamily: 'Sora',
+            fontSize: 34,
+            fontWeight: FontWeight.w700,
+          ),
+        )
+        ..pushStyle(ui.TextStyle(color: const Color(0xFFFFFFFF)))
+        ..addText(glyph);
+  final paragraph = builder.build()
+    ..layout(const ui.ParagraphConstraints(width: size));
+  canvas.drawParagraph(paragraph, Offset(0, (size - paragraph.height) / 2));
+  final image = await recorder.endRecording().toImage(64, 64);
+  final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+  return bytes!.buffer.asUint8List();
+}
+
 void main() {
   testWidgets('screenshots', (tester) async {
     await tester.runAsync(loadFonts);
@@ -96,6 +129,26 @@ void main() {
             url: 'https://www.webtoons.example/solo-leveling',
             title: 'Solo Leveling',
           );
+      final shortcuts = container.read(shortcutRepositoryProvider);
+      for (final (url, title) in [
+        ('https://webtoons.example/', 'Webtoons'),
+        ('https://reader.example.org/', 'Example'),
+        ('https://inkstone.example/', 'Inkstone'),
+        ('https://paneltide.example/', 'Paneltide'),
+        ('https://scanlate.example/', 'Scanlate'),
+        ('https://news.example.com/', 'Anime News'),
+        ('novelforge:bookmarks', 'Bookmarks'),
+      ]) {
+        await shortcuts.add(url: url, title: title);
+      }
+      final icons = container.read(siteIconRepositoryProvider);
+      for (final (host, color, glyph) in [
+        ('webtoons.example', const Color(0xFF00C46A), 'W'),
+        ('inkstone.example', const Color(0xFF3949AB), 'I'),
+        ('paneltide.example', const Color(0xFFFF6F00), 'P'),
+      ]) {
+        await icons.save(host, await fakeIcon(color, glyph));
+      }
     });
 
     await tester.pumpWidget(
@@ -106,7 +159,24 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await shot(tester, '1_start_page');
+    // Let the site icons decode before the first picture.
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+    );
+    await tester.pump();
+    await shot(tester, '1_home');
+
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+    await shot(tester, '1b_shortcuts_editor');
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Menu'));
+    await tester.pumpAndSettle();
+    await shot(tester, '1c_menu');
+    await tester.tapAt(const Offset(200, 60));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Search or type a web address').last);
     await tester.pumpAndSettle();
@@ -209,40 +279,43 @@ void main() {
     await tester.tapAt(const Offset(200, 60));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.byTooltip('Page options'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Menu'),
+      100,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.text('Menu'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
     await shot(tester, '5_history');
-
-    await tester.tap(find.text('Browse'));
+    await tester.pageBack();
     await tester.pumpAndSettle();
+
     tabs.openTab(isPrivate: true);
     await tester.pumpAndSettle();
     await shot(tester, '6_private_tab');
 
-    await tester.tap(find.text('More'));
+    await tester.tap(find.byTooltip('Menu'));
     await tester.pumpAndSettle();
-    await shot(tester, '7_more');
     await tester.tap(find.text('Developer'));
     await tester.pumpAndSettle();
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
-    await shot(tester, '7b_developer');
+    await shot(tester, '7_developer');
     await tester.pageBack();
     await tester.pumpAndSettle();
 
     container
         .read(appThemeSettingProvider.notifier)
         .select(AppThemeSetting.dark);
+    tabs.openTab();
     await tester.pumpAndSettle();
-    await shot(tester, '8_more_dark');
-    await tester.tap(find.text('Browse'));
+    await shot(tester, '8_home_dark');
+    await tester.tap(find.byTooltip('Menu'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('1 open tabs'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Tabs (4)'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('New tab').last);
-    await tester.pumpAndSettle();
-    await shot(tester, '9_start_page_dark');
+    await shot(tester, '9_menu_dark');
   });
 }

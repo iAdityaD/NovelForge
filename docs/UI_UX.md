@@ -16,42 +16,32 @@
 
 ## Navigation map
 
-Bottom navigation (4 destinations). v1 ships **Browse, History, More** until M4.5 adds a basic **Library** tab (saved titles, resume, chapter state); categories and sort/filter arrive in v2. No dead tab before then.
+No bottom tab bar (DECISIONS.md D15). The browser is the root; its **home page** (a new tab) carries a search pill, the tab count and a **menu** button. The menu sheet opens every other screen on top of the browser, so tabs stay alive underneath. On web pages the bottom browser bar's page sheet has a **Menu** row that opens the same menu.
 
 ```
-Bottom nav
-├── Browse ──────────────── Browser (active tab)
-│   ├── Tab switcher (full screen grid; normal / private sections)
-│   ├── Page sheet (bottom sheet, contextual to current page)
-│   │   ├── Reader status + confidence → Open reader
-│   │   ├── Fix this page → Element picker flow
-│   │   ├── Site settings for <domain> → Site settings screen
-│   │   ├── Ad blocking for this site (toggle, N blocked)
-│   │   ├── Desktop site (toggle) · Find in page · Share · Bookmark
-│   └── Reader (full-screen route, pushed above the shell)
-│       ├── Reader controls overlay (tap center)
-│       ├── Reader settings sheet (mode, direction, fit, background)
-│       └── Chapter end card (next / previous / back to page)
-│
-├── Library (v2) ────────── category tabs, sort/filter sheets, title details
-│
-├── History ─────────────── Tabs at top: [Reading] [Browsing]
-│   ├── Reading: chapters opened in reader, resume buttons
-│   └── Browsing: grouped by day, search, swipe to delete, clear range sheet
-│
-└── More ────────────────── hub list (no settings directly here)
-    ├── Bookmarks
-    ├── Site rules → Rule list → Rule editor
-    ├── Settings
-    │   ├── Appearance (theme, AMOLED, dynamic color, address bar position)
-    │   ├── Browser (search engine, homepage, desktop mode default, tabs restore, private)
-    │   ├── Reader (default modes per media type, tap zones, auto-reader, preload count)
-    │   ├── Ad blocking (lists, update, global toggle, allowlist)
-    │   ├── Privacy & data (clear data, cookies, cache)
-    │   └── Storage (cache size, clear)
-    ├── Developer (overlay, engine logs, export corrections)
+Browser (root)
+├── Home page (new tab)
+│   ├── Search pill · tab count · menu button
+│   ├── Shortcuts grid (user-added sites and tools, + tile) → Shortcuts editor sheet
+│   │   └── On your home (remove badges, hold and drag to reorder) · Tools ·
+│   │       Sites you visit (from history) · search by site name or address
+│   ├── Recently visited (→ History)                 [M4: Recently read]
+│   ├── Status tabs: Home · Reading · Paused · Plan · Completed   [M4.5]
+│   └── Library cover grid with last chapter          [M4.5]
+├── Web page with bottom bar: back · address · tab count · page sheet
+│   ├── Reader chip → Chapter sheet → Reader (M4)
+│   ├── Page sheet: reload/forward/bookmark/copy · desktop site · new tab ·
+│   │   new private tab · Menu
+│   └── Title sheet (M4.5): cover, last read, status, Chapters, Continue
+├── Tab switcher (full screen grid; normal / private sections)
+└── Menu sheet
+    ├── Tool tiles: History · Bookmarks · Developer · Private tab · Shortcuts
+    │   (later: Downloads, Statistics, Lists, Upcoming, Notes — v2)
+    ├── Theme (System / Light / Dark / AMOLED) · Browser · Site rules
     └── About
 ```
+
+The site icons on shortcuts are the favicons the WebView already loaded while browsing; NovelForge never downloads icons separately and ships no list of sites.
 
 ## Screen notes
 

@@ -140,6 +140,8 @@ ChapterExtraction {
 | `site_prefs` | domain, adblock_enabled, auto_reader, reading_mode, direction |
 | `reading_progress` | chapter_url (canonical), domain, page_index, scroll_offset, updated_at |
 | `corrections` | url, domain, engine_version, engine_output_json, user_fix_json, created_at |
+| `shortcuts` | url (unique; tools use `novelforge:`), title, position, created_at |
+| `site_icons` | host, png (≤ 64 KB, from the WebView's favicon callback), updated_at |
 | `session_tabs` | id, url, title, position, desktop_mode, is_active (restore session; private tabs are never stored) |
 
 The canonical title / source entry / library entry model from the original spec arrives with the library in v2. `reading_progress` is keyed by canonical chapter URL so it can be migrated later.

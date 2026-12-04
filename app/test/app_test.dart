@@ -2,8 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novelforge/app/app.dart';
-import 'package:novelforge/app/theme_setting.dart';
-import 'package:novelforge/ui/components/brand_mark.dart';
+import 'package:novelforge/core/settings/theme_setting.dart';
 
 import 'helpers.dart';
 
@@ -21,27 +20,35 @@ Future<ProviderContainer> pumpApp(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('shows the three v1 bottom destinations', (tester) async {
+  testWidgets('opens on the home page with search, tabs and menu', (
+    tester,
+  ) async {
     await pumpApp(tester);
 
-    expect(find.byType(NavigationBar), findsOneWidget);
-    expect(find.text('Browse'), findsOneWidget);
-    expect(find.text('History'), findsOneWidget);
-    expect(find.text('More'), findsOneWidget);
-    expect(find.text('Library'), findsNothing);
+    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.text('Search or type a web address'), findsOneWidget);
+    expect(find.text('Shortcuts'), findsOneWidget);
+    expect(find.text('Add site'), findsOneWidget);
+    expect(find.byTooltip('1 open tabs'), findsOneWidget);
+    expect(find.byTooltip('Menu'), findsOneWidget);
   });
 
-  testWidgets('starts on Browse and switches tabs', (tester) async {
+  testWidgets('the menu opens History and comes back to the browser', (
+    tester,
+  ) async {
     await pumpApp(tester);
-    expect(find.byType(Wordmark), findsOneWidget);
+    await tester.tap(find.byTooltip('Menu'));
+    await tester.pumpAndSettle();
+    expect(find.text('Theme'), findsOneWidget);
+    expect(find.text('Site rules'), findsOneWidget);
 
     await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
     expect(find.text('Browsing'), findsOneWidget);
 
-    await tester.tap(find.text('More'));
+    await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text('Site rules'), findsOneWidget);
+    expect(find.text('Shortcuts'), findsOneWidget);
   });
 
   testWidgets('AMOLED setting uses a pure black surface', (tester) async {
@@ -53,7 +60,7 @@ void main() {
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
     await tester.pumpAndSettle();
 
-    final context = tester.element(find.byType(NavigationBar));
+    final context = tester.element(find.text('Shortcuts'));
     expect(Theme.of(context).colorScheme.surface, Colors.black);
   });
 }
