@@ -13,7 +13,7 @@ import '../state/bookmark_status.dart';
 import '../state/browser_tab.dart';
 
 /// Actions the page sheet hands back to the browser screen.
-enum PageAction { reload, stop, forward, newTab, newPrivateTab }
+enum PageAction { reload, stop, forward, newTab, newPrivateTab, menu }
 
 /// Contextual options for the current page (UI_UX.md, Page sheet).
 Future<PageAction?> showPageSheet(
@@ -132,6 +132,15 @@ class _PageSheet extends ConsumerWidget {
               title: const Text('New private tab'),
               subtitle: const Text('Leaves no history on this device'),
               onTap: () => Navigator.pop(context, PageAction.newPrivateTab),
+            ),
+            ListTile(
+              leading: const TintedIcon(
+                Icons.menu_rounded,
+                tint: IconTint.neutral,
+              ),
+              title: const Text('Menu'),
+              subtitle: const Text('History, bookmarks, theme and tools'),
+              onTap: () => Navigator.pop(context, PageAction.menu),
             ),
           ],
         ),

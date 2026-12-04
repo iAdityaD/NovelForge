@@ -18,9 +18,11 @@ import 'state/web_view_registry.dart';
 import 'state/web_views_enabled.dart';
 import 'widgets/browser_bar.dart';
 import 'widgets/chapter_sheet.dart';
+import 'widgets/home_menu_sheet.dart';
 import 'widgets/link_sheet.dart';
 import 'widgets/page_sheet.dart';
 import 'widgets/reader_chip.dart';
+import 'widgets/shortcuts_editor.dart';
 import 'widgets/start_page.dart';
 import 'widgets/tab_web_view.dart';
 
@@ -115,6 +117,21 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
         _tabs.openTab();
       case PageAction.newPrivateTab:
         _tabs.openTab(isPrivate: true);
+      case PageAction.menu:
+        await _openHomeMenu();
+      case null:
+        break;
+    }
+  }
+
+  Future<void> _openHomeMenu() async {
+    final action = await showHomeMenu(context);
+    if (!mounted) return;
+    switch (action) {
+      case HomeMenuAction.newPrivateTab:
+        _tabs.openTab(isPrivate: true);
+      case HomeMenuAction.editShortcuts:
+        await showShortcutsEditor(context);
       case null:
         break;
     }
@@ -169,13 +186,22 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     if (tab == null) {
       return const Scaffold(body: SizedBox.shrink());
     }
+    final tabCount = tab.isPrivate
+        ? state.privateTabs.length
+        : state.normalTabs.length;
+    // The home page has its own search pill and menu at the top.
+    final showBar = !tab.isStartPage;
 
     final Widget page;
     if (tab.isStartPage) {
       page = StartPage(
         isPrivate: tab.isPrivate,
+        tabCount: tabCount,
         onSearchTap: () => _openAddress(tab),
         onSiteTap: (url) => _load(tab, url),
+        onTabsTap: () => _openTabSwitcher(tab),
+        onMenuTap: _openHomeMenu,
+        onEditShortcuts: () => showShortcutsEditor(context),
       );
     } else if (webViewsEnabled) {
       page = TabWebView(
@@ -215,26 +241,26 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
             ],
           ),
         ),
-        bottomNavigationBar: AnimatedSlide(
-          duration: Motion.short,
-          offset: _barVisible ? Offset.zero : const Offset(0, 1),
-          child: AnimatedSize(
-            duration: Motion.short,
-            child: SizedBox(
-              height: _barVisible ? null : 0,
-              child: BrowserBar(
-                tab: tab,
-                tabCount: tab.isPrivate
-                    ? state.privateTabs.length
-                    : state.normalTabs.length,
-                onBack: () => _goBack(tab),
-                onAddressTap: () => _openAddress(tab),
-                onTabsTap: () => _openTabSwitcher(tab),
-                onMenuTap: () => _openPageSheet(tab),
+        bottomNavigationBar: !showBar
+            ? null
+            : AnimatedSlide(
+                duration: Motion.short,
+                offset: _barVisible ? Offset.zero : const Offset(0, 1),
+                child: AnimatedSize(
+                  duration: Motion.short,
+                  child: SizedBox(
+                    height: _barVisible ? null : 0,
+                    child: BrowserBar(
+                      tab: tab,
+                      tabCount: tabCount,
+                      onBack: () => _goBack(tab),
+                      onAddressTap: () => _openAddress(tab),
+                      onTabsTap: () => _openTabSwitcher(tab),
+                      onMenuTap: () => _openPageSheet(tab),
+                    ),
+                  ),
+                ),
               ),
-            ),
-          ),
-        ),
       ),
     );
     // Private tabs get the plum theme end to end (bar, start page, sheets).
