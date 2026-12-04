@@ -15,11 +15,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:novelforge/app/app.dart';
 import 'package:novelforge/core/library/library_status.dart';
 import 'package:novelforge/core/settings/theme_setting.dart';
+import 'package:novelforge/data/repositories/ad_block_repository.dart';
 import 'package:novelforge/data/repositories/bookmark_repository.dart';
 import 'package:novelforge/data/repositories/history_repository.dart';
 import 'package:novelforge/data/repositories/library_repository.dart';
 import 'package:novelforge/data/repositories/shortcut_repository.dart';
 import 'package:novelforge/data/repositories/site_icon_repository.dart';
+import 'package:novelforge/engine_host/adblock/blocked_log.dart';
+import 'package:novelforge/engine_host/adblock/navigation_guard.dart';
+import 'package:novelforge/engine_host/adblock/resource_type.dart';
 import 'package:novelforge/engine_host/bridge/engine_message.dart';
 import 'package:novelforge/engine_host/bridge/engine_models.dart';
 import 'package:novelforge/engine_host/engine_results.dart';
@@ -214,6 +218,12 @@ void main() {
       ]) {
         await shortcuts.add(url: url, title: title);
       }
+      await container
+          .read(adBlockRepositoryProvider)
+          .saveContent(
+            'easylist',
+            content: '[Adblock Plus 2.0]\n||ads.example^\n',
+          );
       final library = container.read(libraryRepositoryProvider);
       for (final (name, host, status, cover) in [
         ('Ember Court', 'inkstone.example', LibraryStatus.reading, 1),
@@ -342,6 +352,82 @@ void main() {
     await tester.pumpAndSettle();
     await shot(tester, '4a_page_sheet_settings');
     Navigator.of(tester.element(find.text('Clear browsing history'))).pop();
+    await tester.pumpAndSettle();
+
+    final page = Uri.parse(
+      'https://www.webtoons.example/solo-leveling/episode-110',
+    );
+    final log = container.read(blockedLogProvider.notifier)
+      ..onPageStarted(first, page.toString());
+    for (final (url, type, rule) in [
+      (
+        'https://securepubads.g.doubleclick.example/tag/js/gpt.js',
+        ResourceType.script,
+        '||doubleclick.example^',
+      ),
+      (
+        'https://pagead2.adsyndication.example/pagead/js/ads.js',
+        ResourceType.script,
+        '||adsyndication.example^',
+      ),
+      (
+        'https://www.tagmanager.example/gtag/js?id=G-1',
+        ResourceType.script,
+        '||tagmanager.example^',
+      ),
+      (
+        'https://cdn.popnetwork.example/banner/300x250.gif',
+        ResourceType.image,
+        '||popnetwork.example^',
+      ),
+      (
+        'https://stats.tracker.example/collect?v=2',
+        ResourceType.xmlhttprequest,
+        '||tracker.example^\$third-party',
+      ),
+    ]) {
+      log.addRequest(
+        first,
+        BlockedRequest(url: Uri.parse(url), type: type, rule: rule),
+      );
+    }
+    log.addNavigation(
+      first,
+      BlockedNavigation(
+        from: page,
+        to: Uri.parse('https://win.prizes.example/claim'),
+        reason: NavigationBlockReason.noTap,
+        isPopup: false,
+      ),
+    );
+    await tester.tap(find.byTooltip('Page options'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Blocked on this page'),
+      120,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.ensureVisible(find.text('Blocked on this page'));
+    await tester.pumpAndSettle();
+    await shot(tester, '12a_page_sheet_ad_blocker');
+    await tester.tap(find.text('Blocked on this page'));
+    await tester.pumpAndSettle();
+    await shot(tester, '12_blocked_on_page');
+    Navigator.of(tester.element(find.text('Requests · 5'))).pop();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Page options'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Ad-blocker and redirects'),
+      120,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.ensureVisible(find.text('Ad-blocker and redirects'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ad-blocker and redirects'));
+    await tester.pumpAndSettle();
+    await shot(tester, '12b_ad_blocker_settings');
+    await tester.pageBack();
     await tester.pumpAndSettle();
 
     const chapterUrl = 'https://www.webtoons.example/solo-leveling/episode-110';

@@ -138,8 +138,10 @@ ChapterExtraction {
 | `history_entries` | url, title, visited_at (repeat visits within 30 min merge into one row) |
 | `bookmarks` | url, title, folder, created_at |
 | `site_rules` | domain, path_pattern?, container_selector, next_selector?, prev_selector?, mode_pref, version, created_at, updated_at |
-| `site_prefs` | host, auto_reader (null = follow the global switch; v3), reading_mode (`vertical`/`paged_ltr`/`paged_rtl`; v4). Later: adblock_enabled (M5) |
-| `app_settings` | key, value (auto reader mode, recently-read limit, reader background; v3) |
+| `site_prefs` | host, auto_reader (null = follow the global switch; v3), reading_mode (`vertical`/`paged_ltr`/`paged_rtl`; v4), ad_block (false = off on this site; v6) |
+| `filter_lists` | id (`easylist`/`easyprivacy`), enabled, content, updated_at, checked_at, etag, last_modified (v6) |
+| `redirect_rules` | from_host, to_host (sites), allow, created_at (v6) |
+| `app_settings` | key, value (auto reader mode, recently-read limit, reader background; v3; ad-blocker and redirect switches; v6) |
 | `reading_progress` | chapter_url (PK), host, title_name, chapter_label, page_index, page_count, updated_at (v4; drives resume and Recently read) |
 | `library_titles` | title_key (host + normalized name, unique), name, host, title_url?, cover_url?, cover_referer?, status (`reading`/`paused`/`plan`/`completed`), added_at, updated_at, last chapter url/label/number, last_read_at, last page index/count, next_chapter_url? (v5) |
 | `library_chapters` | title_id → library_titles (cascade), url, label, number?, position (newest first; the series page's chapter list; v5) |
@@ -159,10 +161,14 @@ Many sites reject image requests that don't look like they came from their own p
 
 ## Ad blocking
 
-- Lists: EasyList + EasyPrivacy, downloaded/updated at most weekly, compiled on-device to a domain hash set + generic cosmetic selectors.
-- Network blocking: expect to need a small native Kotlin matcher (`shouldInterceptRequest` with an in-memory domain set); a Dart round-trip per request is likely too slow for EasyList-sized lists. In M5, measure the `flutter_inappwebview` interception path first and keep it only if it meets the budget.
-- Never block the active chapter's image host or same-site XHR; the engine reports the chapter image hosts so they are allow-listed for that tab.
-- Per-site toggle and "blocked N requests" badge in the page sheet.
+Code: `engine_host/adblock/` (DECISIONS.md D19).
+- **Lists**: EasyList + EasyPrivacy, downloaded from easylist.to on first start and then checked weekly (`If-None-Match`/`If-Modified-Since`), stored as text in `filter_lists`, compiled with `Isolate.run` at start (about 0.5 s on a desktop for ~110k network rules and ~30k hiding rules).
+- **Matching** (`FilterSet`): plain `||host^` rules in a hash set, other host rules by host, the rest by their longest URL word; exceptions checked after a hit. About 25 µs per request. Options: types, `third-party`, `domain=`, `match-case`, `popup`, `document`, `generichide`/`elemhide`. Rules with `redirect`, `csp`, `removeparam` and similar are left out, as are regex rules and procedural or scriptlet hiding rules.
+- **Network blocking** uses `flutter_inappwebview`'s `shouldInterceptRequest` (on only while the ad-blocker is on). Android does not say what a request is for, so the type comes from `Accept` and the extension. Each request costs a platform-channel round trip; whether that fits the budget is still to be measured on a device. If it does not, the plan is a small native matcher.
+- **Never blocked**: main-frame pages, hosts the engine found this page's chapter images on, the site's own images and data requests, and images matched only by a generic (non-host) rule.
+- **Hiding**: generic plus site CSS (`display:none!important`, 40 selectors per rule so one bad selector drops only its group), injected at load start and again at load stop with a random style id.
+- **Redirects and new windows** (`navigation_guard.dart`): a page may not take the user to another site when the destination is on the lists, when it is a new window, or when it happens without a tap (server redirects are fine). The user's allow/block choices per site pair win.
+- Per-site switch (`site_prefs.ad_block`) and a per-tab log of what was blocked.
 
 ## Performance budgets (targets)
 

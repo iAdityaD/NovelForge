@@ -12,10 +12,14 @@ import '../../core/navigation/open_url_request.dart';
 import '../../core/navigation/reader_request.dart';
 import '../../core/navigation/routes.dart';
 import '../../core/url/address_input.dart';
+import '../../data/repositories/ad_block_repository.dart';
 import '../../data/repositories/browser_settings_repository.dart';
 import '../../data/repositories/history_repository.dart';
 import '../../data/repositories/library_repository.dart';
 import '../../data/repositories/reading_progress_repository.dart';
+import '../../engine_host/adblock/ad_blocker.dart';
+import '../../engine_host/adblock/blocked_log.dart';
+import '../../engine_host/adblock/site_domain.dart';
 import '../../engine_host/bridge/engine_models.dart';
 import '../../engine_host/engine_results.dart';
 import '../../engine_host/reader_offer.dart';
@@ -29,6 +33,7 @@ import 'state/site_data.dart';
 import 'state/tabs_controller.dart';
 import 'state/web_view_registry.dart';
 import 'state/web_views_enabled.dart';
+import 'widgets/blocked_sheet.dart';
 import 'widgets/browser_header.dart';
 import 'widgets/chapter_sheet.dart';
 import 'widgets/home_menu_sheet.dart';
@@ -75,6 +80,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await _tabs.restoreSession();
       _consumeOpenUrlRequest();
+      unawaited(_startAdBlocker());
     });
   }
 
@@ -172,6 +178,16 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
         _showEngineDetails(tab);
       case PageAction.recentReadLimit:
         await _setRecentReadLimit();
+      case PageAction.blockedList:
+        ref.read(blockedLogProvider.notifier).flush();
+        await showBlockedSheet(
+          context,
+          tabId: tab.id,
+          host: displayHost(tab.url),
+          onAllow: (navigation) => unawaited(_allowNavigation(tab, navigation)),
+        );
+      case PageAction.adBlockSettings:
+        await context.push(AppRoutes.adBlocker);
       case PageAction.clearRecentlyRead:
         await _clearRecentlyRead();
       case PageAction.clearHistory:
@@ -459,6 +475,61 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     _showSnack('Cache and site data cleared');
   }
 
+  /// Compiles the stored filter lists and fetches missing or old ones,
+  /// unless the user turned the ad-blocker off. Only real WebViews use it.
+  Future<void> _startAdBlocker() async {
+    if (!ref.read(webViewsEnabledProvider)) return;
+    final enabled = await ref
+        .read(browserSettingsRepositoryProvider)
+        .watchAdBlock()
+        .first;
+    if (!enabled || !mounted) return;
+    await ref.read(adBlockerProvider.notifier).start();
+  }
+
+  void _onNavigationBlocked(BrowserTab tab, BlockedNavigation navigation) {
+    if (!mounted) return;
+    final host = displayHost(navigation.to.toString());
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text(
+            navigation.isPopup
+                ? 'Blocked a new window to $host'
+                : 'Blocked a redirect to $host',
+          ),
+          action: SnackBarAction(
+            label: 'Allow',
+            onPressed: () => unawaited(_allowNavigation(tab, navigation)),
+          ),
+        ),
+      );
+  }
+
+  /// Remembers "allow" for this site pair and continues where the page
+  /// wanted to go.
+  Future<void> _allowNavigation(
+    BrowserTab tab,
+    BlockedNavigation navigation,
+  ) async {
+    await ref
+        .read(adBlockRepositoryProvider)
+        .setRedirectRule(
+          siteOf(navigation.from.host),
+          siteOf(navigation.to.host),
+          allow: true,
+        );
+    if (!mounted) return;
+    final url = navigation.to.toString();
+    if (navigation.isPopup) {
+      _tabs.openTab(url: url, isPrivate: tab.isPrivate);
+    } else {
+      _load(tab, url);
+    }
+  }
+
   void _showSnack(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -587,6 +658,8 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
         tab: tab,
         onLinkLongPress: (url) => _onLinkLongPress(tab, url),
         onScrollDelta: _onScrollDelta,
+        onNavigationBlocked: (navigation) =>
+            _onNavigationBlocked(tab, navigation),
       );
     } else {
       page = Center(child: Text(tab.url));

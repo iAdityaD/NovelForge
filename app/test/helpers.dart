@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/misc.dart';
 import 'package:novelforge/core/images/page_image_fetcher.dart';
 import 'package:novelforge/data/db/app_database.dart';
 import 'package:novelforge/data/db/database_provider.dart';
+import 'package:novelforge/engine_host/adblock/filter_download.dart';
 import 'package:novelforge/features/browser/state/web_views_enabled.dart';
 
 /// In-memory database whose streams close synchronously, so widget tests
@@ -17,6 +18,7 @@ AppDatabase createTestDatabase() => AppDatabase(
 List<Override> testOverrides({
   AppDatabase? database,
   PageImageFetcher? fetcher,
+  FilterDownloader? filterDownloader,
 }) => [
   appDatabaseProvider.overrideWith((ref) {
     final db = database ?? createTestDatabase();
@@ -28,5 +30,10 @@ List<Override> testOverrides({
     fetcher ??
         (url, {required referer, userAgent}) async =>
             throw const PageImageException('No network in tests'),
+  ),
+  filterDownloaderProvider.overrideWithValue(
+    filterDownloader ??
+        (url, {etag, lastModified}) async =>
+            throw const FilterDownloadException('No network in tests'),
   ),
 ];

@@ -34,8 +34,9 @@ Browser (root)
 │   │   (rows: site icon, title, domain, ↖ arrow fills the field)   [M4.5: Library]
 │   ├── Reader chip (auto reader mode on) or reader toggle → Chapter sheet → Reader (M4)
 │   ├── Page menu: reload/share/bookmark/copy · show reader mode · open tabs ·
-│   │   open in external browser · desktop site · On <site>: auto reader mode ·
-│   │   Browser: auto reader mode, ad-blocker [M5], redirects [M5] ·
+│   │   open in external browser · desktop site · On <site>: auto reader mode,
+│   │   ad-blocker, blocked on this page · Browser: auto reader mode,
+│   │   ad-blocker and redirects (settings screen) ·
 │   │   new tab · new private tab · Menu · Clear history · Clear cache and site data
 │   └── Title sheet (M4.5): cover, last read, status, Chapters, Continue
 ├── Tab switcher (full screen grid; normal / private sections)
@@ -64,8 +65,14 @@ The site icons on shortcuts are the favicons the WebView already loaded while br
 
 ### Page menu (⋮)
 - Draggable sheet: site header, quick row (Reload/Stop · Share · Bookmark · Copy link), then Show reader mode (with "24 pages found"), Open tabs (count), Open in external browser, Desktop site.
-- Sections: *On <site>* (auto reader mode; ad-blocker in M5) · *Browser* (auto reader mode; ad-blocker and blocked links, redirect allow/block list: M5) · *More* (new tab, new private tab, Menu) · *Clear* (browsing history with Undo; cache and site data after a confirm dialog).
+- Sections: *On <site>* (auto reader mode; ad-blocker switch, which reloads the page; "Blocked on this page" with a count) · *Browser* (auto reader mode; recently read limit; "Ad-blocker and redirects" opens its screen) · *More* (new tab, new private tab, Menu) · *Clear* (browsing history with Undo; cache and site data after a confirm dialog).
 - Switches apply in place; other rows close the sheet.
+
+### Ad-blocker (M5)
+- **Blocked on this page** (bottom sheet): redirects and new windows first, each with its reason and an *Allow* button; then requests, newest first (host, type, path; long-press copies the URL). Clears when the page changes.
+- **Blocked redirect**: a snackbar "Blocked a redirect to x" / "Blocked a new window to x" with *Allow*, which remembers the site pair and continues there.
+- **Ad-blocker screen**: switches for blocking ads and trackers and for stopping redirects; the filter lists (EasyList, EasyPrivacy) with when each was updated and "Update lists now"; the sites where the user turned it off, each with ✕ to turn it back on; a row to the redirects screen.
+- **Redirects screen**: allowed and blocked site pairs; each row's menu can switch it or forget it.
 
 ### Element picker ("Fix this page")
 - Step header: 1 Content → 2 Next (optional) → 3 Previous (optional) → Save.

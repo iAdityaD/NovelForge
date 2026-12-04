@@ -103,6 +103,7 @@ Each milestone ends with a working, installable APK.
 - List of blocked links and requests for the current page; allowed/blocked redirect and popup list
 - "Report an issue" opens the Fix this page flow
 - Element-picker flow to create/edit/delete site rules; correction log
+- Status: ad-blocker, blocked list and redirect allow/block built (D19); element picker, site rules and "Report an issue" are next.
 - **Done when:** a site that heuristics fail on can be fixed in under 30 seconds by the user and stays fixed.
 
 ### M6 — Polish
