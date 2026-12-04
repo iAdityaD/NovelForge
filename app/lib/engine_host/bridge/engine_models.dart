@@ -95,6 +95,28 @@ abstract class ChapterExtraction with _$ChapterExtraction {
   int get uncertainCount => pages.where((page) => page.uncertain).length;
 }
 
+/// A chapter link on a title page.
+@freezed
+abstract class TitleChapterLink with _$TitleChapterLink {
+  const factory TitleChapterLink({
+    required String url,
+    required String label,
+    double? number,
+  }) = _TitleChapterLink;
+}
+
+/// What a title (series) page says about the series (protocol v3).
+@freezed
+abstract class TitleInfo with _$TitleInfo {
+  const factory TitleInfo({
+    required String name,
+    String? coverUrl,
+
+    /// Newest first.
+    @Default(<TitleChapterLink>[]) List<TitleChapterLink> chapters,
+  }) = _TitleInfo;
+}
+
 @freezed
 abstract class PageAnalysis with _$PageAnalysis {
   const factory PageAnalysis({
@@ -105,6 +127,9 @@ abstract class PageAnalysis with _$PageAnalysis {
     @Default(<String>[]) List<String> signals,
     ChapterExtraction? extraction,
     int? textParagraphs,
+
+    /// Only on title pages.
+    TitleInfo? title,
     @Default(0) double timingMs,
   }) = _PageAnalysis;
 

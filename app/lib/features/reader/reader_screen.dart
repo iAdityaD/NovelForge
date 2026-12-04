@@ -4,17 +4,18 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/images/chapter_page_image.dart';
+import '../../core/images/page_image_fetcher.dart';
 import '../../core/navigation/open_url_request.dart';
 import '../../core/navigation/reader_request.dart';
 import '../../data/repositories/browser_settings_repository.dart';
+import '../../data/repositories/library_repository.dart';
 import '../../data/repositories/reading_progress_repository.dart';
 import '../../engine_host/bridge/engine_models.dart';
 import '../../engine_host/engine_results.dart';
 import '../../ui/components/empty_state.dart';
 import '../../ui/theme/app_theme.dart';
 import '../../ui/theme/tokens.dart';
-import 'images/chapter_page_image.dart';
-import 'images/page_image_fetcher.dart';
 import 'state/reader_chapter.dart';
 import 'state/reading_mode.dart';
 import 'state/vertical_layout.dart';
@@ -61,11 +62,13 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
 
   // Kept from initState: dispose saves progress and can't use ref.
   late final ReadingProgressRepository _progress;
+  late final LibraryRepository _library;
 
   @override
   void initState() {
     super.initState();
     _progress = ref.read(readingProgressRepositoryProvider);
+    _library = ref.read(libraryRepositoryProvider);
     _scroll.addListener(_onVerticalScroll);
     unawaited(
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
@@ -216,14 +219,46 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     _saveTimer?.cancel();
     final chapter = _chapter;
     if (chapter == null || widget.request.isPrivate) return;
+    final pageIndex = _page.clamp(0, chapter.pages.length - 1);
     unawaited(
       _progress.save(
         chapterUrl: chapter.url,
         host: chapter.host,
-        pageIndex: _page.clamp(0, chapter.pages.length - 1),
+        pageIndex: pageIndex,
         pageCount: chapter.pages.length,
         titleName: chapter.titleName,
         chapterLabel: chapter.chapterLabel,
+      ),
+    );
+    unawaited(_library.recordReading(_readingOf(chapter, pageIndex)));
+  }
+
+  ChapterReading _readingOf(ReaderChapter chapter, int pageIndex) => (
+    host: chapter.host,
+    titleName: chapter.titleName,
+    chapterUrl: chapter.url,
+    chapterLabel: chapter.chapterLabel,
+    chapterNumber: chapter.chapterNumber,
+    pageIndex: pageIndex,
+    pageCount: chapter.pages.length,
+    nextUrl: chapter.nextUrl,
+    titleUrl: chapter.chapterListUrl,
+  );
+
+  Future<void> _addToLibrary(ReaderChapter chapter) async {
+    await _library.add(
+      name: chapter.titleName,
+      host: chapter.host,
+      titleUrl: chapter.chapterListUrl,
+    );
+    await _library.recordReading(
+      _readingOf(chapter, _page.clamp(0, chapter.pages.length - 1)),
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Added ${chapter.titleName} to Reading'),
+        behavior: SnackBarBehavior.floating,
       ),
     );
   }
@@ -503,6 +538,20 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                           page: _page,
                           pageCount: _pageCount,
                           onClose: _openOriginal,
+                          inLibrary:
+                              chapter.titleName.isEmpty ||
+                                  widget.request.isPrivate
+                              ? null
+                              : ref
+                                        .watch(
+                                          libraryEntryProvider((
+                                            host: chapter.host,
+                                            name: chapter.titleName,
+                                          )),
+                                        )
+                                        .value !=
+                                    null,
+                          onAddToLibrary: () => _addToLibrary(chapter),
                           onSettings: () => _openSettings(background),
                           onSeek: _jumpTo,
                           onNext: chapter.nextUrl == null
@@ -536,6 +585,8 @@ class _ReaderControls extends StatelessWidget {
     required this.page,
     required this.pageCount,
     required this.onClose,
+    required this.inLibrary,
+    required this.onAddToLibrary,
     required this.onSettings,
     required this.onSeek,
     required this.onNext,
@@ -548,6 +599,10 @@ class _ReaderControls extends StatelessWidget {
   final int page;
   final int pageCount;
   final VoidCallback onClose;
+
+  /// Null when the title is unknown (or in private tabs).
+  final bool? inLibrary;
+  final VoidCallback onAddToLibrary;
   final VoidCallback onSettings;
   final ValueChanged<int> onSeek;
   final VoidCallback? onNext;
@@ -611,6 +666,19 @@ class _ReaderControls extends StatelessWidget {
                             ],
                           ),
                         ),
+                        if (inLibrary != null)
+                          IconButton(
+                            tooltip: inLibrary!
+                                ? 'In your library'
+                                : 'Add to library',
+                            onPressed: inLibrary! ? null : onAddToLibrary,
+                            icon: Icon(
+                              inLibrary!
+                                  ? Icons.library_add_check_rounded
+                                  : Icons.library_add_outlined,
+                              color: inLibrary! ? colors.primary : null,
+                            ),
+                          ),
                         IconButton(
                           tooltip: 'Reader settings',
                           onPressed: onSettings,

@@ -32,4 +32,17 @@ void main() {
     expect(parsed, isA<ExtractionUpdated>());
     expect((parsed! as ExtractionUpdated).extraction.pages, isNotEmpty);
   });
+
+  test('title page sample validates with name, cover and chapters', () {
+    final parsed = parseEngineMessage(
+      load('title_analyzed.json'),
+      expectedNonce: nonce,
+    );
+    final analysis = (parsed! as PageAnalyzed).analysis;
+    expect(analysis.kind, PageKind.titleDetails);
+    expect(analysis.title!.name, 'Moon River');
+    expect(analysis.title!.coverUrl, endsWith('moon-river.webp'));
+    expect(analysis.title!.chapters, hasLength(12));
+    expect(analysis.title!.chapters.first.number, 12);
+  });
 }

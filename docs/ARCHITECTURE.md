@@ -104,10 +104,10 @@ The built `dist/engine.js` is copied into `app/assets/engine/engine.js` by a bui
 - Injection: the app's user script sets `window.__NF_CONFIG__ = { tabNonce }` immediately followed by the bundle. At boot the engine reads and **deletes** that global, captures `flutter_inappwebview.callHandler` before any page script runs, and keeps both the nonce and the handler only in a closure. A page that later replaces `callHandler` cannot intercept engine messages.
 - The app → engine API is a function on a random global name (`apiName`, passed in the config) that is non-enumerable and non-writable, and every call must carry the nonce. A page script that finds the function still cannot use it.
 - Payloads have size limits (e.g. max 2,000 image entries, max string lengths) and are validated in Dart before use.
-- App → engine only through `evaluateJavascript` calling `window[apiName](tabNonce, command)`. Commands in protocol v2: `analyze`, `devOverlayOn`, `devOverlayOff`. Later milestones add `setRules`, `startPicker` and `scrollLoad`.
+- App → engine only through `evaluateJavascript` calling `window[apiName](tabNonce, command)`. Commands in protocol v3 (unchanged since v2): `analyze`, `devOverlayOn`, `devOverlayOff`. Later milestones add `setRules`, `startPicker` and `scrollLoad`.
 - Contract samples: `engine/contract/*.json` are real engine messages written by an engine test and parsed by an app test, so both sides are checked against the same example.
 
-Message types (protocol v2):
+Message types (protocol v3; v3 adds `title` to `PAGE_ANALYZED` on series pages):
 
 | Type | Direction | Purpose |
 |---|---|---|
@@ -120,7 +120,8 @@ Message types (protocol v2):
 ## Normalized models
 
 ```text
-PageAnalysis { url, canonicalUrl?, kind, confidence: {kind: score}, signals[], extraction? }
+PageAnalysis { url, canonicalUrl?, kind, confidence: {kind: score}, signals[], extraction?, title? }
+TitleInfo { name, coverUrl?, chapters: [{ url, label, number? }] }   // series pages; newest first, ≤ 2,000
 ChapterExtraction {
   titleName?, chapterLabel?, chapterNumber?, readingDirectionHint?,
   pages: [{ index, url, srcset?, width?, height?, sourceSelector }],
@@ -140,12 +141,14 @@ ChapterExtraction {
 | `site_prefs` | host, auto_reader (null = follow the global switch; v3), reading_mode (`vertical`/`paged_ltr`/`paged_rtl`; v4). Later: adblock_enabled (M5) |
 | `app_settings` | key, value (auto reader mode, recently-read limit, reader background; v3) |
 | `reading_progress` | chapter_url (PK), host, title_name, chapter_label, page_index, page_count, updated_at (v4; drives resume and Recently read) |
+| `library_titles` | title_key (host + normalized name, unique), name, host, title_url?, cover_url?, cover_referer?, status (`reading`/`paused`/`plan`/`completed`), added_at, updated_at, last chapter url/label/number, last_read_at, last page index/count, next_chapter_url? (v5) |
+| `library_chapters` | title_id → library_titles (cascade), url, label, number?, position (newest first; the series page's chapter list; v5) |
 | `corrections` | url, domain, engine_version, engine_output_json, user_fix_json, created_at |
 | `shortcuts` | url (unique; tools use `novelforge:`), title, position, created_at |
 | `site_icons` | host, png (≤ 64 KB, from the WebView's favicon callback), updated_at |
 | `session_tabs` | id, url, title, position, desktop_mode, is_active (restore session; private tabs are never stored) |
 
-The canonical title / source entry / library entry model from the original spec arrives with the library in v2. `reading_progress` is keyed by canonical chapter URL so it can be migrated later.
+The basic library (M4.5, D18) has one source per title. The canonical title / source entry model from the original spec arrives in v2. `reading_progress` is keyed by canonical chapter URL so it can be migrated later.
 
 ## Image loading in the reader
 

@@ -1,10 +1,10 @@
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/misc.dart';
+import 'package:novelforge/core/images/page_image_fetcher.dart';
 import 'package:novelforge/data/db/app_database.dart';
 import 'package:novelforge/data/db/database_provider.dart';
 import 'package:novelforge/features/browser/state/web_views_enabled.dart';
-import 'package:novelforge/features/reader/images/page_image_fetcher.dart';
 
 /// In-memory database whose streams close synchronously, so widget tests
 /// don't end with pending timers.

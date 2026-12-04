@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:novelforge/core/images/page_image_fetcher.dart';
 import 'package:novelforge/engine_host/bridge/engine_models.dart';
-import 'package:novelforge/features/reader/images/page_image_fetcher.dart';
 import 'package:novelforge/features/reader/state/reader_chapter.dart';
 import 'package:novelforge/features/reader/state/vertical_layout.dart';
 

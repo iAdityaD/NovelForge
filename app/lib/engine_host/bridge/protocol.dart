@@ -4,7 +4,7 @@
 /// with it and bump [protocolVersion] in both places together.
 library;
 
-const int protocolVersion = 2;
+const int protocolVersion = 3;
 
 /// Name of the JavaScript handler the engine posts to.
 const String engineHandlerName = 'nf';
@@ -20,6 +20,7 @@ abstract final class EngineLimits {
   static const int maxNonceLength = 128;
   static const int maxSignals = 64;
   static const int maxApiNameLength = 64;
+  static const int maxChapters = 2000;
 }
 
 /// Message types the engine can send.

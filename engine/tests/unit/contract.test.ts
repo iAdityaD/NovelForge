@@ -59,4 +59,10 @@ describe('bridge contract samples', () => {
       }),
     );
   });
+
+  it('PAGE_ANALYZED for a title page', () => {
+    const analysis = analyse('title-details-sidebar');
+    expect(analysis.title).toBeDefined();
+    check('title_analyzed.json', createMessage('PAGE_ANALYZED', nonce, toPageAnalyzedPayload(analysis, 1)));
+  });
 });

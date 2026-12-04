@@ -101,6 +101,48 @@ class ReadingProgress extends Table {
   Set<Column<Object>> get primaryKey => {chapterUrl};
 }
 
+/// A series the user added to the library (M4.5). One source each: the
+/// site it was read on. Identified by [titleKey] (host + name).
+@DataClassName('LibraryTitle')
+class LibraryTitles extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get titleKey => text().unique()();
+  TextColumn get name => text()();
+  TextColumn get host => text()();
+
+  /// The series page, once known (from a title page or a chapter's
+  /// "all chapters" link).
+  TextColumn get titleUrl => text().nullable()();
+  TextColumn get coverUrl => text().nullable()();
+
+  /// Page the cover was seen on; sent as Referer when loading it.
+  TextColumn get coverReferer => text().nullable()();
+  TextColumn get status => text().withDefault(const Constant('reading'))();
+  DateTimeColumn get addedAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  TextColumn get lastChapterUrl => text().nullable()();
+  TextColumn get lastChapterLabel => text().withDefault(const Constant(''))();
+  RealColumn get lastChapterNumber => real().nullable()();
+  DateTimeColumn get lastReadAt => dateTime().nullable()();
+  IntColumn get lastPageIndex => integer().withDefault(const Constant(0))();
+  IntColumn get lastPageCount => integer().withDefault(const Constant(0))();
+  TextColumn get nextChapterUrl => text().nullable()();
+}
+
+/// Chapters listed on a library title's series page, newest first.
+@DataClassName('LibraryChapter')
+class LibraryChapters extends Table {
+  IntColumn get titleId =>
+      integer().references(LibraryTitles, #id, onDelete: KeyAction.cascade)();
+  TextColumn get url => text()();
+  TextColumn get label => text()();
+  RealColumn get number => real().nullable()();
+  IntColumn get position => integer()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {titleId, url};
+}
+
 @DriftDatabase(
   tables: [
     HistoryEntries,
@@ -111,6 +153,8 @@ class ReadingProgress extends Table {
     SitePrefs,
     AppSettings,
     ReadingProgress,
+    LibraryTitles,
+    LibraryChapters,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -120,7 +164,7 @@ class AppDatabase extends _$AppDatabase {
   factory AppDatabase.open() => AppDatabase(driftDatabase(name: 'novelforge'));
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -154,6 +198,13 @@ class AppDatabase extends _$AppDatabase {
           'ON reading_progress (updated_at)',
         );
       }
+      if (from < 5) {
+        await migrator.createTable(libraryTitles);
+        await migrator.createTable(libraryChapters);
+      }
+    },
+    beforeOpen: (details) async {
+      await customStatement('PRAGMA foreign_keys = ON');
     },
   );
 }

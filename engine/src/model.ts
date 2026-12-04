@@ -64,6 +64,20 @@ export interface TextExtraction {
   readonly paragraphCount: number;
 }
 
+export interface TitleChapter {
+  readonly url: string;
+  readonly label: string;
+  readonly number?: number;
+}
+
+/** What a title (series) page says about the series, for the library. */
+export interface TitleInfo {
+  readonly name: string;
+  readonly coverUrl?: string;
+  /** Newest first. */
+  readonly chapters: readonly TitleChapter[];
+}
+
 export interface PageAnalysis {
   readonly url: string;
   readonly kind: PageKind;
@@ -71,5 +85,7 @@ export interface PageAnalysis {
   readonly signals: readonly string[];
   readonly extraction?: ChapterExtraction;
   readonly text?: TextExtraction;
+  /** Only on title pages. */
+  readonly title?: TitleInfo;
   readonly timingMs: number;
 }

@@ -7,6 +7,7 @@ import { parseChapterNumber } from './extract/meta/chapter_number';
 import { readMetadata } from './extract/meta/metadata';
 import { findNavigation } from './extract/nav/navigation';
 import { extractText, findMainTextBlock, statsOf } from './extract/text/text_extraction';
+import { extractTitleInfo } from './extract/title/title_info';
 import { withoutQuery } from './util/url';
 
 const URL_CHAPTER = /(?:chapter|chap|[/_-]ch[-_.]?\d|episode|[/_-]ep[-_.]?\d|\/read\/|viewer|\/c\d+)/i;
@@ -76,6 +77,7 @@ export function analyzePage(document: Document, pageUrl: string, now: () => numb
     };
   }
   const text = kind === 'chapter_text' ? extractText(document) : null;
+  const title = kind === 'title_details' ? extractTitleInfo(document, pageUrl, metadata.titleName) : undefined;
 
   return {
     url: pageUrl,
@@ -84,6 +86,7 @@ export function analyzePage(document: Document, pageUrl: string, now: () => numb
     signals: describeSignals(features),
     ...(extraction ? { extraction } : {}),
     ...(text ? { text } : {}),
+    ...(title ? { title } : {}),
     timingMs: Math.round((now() - started) * 10) / 10,
   };
 }

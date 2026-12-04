@@ -64,6 +64,12 @@ class ReadingProgressRepository {
     });
   }
 
+  /// Progress for every chapter read on [host], by chapter URL.
+  Stream<Map<String, ReadingProgressEntry>> watchHost(String host) =>
+      (_db.select(_db.readingProgress)..where((row) => row.host.equals(host)))
+          .watch()
+          .map((rows) => {for (final row in rows) row.chapterUrl: row});
+
   /// Deletes every entry and returns them, for Undo.
   Future<List<ReadingProgressEntry>> clear() => _db.transaction(() async {
     final all = await _db.select(_db.readingProgress).get();
@@ -94,3 +100,10 @@ final recentlyReadProvider =
           .watch(readingProgressRepositoryProvider)
           .watchRecent(limit: limit);
     });
+
+/// Reading progress on one site, by chapter URL (for chapter states).
+final hostProgressProvider = StreamProvider.autoDispose
+    .family<Map<String, ReadingProgressEntry>, String>(
+      (ref, host) =>
+          ref.watch(readingProgressRepositoryProvider).watchHost(host),
+    );

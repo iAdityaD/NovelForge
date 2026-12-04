@@ -85,3 +85,10 @@ Sunny asked for the reference app's top header ("when a popup or redirect ad com
 - **Progress** (`reading_progress`, schema v4) is saved per chapter URL after 0.8 s on a page and when leaving; private tabs write nothing (and don't remember the reading mode). "Recently read" shows one row per title.
 - **Not verified on a device yet:** whether Android throttles the hidden WebView while the reader covers it (the engine's re-analysis of the next chapter depends on it), and image loading against real CDNs.
 
+
+## D18 — Basic library (M4.5, 2026-12-04)
+- **One entry per site and title**, keyed by host (without `www.`) plus the lowercased name with punctuation folded. Two sites with the same series are two entries; merging sources is v2.
+- **Only titles the user added are tracked.** The reader writes reading progress for everything (as in M4), but the library row updates only for added titles. A title added after reading picks up the latest saved progress, and reading a "Plan to read" title moves it to Reading.
+- **Chapter lists come from the series page the user opens**, through the engine's new `title` payload (protocol v3). Opening an added title's series page in a normal tab refreshes its cover and chapters. Nothing is fetched in the background (rule 10); update checks are v2.
+- **The library feature is reached through `LibraryHooks`**, a provider in `core/navigation` that `app.dart` overrides, so `features/browser` shows shelves and the title sheet without importing `features/library` (rule 6). The reader image loader moved to `core/images` so covers reuse it.
+- **Covers** load like reader pages: natively, with the series page as Referer. There is no disk cache yet.

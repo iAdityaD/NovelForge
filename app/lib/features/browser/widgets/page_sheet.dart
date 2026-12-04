@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/url/address_input.dart';
 import '../../../data/repositories/bookmark_repository.dart';
 import '../../../data/repositories/browser_settings_repository.dart';
+import '../../../data/repositories/library_repository.dart';
 import '../../../ui/components/section_header.dart';
 import '../../../ui/components/sheet_header.dart';
 import '../../../ui/components/soon_row.dart';
@@ -27,6 +28,8 @@ enum PageAction {
   newPrivateTab,
   menu,
   engineDetails,
+  addToLibrary,
+  openInLibrary,
   recentReadLimit,
   clearHistory,
   clearRecentlyRead,
@@ -42,6 +45,7 @@ Future<PageAction?> showPageSheet(
   required int tabCount,
   required String? readerSummary,
   required ValueChanged<bool> onDesktopModeChanged,
+  String? libraryName,
 }) {
   return showModalBottomSheet<PageAction>(
     context: context,
@@ -56,6 +60,7 @@ Future<PageAction?> showPageSheet(
         tab: tab,
         tabCount: tabCount,
         readerSummary: readerSummary,
+        libraryName: libraryName,
         scrollController: scrollController,
         onDesktopModeChanged: onDesktopModeChanged,
       ),
@@ -68,6 +73,7 @@ class _PageSheet extends ConsumerWidget {
     required this.tab,
     required this.tabCount,
     required this.readerSummary,
+    required this.libraryName,
     required this.scrollController,
     required this.onDesktopModeChanged,
   });
@@ -77,6 +83,9 @@ class _PageSheet extends ConsumerWidget {
 
   /// "24 pages found", or null when the engine found nothing to read.
   final String? readerSummary;
+
+  /// Series of this page, when the engine knows it.
+  final String? libraryName;
   final ScrollController scrollController;
   final ValueChanged<bool> onDesktopModeChanged;
 
@@ -159,6 +168,33 @@ class _PageSheet extends ConsumerWidget {
                   icon: const Icon(Icons.info_outline_rounded),
                 ),
         ),
+        if (libraryName != null && libraryName!.isNotEmpty)
+          Builder(
+            builder: (context) {
+              final inLibrary =
+                  ref
+                      .watch(
+                        libraryEntryProvider((host: host, name: libraryName!)),
+                      )
+                      .value !=
+                  null;
+              return ListTile(
+                leading: TintedIcon(
+                  inLibrary
+                      ? Icons.library_add_check_rounded
+                      : Icons.library_add_outlined,
+                  tint: IconTint.tertiary,
+                ),
+                title: Text(inLibrary ? 'In your library' : 'Add to library'),
+                subtitle: Text(libraryName!),
+                onTap: () => pop(
+                  inLibrary
+                      ? PageAction.openInLibrary
+                      : PageAction.addToLibrary,
+                ),
+              );
+            },
+          ),
         ListTile(
           leading: const TintedIcon(Icons.tab_rounded, tint: IconTint.neutral),
           title: const Text('Open tabs'),

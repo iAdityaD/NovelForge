@@ -5,7 +5,7 @@
  * mirror in app/lib/engine_host/bridge/ and bump PROTOCOL_VERSION in both.
  */
 
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 
 /** Name of the flutter_inappwebview JavaScript handler the engine posts to. */
 export const HANDLER_NAME = 'nf';
@@ -21,6 +21,7 @@ export const LIMITS = {
   maxNonceLength: 128,
   maxSignals: 64,
   maxApiNameLength: 64,
+  maxChapters: 2000,
 } as const;
 
 export type MessageType =
@@ -100,6 +101,19 @@ export interface WireExtraction {
   readonly unsupportedReason?: 'canvas';
 }
 
+export interface WireTitleChapter {
+  readonly url: string;
+  readonly label: string;
+  readonly number?: number;
+}
+
+/** Title (series) page details, newest chapter first (protocol v3). */
+export interface WireTitle {
+  readonly name: string;
+  readonly coverUrl?: string;
+  readonly chapters: readonly WireTitleChapter[];
+}
+
 export interface PageAnalyzedPayload {
   readonly url: string;
   /** Increases with every analysis message on this page. */
@@ -109,6 +123,7 @@ export interface PageAnalyzedPayload {
   readonly signals: readonly string[];
   readonly extraction?: WireExtraction;
   readonly textParagraphs?: number;
+  readonly title?: WireTitle;
   readonly timingMs: number;
 }
 

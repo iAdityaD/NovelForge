@@ -1,12 +1,13 @@
 /** Turns analyses into bridge payloads within the protocol limits. */
 
-import type { ChapterExtraction, NavLink, PageAnalysis } from '../model';
+import type { ChapterExtraction, NavLink, PageAnalysis, TitleInfo } from '../model';
 import {
   clampString,
   LIMITS,
   type PageAnalyzedPayload,
   type WireExtraction,
   type WireNavLink,
+  type WireTitle,
 } from '../protocol';
 
 function fitsUrl(url: string): boolean {
@@ -48,6 +49,22 @@ export function toWireExtraction(extraction: ChapterExtraction): WireExtraction 
   };
 }
 
+export function toWireTitle(title: TitleInfo): WireTitle {
+  const cover = title.coverUrl !== undefined && fitsUrl(title.coverUrl) ? title.coverUrl : undefined;
+  return {
+    name: clampString(title.name),
+    ...(cover ? { coverUrl: cover } : {}),
+    chapters: title.chapters
+      .filter((chapter) => fitsUrl(chapter.url))
+      .slice(0, LIMITS.maxChapters)
+      .map((chapter) => ({
+        url: chapter.url,
+        label: clampString(chapter.label),
+        ...(chapter.number !== undefined ? { number: chapter.number } : {}),
+      })),
+  };
+}
+
 export function toPageAnalyzedPayload(analysis: PageAnalysis, seq: number): PageAnalyzedPayload {
   return {
     url: clampString(analysis.url, LIMITS.maxUrlLength),
@@ -57,6 +74,7 @@ export function toPageAnalyzedPayload(analysis: PageAnalysis, seq: number): Page
     signals: analysis.signals.slice(0, LIMITS.maxSignals).map((signal) => clampString(signal)),
     ...(analysis.extraction ? { extraction: toWireExtraction(analysis.extraction) } : {}),
     ...(analysis.text ? { textParagraphs: analysis.text.paragraphCount } : {}),
+    ...(analysis.title ? { title: toWireTitle(analysis.title) } : {}),
     timingMs: analysis.timingMs,
   };
 }
@@ -81,6 +99,9 @@ export function fingerprintOf(analysis: PageAnalysis): string {
     );
   }
   if (analysis.text) parts.push(String(analysis.text.paragraphCount));
+  if (analysis.title) {
+    parts.push(analysis.title.name, analysis.title.coverUrl ?? '', String(analysis.title.chapters.length));
+  }
   return parts.join('\u0000');
 }
 

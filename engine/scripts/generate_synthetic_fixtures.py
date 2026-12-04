@@ -378,7 +378,47 @@ def _():
     body = f"""{chrome_top()}<main><div class="info"><img src="{CDN}/covers/hero.jpg" width="300" height="420" alt="Hero Academy cover">
 <h1>Hero Academy</h1><p>A boy with no powers enrolls in the academy for heroes.</p></div>
 <ul class="chapter-list">{chapters}</ul></main>{chrome_bottom()}"""
-    return doc("Hero Academy - Read Manga Online - MangaSite", body), {"url": f"{SITE}/manga/hero", "kind": "title_details"}
+    return doc("Hero Academy - Read Manga Online - MangaSite", body), {
+        "url": f"{SITE}/manga/hero",
+        "kind": "title_details",
+        "title": {
+            "name": "Hero Academy",
+            "coverUrl": f"{CDN}/covers/hero.jpg",
+            "chapterCount": 40,
+            "newestChapter": f"{SITE}/manga/hero/chapter-40",
+        },
+    }
+
+
+@fixture(
+    "title-details-sidebar",
+    "A series page with relative chapter links, read-first/latest buttons that repeat chapters, "
+    "a lazy cover, a sidebar of other series' covers and a link to another site.",
+)
+def _():
+    chapters = "\n".join(
+        f'<li class="wp-manga-chapter"><a href="/series/moon-river/ch-{n}/">Ch. {n} - The tide</a></li>' for n in range(12, 0, -1)
+    )
+    sidebar = "\n".join(
+        f'<div class="popular"><a href="{SITE}/series/other-{i}/"><img src="{CDN}/covers/other-{i}.jpg" width="200" height="290" alt="Other {i}"></a></div>'
+        for i in range(1, 6)
+    )
+    body = f"""{chrome_top()}<main><div class="summary_image"><img class="img-responsive" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" data-src="{CDN}/covers/moon-river.webp" width="193" height="278" alt="Moon River"></div>
+<div class="post-title"><h1>Moon River</h1></div>
+<div class="buttons"><a href="/series/moon-river/ch-1/">Read first</a> <a href="/series/moon-river/ch-12/">Read last</a></div>
+<a href="https://otherreader.test/series/moon-river/chapter-13">Chapter 13 on another site</a>
+<ul class="main version-chap">{chapters}</ul>
+<aside>{sidebar}</aside></main>{chrome_bottom()}"""
+    return doc("Moon River - MangaSite", body), {
+        "url": f"{SITE}/series/moon-river/",
+        "kind": "title_details",
+        "title": {
+            "name": "Moon River",
+            "coverUrl": f"{CDN}/covers/moon-river.webp",
+            "chapterCount": 12,
+            "newestChapter": f"{SITE}/series/moon-river/ch-12/",
+        },
+    }
 
 
 @fixture("listing", "A latest-updates grid of many titles with thumbnails.")
