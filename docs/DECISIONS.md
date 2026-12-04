@@ -121,3 +121,9 @@ Sunny asked for the reference app's top header ("when a popup or redirect ad com
 - "Recently read" now also counts chapters of a named series opened in a normal tab without the reader (engine confidence ≥ 0.8). This stores a page-0 position only if none exists; a position saved by the reader is kept and only its time moves. Entries without a series name are never listed.
 - Text (novel) chapters are not tracked yet: the engine does not name their series. To do with the novel reader.
 
+## D23 — One release signing key (2026-12-04)
+- CI used to sign release APKs with each runner's throwaway debug key, so every new APK needed an uninstall (and lost data). Release builds are now signed with one RSA-4096 key (alias `novelforge`, PKCS12, valid ~27 years), read by Gradle from `android/key.properties`, which CI writes from two repository secrets: `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`. Without them (forks, local builds) release builds fall back to the debug key, with a CI warning.
+- The keystore and password are backed up in the project's files (`signing/`); losing them means users must uninstall to update. The key and password never go in the repository.
+- CI passes `--build-number=<run number>` so each APK has a higher version code than the last.
+- Installing the first key-signed APK still needs one uninstall of debug-signed builds.
+
