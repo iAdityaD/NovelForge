@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novelforge/app/app.dart';
 import 'package:novelforge/app/theme_setting.dart';
+import 'package:novelforge/ui/components/brand_mark.dart';
 
 import 'helpers.dart';
 
@@ -32,7 +33,7 @@ void main() {
 
   testWidgets('starts on Browse and switches tabs', (tester) async {
     await pumpApp(tester);
-    expect(find.text('Where are you reading today?'), findsOneWidget);
+    expect(find.byType(Wordmark), findsOneWidget);
 
     await tester.tap(find.text('History'));
     await tester.pumpAndSettle();

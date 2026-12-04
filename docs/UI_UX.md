@@ -95,12 +95,13 @@ Bottom nav
 
 ## Visual design
 
-- **Material 3** with dynamic color (Material You) on Android 12+, fallback seed palette.
-- Themes: Light, Dark, **AMOLED black** (default suggestion for readers).
-- Typography: system default (Roboto) for UI; reader text settings separate (v2 novel reader).
-- Shape: medium rounding (12–16 dp) for sheets/cards; chips fully rounded.
+- **Material 3** with NovelForge's own palette (`app/lib/ui/theme/palette.dart`): **Ember** (warm orange-red, primary actions, progress, the Reader chip), **Tide** (teal, secondary accents and success), **Plum** (private browsing only), warm paper neutrals for light and cool ink neutrals for dark. Colour schemes are written out by hand, not seeded, so every role is chosen. Dynamic color stays an opt-in setting for later.
+- Themes: Light, Dark, **AMOLED black** (default suggestion for readers), and **Private** (plum night) for the whole chrome while a private tab is on screen.
+- Typography: **Sora** for display and titles, **Manrope** for body and labels, both bundled as variable fonts (OFL). Reader text settings are separate (v2 novel reader).
+- Brand: the mark (open book with a spark on an ember tile) and the "NovelForge" wordmark are drawn in code (`ui/components/brand_mark.dart`). Sites are shown with a monogram tile whose hue comes from the host, never with fetched favicons.
+- Shape: 16 dp cards, 20 dp grouped cards, 28 dp sheets; buttons, chips, the address bar and search fields fully rounded.
 - Spacing scale: 4 / 8 / 12 / 16 / 24 / 32.
-- Motion: 150–250 ms standard easing; shared-axis transitions between related screens; respect system "remove animations".
+- Motion: 150–400 ms (`Motion` tokens), ease-out curves; fade-forward page transitions; content enters with a short fade and lift (start page, empty states, staggered tab cards); respect system "remove animations" through `Motion.of`.
 - Icons: Material Symbols Rounded, one weight across the app.
 
 ## Interaction patterns

@@ -1,9 +1,13 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../features/browser/state/tabs_controller.dart';
+import '../ui/theme/app_theme.dart';
+
 /// Scaffold with the bottom navigation bar. v1 ships Browse, History and
 /// More; Library joins in v2 (UI_UX.md, navigation map).
-class AppShell extends StatelessWidget {
+class AppShell extends ConsumerWidget {
   const AppShell({required this.navigationShell, super.key});
 
   final StatefulNavigationShell navigationShell;
@@ -17,30 +21,42 @@ class AppShell extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // While a private tab is on screen the whole chrome turns plum.
+    final privateOnScreen =
+        navigationShell.currentIndex == 0 &&
+        (ref.watch(
+              tabsControllerProvider.select(
+                (state) => state.activeTab?.isPrivate,
+              ),
+            ) ??
+            false);
+    final navigationBar = NavigationBar(
+      selectedIndex: navigationShell.currentIndex,
+      onDestinationSelected: _onDestinationSelected,
+      destinations: const [
+        NavigationDestination(
+          icon: Icon(Icons.explore_outlined),
+          selectedIcon: Icon(Icons.explore_rounded),
+          label: 'Browse',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.history_rounded),
+          selectedIcon: Icon(Icons.history_rounded),
+          label: 'History',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.grid_view_outlined),
+          selectedIcon: Icon(Icons.grid_view_rounded),
+          label: 'More',
+        ),
+      ],
+    );
     return Scaffold(
       body: navigationShell,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: navigationShell.currentIndex,
-        onDestinationSelected: _onDestinationSelected,
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.public_outlined),
-            selectedIcon: Icon(Icons.public),
-            label: 'Browse',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.history_outlined),
-            selectedIcon: Icon(Icons.history),
-            label: 'History',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.more_horiz_outlined),
-            selectedIcon: Icon(Icons.more_horiz),
-            label: 'More',
-          ),
-        ],
-      ),
+      bottomNavigationBar: privateOnScreen
+          ? Theme(data: AppTheme.private(), child: navigationBar)
+          : navigationBar,
     );
   }
 }

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/navigation/open_url_request.dart';
 import '../../core/url/address_input.dart';
+import '../../ui/theme/app_theme.dart';
 import '../../ui/theme/tokens.dart';
 import 'screens/address_screen.dart';
 import 'screens/tab_switcher_screen.dart';
@@ -161,6 +162,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
       page = StartPage(
         isPrivate: tab.isPrivate,
         onSearchTap: () => _openAddress(tab),
+        onSiteTap: (url) => _load(tab, url),
       );
     } else if (webViewsEnabled) {
       page = TabWebView(
@@ -173,7 +175,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
       page = Center(child: Text(tab.url));
     }
 
-    return PopScope(
+    final screen = PopScope(
       canPop: !tab.canGoBack,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) unawaited(_goBack(tab));
@@ -202,5 +204,9 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
         ),
       ),
     );
+    // Private tabs get the plum theme end to end (bar, start page, sheets).
+    return tab.isPrivate
+        ? Theme(data: AppTheme.private(), child: screen)
+        : screen;
   }
 }

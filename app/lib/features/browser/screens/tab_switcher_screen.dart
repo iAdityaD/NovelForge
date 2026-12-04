@@ -4,7 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/url/address_input.dart';
+import '../../../ui/components/brand_mark.dart';
 import '../../../ui/components/empty_state.dart';
+import '../../../ui/components/site_avatar.dart';
+import '../../../ui/components/tinted_icon.dart';
 import '../../../ui/components/undo_snack_bar.dart';
 import '../../../ui/theme/app_theme.dart';
 import '../../../ui/theme/tokens.dart';
@@ -67,8 +70,8 @@ class _TabSwitcherScreenState extends ConsumerState<TabSwitcherScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(tabsControllerProvider);
     final tabs = _showPrivate ? state.privateTabs : state.normalTabs;
-    // Private section uses the dark theme so it is never mistaken for normal.
-    final theme = _showPrivate ? AppTheme.dark() : Theme.of(context);
+    // Private section uses the plum theme so it is never mistaken for normal.
+    final theme = _showPrivate ? AppTheme.private() : Theme.of(context);
 
     return Theme(
       data: theme,
@@ -94,6 +97,7 @@ class _TabSwitcherScreenState extends ConsumerState<TabSwitcherScreen> {
           actions: [
             PopupMenuButton<void>(
               tooltip: 'More',
+              icon: const Icon(Icons.more_vert_rounded),
               itemBuilder: (context) => [
                 PopupMenuItem(
                   enabled: tabs.isNotEmpty,
@@ -108,7 +112,7 @@ class _TabSwitcherScreenState extends ConsumerState<TabSwitcherScreen> {
         ),
         floatingActionButton: FloatingActionButton.extended(
           onPressed: _newTab,
-          icon: const Icon(Icons.add),
+          icon: const Icon(Icons.add_rounded),
           label: Text(_showPrivate ? 'New private tab' : 'New tab'),
         ),
         body: tabs.isEmpty
@@ -132,7 +136,7 @@ class _TabSwitcherScreenState extends ConsumerState<TabSwitcherScreen> {
                   crossAxisCount: 2,
                   mainAxisSpacing: Spacing.md,
                   crossAxisSpacing: Spacing.md,
-                  childAspectRatio: 0.9,
+                  childAspectRatio: 0.78,
                 ),
                 itemCount: tabs.length,
                 itemBuilder: (context, index) {
@@ -140,11 +144,14 @@ class _TabSwitcherScreenState extends ConsumerState<TabSwitcherScreen> {
                   return Dismissible(
                     key: ValueKey(tab.id),
                     onDismissed: (_) => _close(tab),
-                    child: _TabCard(
-                      tab: tab,
-                      isActive: tab.id == state.activeTabId,
-                      onTap: () => _select(tab),
-                      onClose: () => _close(tab),
+                    child: _StaggeredEntrance(
+                      index: index,
+                      child: _TabCard(
+                        tab: tab,
+                        isActive: tab.id == state.activeTabId,
+                        onTap: () => _select(tab),
+                        onClose: () => _close(tab),
+                      ),
                     ),
                   );
                 },
@@ -171,78 +178,154 @@ class _TabCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final host = displayHost(tab.url);
     final title = tab.isStartPage
         ? 'New tab'
-        : (tab.title.isEmpty ? displayHost(tab.url) : tab.title);
+        : (tab.title.isEmpty ? host : tab.title);
+    final dark = theme.brightness == Brightness.dark;
+    final hue = hueForHost(host);
+    final previewTop = tab.isStartPage
+        ? colors.primaryContainer
+        : HSLColor.fromAHSL(1, hue, 0.45, dark ? 0.2 : 0.88).toColor();
+    final previewBottom = colors.surfaceContainerHigh;
 
     return Semantics(
       selected: isActive,
-      child: Card(
-        clipBehavior: Clip.antiAlias,
-        margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Radii.card),
-          side: BorderSide(
+      child: AnimatedContainer(
+        duration: Motion.medium,
+        curve: Motion.standard,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(Radii.card + 4),
+          border: Border.all(
             color: isActive ? colors.primary : colors.outlineVariant,
-            width: isActive ? 2 : 1,
+            width: isActive ? 2.5 : 1,
           ),
+          boxShadow: isActive
+              ? [
+                  BoxShadow(
+                    color: colors.primary.withValues(alpha: 0.22),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
+                  ),
+                ]
+              : null,
         ),
-        child: InkWell(
-          onTap: onTap,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  const SizedBox(width: Spacing.md),
-                  Expanded(
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall,
-                    ),
+        child: Material(
+          color: colors.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(Radii.card + 2),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    Spacing.md,
+                    Spacing.xs,
+                    0,
+                    Spacing.xs,
                   ),
-                  IconButton(
-                    tooltip: 'Close tab',
-                    icon: const Icon(Icons.close, size: 18),
-                    onPressed: onClose,
-                  ),
-                ],
-              ),
-              Expanded(
-                child: Container(
-                  color: colors.surfaceContainerHighest,
-                  alignment: Alignment.center,
-                  padding: const EdgeInsets.all(Spacing.md),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
+                  child: Row(
                     children: [
-                      Icon(
-                        tab.isStartPage
-                            ? Icons.add_circle_outline
-                            : Icons.public,
-                        size: 32,
-                        color: colors.onSurfaceVariant,
-                      ),
-                      const SizedBox(height: Spacing.sm),
-                      Text(
-                        tab.isStartPage ? 'Start page' : displayHost(tab.url),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colors.onSurfaceVariant,
+                      if (tab.isStartPage)
+                        const TintedIcon(Icons.add_rounded, size: 24)
+                      else
+                        SiteAvatar(host: host, size: 24),
+                      const SizedBox(width: Spacing.sm),
+                      Expanded(
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall,
                         ),
+                      ),
+                      IconButton(
+                        tooltip: 'Close tab',
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                        onPressed: onClose,
                       ),
                     ],
                   ),
                 ),
-              ),
-            ],
+                Expanded(
+                  child: Container(
+                    margin: const EdgeInsets.fromLTRB(
+                      Spacing.xs + Spacing.xxs,
+                      0,
+                      Spacing.xs + Spacing.xxs,
+                      Spacing.xs + Spacing.xxs,
+                    ),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(Radii.card - 2),
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [previewTop, previewBottom],
+                      ),
+                    ),
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.all(Spacing.md),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (tab.isStartPage)
+                          BrandMark(size: 44, isPrivate: tab.isPrivate)
+                        else
+                          SiteAvatar(host: host, size: 48),
+                        const SizedBox(height: Spacing.sm),
+                        Text(
+                          tab.isStartPage ? 'Start page' : host,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Cards slide up and fade in one after another when the switcher opens.
+class _StaggeredEntrance extends StatelessWidget {
+  const _StaggeredEntrance({required this.index, required this.child});
+
+  final int index;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final delay = (index.clamp(0, 8)) * 30;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Motion.of(
+        context,
+        Motion.medium + Duration(milliseconds: delay),
+      ),
+      curve: Interval(
+        delay / (Motion.medium.inMilliseconds + delay),
+        1,
+        curve: Motion.emphasized,
+      ),
+      builder: (context, value, child) => Opacity(
+        opacity: value,
+        child: Transform.translate(
+          offset: Offset(0, (1 - value) * 20),
+          child: child,
+        ),
+      ),
+      child: child,
     );
   }
 }
