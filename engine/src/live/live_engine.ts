@@ -4,6 +4,7 @@
  * changed. Also owns the app → engine API and the developer overlay.
  */
 
+import { findNavButton } from '../extract/nav/navigation';
 import type { Bridge } from '../bridge';
 import { createDevOverlay, OVERLAY_ATTRIBUTE, type DevOverlay } from '../devtools/overlay';
 import type { PageAnalysis } from '../model';
@@ -180,6 +181,12 @@ export function startLiveEngine(deps: LiveEngineDeps): LiveEngine {
         break;
       case 'devOverlayOff':
         setDevOverlay(false);
+        break;
+      case 'clickNext':
+      case 'clickPrev':
+        // Only the reader sends these, when the user asks for the next or
+        // previous chapter and the page has a button instead of a link.
+        findNavButton(document, command === 'clickNext' ? 'next' : 'prev')?.click();
         break;
     }
   };

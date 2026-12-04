@@ -22,6 +22,7 @@ import '../../engine_host/adblock/blocked_log.dart';
 import '../../engine_host/adblock/site_domain.dart';
 import '../../engine_host/bridge/engine_models.dart';
 import '../../engine_host/engine_results.dart';
+import '../../engine_host/page_analyzer.dart';
 import '../../engine_host/reader_offer.dart';
 import '../../ui/theme/app_theme.dart';
 import '../../ui/theme/tokens.dart';
@@ -29,6 +30,7 @@ import 'screens/address_screen.dart';
 import 'screens/tab_switcher_screen.dart';
 import 'state/browser_tab.dart';
 import 'state/desktop_mode.dart';
+import 'state/full_chapter_list.dart';
 import 'state/site_data.dart';
 import 'state/tabs_controller.dart';
 import 'state/web_view_registry.dart';
@@ -317,7 +319,12 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
         coverUrl: title.coverUrl,
         coverReferer: state.analysis!.url,
       );
-      await library.replaceChapters(id, _chapterInputs(title));
+      await library.replaceChapters(
+        id,
+        _chapterInputs(title),
+        keepMissing: title.listPages.isNotEmpty,
+      );
+      _loadFullChapterList(tab, state.analysis!.url, title);
     } else {
       final extraction = state?.analysis?.extraction;
       name = extraction?.titleName;
@@ -373,9 +380,45 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
               pageUrl: url,
               chapters: _chapterInputs(title),
               coverUrl: title.coverUrl,
+              keepMissing: title.listPages.isNotEmpty,
             ),
       );
+      _loadFullChapterList(tab, url, title);
     }
+  }
+
+  /// Series whose other chapter-list pages are being read off screen.
+  final Set<String> _listLoads = {};
+
+  /// When a series' chapter list has more pages, reads them all off screen
+  /// and stores the whole list, for titles in the library only.
+  void _loadFullChapterList(BrowserTab tab, String pageUrl, TitleInfo title) {
+    if (title.listPages.isEmpty || tab.isPrivate) return;
+    final host = displayHost(pageUrl);
+    final key = '$host\u0000${title.name}';
+    if (!_listLoads.add(key)) return;
+    final library = ref.read(libraryRepositoryProvider);
+    final analyzer = ref.read(pageAnalyzerProvider);
+    unawaited(() async {
+      try {
+        final entry = await library.watchTitle(host, title.name).first;
+        if (entry == null) return;
+        final full = await fullChapterList(
+          title,
+          analyzer,
+          userAgent: tab.desktopMode ? desktopUserAgent : null,
+        );
+        await library.updateFromTitlePage(
+          host: host,
+          name: title.name,
+          pageUrl: pageUrl,
+          chapters: full.chapters,
+          keepMissing: !full.complete,
+        );
+      } finally {
+        _listLoads.remove(key);
+      }
+    }());
   }
 
   Future<void> _setRecentReadLimit() async {

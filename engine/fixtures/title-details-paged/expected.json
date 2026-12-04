@@ -1,0 +1,15 @@
+{
+  "description": "A series page whose chapter list has pages (?page=N), with another list's pager in the sidebar.",
+  "url": "https://mangasite.test/manga/hero",
+  "kind": "title_details",
+  "title": {
+    "name": "Hero Academy",
+    "coverUrl": "https://cdn.mangasite.test/covers/hero.jpg",
+    "chapterCount": 20,
+    "newestChapter": "https://mangasite.test/manga/hero/chapter-40",
+    "listPages": [
+      "https://mangasite.test/manga/hero?page=2",
+      "https://mangasite.test/manga/hero?page=3"
+    ]
+  }
+}

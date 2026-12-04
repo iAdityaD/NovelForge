@@ -11,6 +11,32 @@ part 'library_repository.g.dart';
 /// A chapter link from a series page, as the library stores it.
 typedef LibraryChapterInput = ({String url, String label, double? number});
 
+/// Chapters of several list pages as one list: each URL once, numbered
+/// chapters newest first, unnumbered ones after them in page order.
+List<LibraryChapterInput> mergeChapterInputs(
+  List<List<LibraryChapterInput>> lists,
+) {
+  final seen = <String>{};
+  final numbered = <(LibraryChapterInput, int)>[];
+  final unnumbered = <LibraryChapterInput>[];
+  for (final list in lists) {
+    for (final chapter in list) {
+      if (!seen.add(chapter.url)) continue;
+      if (chapter.number == null) {
+        unnumbered.add(chapter);
+      } else {
+        numbered.add((chapter, numbered.length));
+      }
+    }
+  }
+  // List.sort is not stable: ties keep their order through the position.
+  numbered.sort((a, b) {
+    final byNumber = b.$1.number!.compareTo(a.$1.number!);
+    return byNumber != 0 ? byNumber : a.$2.compareTo(b.$2);
+  });
+  return [for (final (chapter, _) in numbered) chapter, ...unnumbered];
+}
+
 /// What the reader knows about the chapter being read.
 typedef ChapterReading = ({
   String host,
@@ -234,6 +260,7 @@ class LibraryRepository {
     required String pageUrl,
     required List<LibraryChapterInput> chapters,
     String? coverUrl,
+    bool keepMissing = false,
   }) async {
     final title = await _byKey(libraryTitleKey(host, name));
     if (title == null) return;
@@ -242,16 +269,33 @@ class LibraryRepository {
       chapters,
       titleUrl: pageUrl,
       coverUrl: coverUrl,
+      keepMissing: keepMissing,
     );
   }
 
   /// Stores the series page's chapter list (newest first) for [titleId].
+  /// With [keepMissing] (some list pages could not be read) chapters
+  /// stored before and not in [chapters] stay.
   Future<void> replaceChapters(
     int titleId,
-    List<LibraryChapterInput> chapters, {
+    List<LibraryChapterInput> given, {
     String? titleUrl,
     String? coverUrl,
+    bool keepMissing = false,
   }) => _db.transaction(() async {
+    var chapters = given;
+    if (keepMissing) {
+      final stored = await (_db.select(
+        _db.libraryChapters,
+      )..where((row) => row.titleId.equals(titleId))).get();
+      chapters = mergeChapterInputs([
+        given,
+        [
+          for (final row in stored)
+            (url: row.url, label: row.label, number: row.number),
+        ],
+      ]);
+    }
     await (_db.update(
       _db.libraryTitles,
     )..where((row) => row.id.equals(titleId))).write(

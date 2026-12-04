@@ -12,10 +12,15 @@ import '../../data/repositories/browser_settings_repository.dart';
 import '../../data/repositories/library_repository.dart';
 import '../../data/repositories/reading_progress_repository.dart';
 import '../../engine_host/bridge/engine_models.dart';
+import '../../engine_host/bridge/protocol.dart';
 import '../../engine_host/engine_results.dart';
+import '../../engine_host/page_analyzer.dart';
+import '../../engine_host/tab_engines.dart';
 import '../../ui/components/empty_state.dart';
 import '../../ui/theme/app_theme.dart';
 import '../../ui/theme/tokens.dart';
+import 'state/chapter_neighbours.dart';
+import 'state/chapter_parts.dart';
 import 'state/reader_chapter.dart';
 import 'state/reading_mode.dart';
 import 'state/vertical_layout.dart';
@@ -25,6 +30,10 @@ import 'widgets/reader_settings_sheet.dart';
 
 /// How long the reader waits for the next chapter's pages.
 const Duration chapterLoadTimeout = Duration(seconds: 25);
+
+/// Pending marker when the reader pressed the page's own next / previous
+/// button: any other chapter that shows up in the tab is the one.
+const String _pressedButton = 'button:';
 
 /// Full-screen reader for the chapter in a tab (UI_UX.md, Reader). Pages
 /// come from the engine's analysis of the tab, so lazy pages that appear
@@ -50,6 +59,17 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   bool _pendingFailed = false;
   Timer? _pendingTimer;
   Timer? _saveTimer;
+
+  /// Pages of a chapter split over several page URLs, while they load.
+  ChapterPartPages? _parts;
+  int _partsGeneration = 0;
+
+  /// Saved page to return to once enough of a split chapter has loaded.
+  int? _resumeIndex;
+
+  /// Next / previous from the library's chapter list, for pages without
+  /// links or buttons.
+  ({String? next, String? prev}) _listed = (next: null, prev: null);
 
   final ScrollController _scroll = ScrollController();
   PageController _pager = PageController();
@@ -94,6 +114,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
 
   void _showChapter(ReaderChapter chapter, {bool initial = false}) {
     final hostChanged = chapter.host != _chapter?.host;
+    _partsGeneration++;
+    _parts = chapter.parts == null
+        ? null
+        : ChapterPartPages(parts: chapter.parts!, currentPages: chapter.pages);
+    _resumeIndex = null;
+    _listed = (next: null, prev: null);
     void apply() {
       _chapter = chapter;
       _layout = VerticalLayout([
@@ -120,10 +146,88 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     }
     if (hostChanged) unawaited(_loadSiteMode(chapter.host));
     unawaited(_resume(chapter));
+    unawaited(_loadListedNeighbours(chapter));
+    if (_parts != null) unawaited(_loadParts(_partsGeneration));
+  }
+
+  /// Loads the other parts of a split chapter off screen, one at a time,
+  /// and adds their pages in order.
+  Future<void> _loadParts(int generation) async {
+    final parts = _parts;
+    if (parts == null) return;
+    final analyzer = ref.read(pageAnalyzerProvider);
+    for (final n in parts.loadOrder) {
+      final url = Uri.tryParse(parts.parts.urls[n - 1]);
+      PageAnalysis? analysis;
+      if (url != null) {
+        try {
+          analysis = await analyzer.analyze(
+            url,
+            userAgent: widget.request.userAgent,
+          );
+        } on Object {
+          analysis = null;
+        }
+      }
+      if (!mounted || generation != _partsGeneration) return;
+      _applyParts(parts.add(n, analysis?.extraction?.pages ?? const []));
+    }
+  }
+
+  /// Shows the parts loaded so far; [shift] pages were added before the
+  /// page being read, so the view moves with them.
+  void _applyParts(int shift) {
+    final chapter = _chapter;
+    final parts = _parts;
+    if (chapter == null || parts == null) return;
+    final known = <String, double>{
+      for (var i = 0; i < chapter.pages.length && i < _layout.length; i++)
+        chapter.pages[i].url: _layout.aspects[i],
+    };
+    final next = chapter.withPages(parts.pages);
+    setState(() {
+      _chapter = next;
+      _layout = VerticalLayout([
+        for (final page in next.pages) known[page.url] ?? aspectHintFor(page),
+      ]);
+    });
+    final resume = _resumeIndex;
+    if (resume != null && resume < next.pages.length) {
+      _resumeIndex = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _jumpTo(resume));
+    } else if (shift > 0) {
+      final target = _page + shift;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _jumpTo(target));
+    }
+  }
+
+  Future<void> _loadListedNeighbours(ReaderChapter chapter) async {
+    if (chapter.titleName.isEmpty) return;
+    final entry = await _library
+        .watchTitle(chapter.host, chapter.titleName)
+        .first;
+    if (entry == null || !mounted) return;
+    final chapters = await _library.watchChapters(entry.id).first;
+    if (!mounted || _chapter?.url != chapter.url) return;
+    setState(() {
+      _listed = neighbourChapters(
+        [
+          for (final listed in chapters)
+            (url: listed.url, number: listed.number),
+        ],
+        currentUrl: chapter.progressUrl,
+        currentNumber: chapter.chapterNumber,
+      );
+    });
   }
 
   /// Pages that appeared after the reader opened (lazy loading).
   void _updatePages(ReaderChapter chapter) {
+    final parts = _parts;
+    if (parts != null) {
+      _applyParts(parts.add(parts.parts.current, chapter.pages));
+      return;
+    }
     setState(() {
       final aspects = [
         for (var i = 0; i < chapter.pages.length; i++)
@@ -149,8 +253,13 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     if (widget.request.isPrivate) return;
     final saved = await ref
         .read(readingProgressRepositoryProvider)
-        .find(chapter.url);
+        .find(chapter.progressUrl);
     if (!mounted || saved == null || _chapter?.url != chapter.url) return;
+    // A split chapter may not have loaded that far yet.
+    if (saved.pageIndex >= (_chapter?.pages.length ?? 0) && _parts != null) {
+      _resumeIndex = saved.pageIndex;
+      return;
+    }
     final index = saved.pageIndex.clamp(0, chapter.pages.length - 1);
     if (index > 0 && _page == 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _jumpTo(index));
@@ -171,6 +280,43 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     _pendingTimer = Timer(chapterLoadTimeout, () {
       if (mounted) setState(() => _pendingFailed = true);
     });
+  }
+
+  /// Presses the page's own next / previous chapter button (pages that
+  /// have no link), then waits for the chapter it opens.
+  void _pressChapterButton({required bool next}) {
+    _saveNow();
+    _pendingTimer?.cancel();
+    setState(() {
+      _pendingUrl = _pressedButton;
+      _pendingFailed = false;
+      _controls = false;
+    });
+    unawaited(
+      ref
+          .read(tabEnginesProvider)
+          .sendCommand(
+            _tabId,
+            next ? EngineCommand.clickNext : EngineCommand.clickPrev,
+          ),
+    );
+    _pendingTimer = Timer(chapterLoadTimeout, () {
+      if (mounted) setState(() => _pendingFailed = true);
+    });
+  }
+
+  /// What "next" (or "previous") does here: the page's link, else the
+  /// library's chapter list, else the page's own button. Null when there
+  /// is nothing to go to.
+  VoidCallback? _chapterAction(ReaderChapter chapter, {required bool next}) {
+    final url = next
+        ? chapter.nextUrl ?? _listed.next
+        : chapter.prevUrl ?? _listed.prev;
+    if (url != null) return () => _goToChapter(url);
+    if (next ? chapter.nextClick : chapter.prevClick) {
+      return () => _pressChapterButton(next: next);
+    }
+    return null;
   }
 
   void _cancelPending() {
@@ -222,7 +368,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     final pageIndex = _page.clamp(0, chapter.pages.length - 1);
     unawaited(
       _progress.save(
-        chapterUrl: chapter.url,
+        chapterUrl: chapter.progressUrl,
         host: chapter.host,
         pageIndex: pageIndex,
         pageCount: chapter.pages.length,
@@ -236,7 +382,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   ChapterReading _readingOf(ReaderChapter chapter, int pageIndex) => (
     host: chapter.host,
     titleName: chapter.titleName,
-    chapterUrl: chapter.url,
+    chapterUrl: chapter.progressUrl,
     chapterLabel: chapter.chapterLabel,
     chapterNumber: chapter.chapterNumber,
     pageIndex: pageIndex,
@@ -400,12 +546,8 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
 
   Widget _end(ReaderChapter chapter) => EndOfChapter(
     chapter: chapter,
-    onNext: chapter.nextUrl == null
-        ? null
-        : () => _goToChapter(chapter.nextUrl!),
-    onPrevious: chapter.prevUrl == null
-        ? null
-        : () => _goToChapter(chapter.prevUrl!),
+    onNext: _chapterAction(chapter, next: true),
+    onPrevious: _chapterAction(chapter, next: false),
     onBackToPage: _openOriginal,
   );
 
@@ -554,12 +696,8 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                           onAddToLibrary: () => _addToLibrary(chapter),
                           onSettings: () => _openSettings(background),
                           onSeek: _jumpTo,
-                          onNext: chapter.nextUrl == null
-                              ? null
-                              : () => _goToChapter(chapter.nextUrl!),
-                          onPrevious: chapter.prevUrl == null
-                              ? null
-                              : () => _goToChapter(chapter.prevUrl!),
+                          onNext: _chapterAction(chapter, next: true),
+                          onPrevious: _chapterAction(chapter, next: false),
                         ),
                       ),
                       if (_pendingUrl != null)

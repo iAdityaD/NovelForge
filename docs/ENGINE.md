@@ -128,6 +128,11 @@ Also derive candidates by **incrementing/decrementing the chapter number in the 
 
 Output: `next`, `prev`, `chapterList` (link to the title page) with confidences.
 
+When neither link is found, `<button>`/`[role=button]` controls are scored by the same lexicon (texts about "page" score lower, disabled ones are skipped) and the engine reports `nextClick`/`prevClick`. The app then sends `clickNext`/`clickPrev` and the engine clicks that control; the new chapter arrives as a normal analysis.
+
+### 4.1 Pagination (split chapters and paged chapter lists)
+Numbered links (`1`, `2`, `Page 3`, `3/12`) are grouped by URL pattern (the URL with that number replaced). The pattern most links share wins, if it has at least two pages and stays on the page's own path. On chapter pages a pattern whose number is the chapter number in the URL is rejected (that is a chapter list, not parts). Pages run from 1 to the highest of the linked numbers, the current page and an "of N" total; numbers the links skip are filled in from the pattern. Chapter pages report `pagination { current, urls }` (≤ 500) and lose "next" links that point to their own parts; series pages report `title.listPages` (the other pages, ≤ 100). Fixtures: `chapter-split-pages`, `title-details-paged`, `nav-buttons-only`.
+
 ## 5. Text chapters (v1 minimal)
 
 v1 classifies text chapters and extracts the main block using text-density scoring (paragraph length, link density, depth). Output is sanitized HTML (only `p, h1–h4, em, strong, br, img, blockquote, hr`). The full novel reader and Mozilla Readability integration come in v2.

@@ -1,0 +1,132 @@
+{
+  "v": 4,
+  "type": "PAGE_ANALYZED",
+  "tabNonce": "contract-nonce-0123456789",
+  "payload": {
+    "url": "https://mangasite.test/manga/hero",
+    "seq": 1,
+    "kind": "title_details",
+    "confidence": {
+      "chapter_images": 0.02,
+      "chapter_text": 0.02,
+      "title_details": 0.83,
+      "listing": 0.01,
+      "other": 0.14
+    },
+    "signals": [
+      "chapter_links:20",
+      "thumbnail_links:1"
+    ],
+    "title": {
+      "name": "Hero Academy",
+      "coverUrl": "https://cdn.mangasite.test/covers/hero.jpg",
+      "chapters": [
+        {
+          "url": "https://mangasite.test/manga/hero/chapter-40",
+          "label": "Chapter 40",
+          "number": 40
+        },
+        {
+          "url": "https://mangasite.test/manga/hero/chapter-39",
+          "label": "Chapter 39",
+          "number": 39
+        },
+        {
+          "url": "https://mangasite.test/manga/hero/chapter-38",
+          "label": "Chapter 38",
+          "number": 38
+        },
+        {
+          "url": "https://mangasite.test/manga/hero/chapter-37",
+          "label": "Chapter 37",
+          "number": 37
+        },
+        {
+          "url": "https://mangasite.test/manga/hero/chapter-36",
+          "label": "Chapter 36",
+          "number": 36
+        },
+        {
+          "url": "https://mangasite.test/manga/hero/chapter-35",
+          "label": "Chapter 35",
+          "number": 35
+        },
+        {
+          "url": "https://mangasite.test/manga/hero/chapter-34",
+          "label": "Chapter 34",
+          "number": 34
+        },
+        {
+          "url": "https://mangasite.test/manga/hero/chapter-33",
+          "label": "Chapter 33",
+          "number": 33
+        },
+        {
+          "url": "https://mangasite.test/manga/hero/chapter-32",
+          "label": "Chapter 32",
+          "number": 32
+        },
+        {
+          "url": "https://mangasite.test/manga/hero/chapter-31",
+          "label": "Chapter 31",
+          "number": 31
+        },
+        {
+          "url": "https://mangasite.test/manga/hero/chapter-30",
+          "label": "Chapter 30",
+          "number": 30
+        },
+        {
+          "url": "https://mangasite.test/manga/hero/chapter-29",
+          "label": "Chapter 29",
+          "number": 29
+        },
+        {
+          "url": "https://mangasite.test/manga/hero/chapter-28",
+          "label": "Chapter 28",
+          "number": 28
+        },
+        {
+          "url": "https://mangasite.test/manga/hero/chapter-27",
+          "label": "Chapter 27",
+          "number": 27
+        },
+        {
+          "url": "https://mangasite.test/manga/hero/chapter-26",
+          "label": "Chapter 26",
+          "number": 26
+        },
+        {
+          "url": "https://mangasite.test/manga/hero/chapter-25",
+          "label": "Chapter 25",
+          "number": 25
+        },
+        {
+          "url": "https://mangasite.test/manga/hero/chapter-24",
+          "label": "Chapter 24",
+          "number": 24
+        },
+        {
+          "url": "https://mangasite.test/manga/hero/chapter-23",
+          "label": "Chapter 23",
+          "number": 23
+        },
+        {
+          "url": "https://mangasite.test/manga/hero/chapter-22",
+          "label": "Chapter 22",
+          "number": 22
+        },
+        {
+          "url": "https://mangasite.test/manga/hero/chapter-21",
+          "label": "Chapter 21",
+          "number": 21
+        }
+      ],
+      "listPages": [
+        "https://mangasite.test/manga/hero?page=2",
+        "https://mangasite.test/manga/hero?page=3"
+      ]
+    },
+    "timingMs": 0
+  }
+}

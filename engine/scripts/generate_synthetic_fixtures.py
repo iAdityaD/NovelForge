@@ -421,6 +421,80 @@ def _():
     }
 
 
+@fixture(
+    "title-details-paged",
+    "A series page whose chapter list has pages (?page=N), with another list's pager in the sidebar.",
+)
+def _():
+    chapters = "\n".join(
+        f'<li><a href="{SITE}/manga/hero/chapter-{n}">Chapter {n}</a></li>' for n in range(40, 20, -1)
+    )
+    pager = (
+        '<nav class="pagination"><span class="current">1</span> '
+        f'<a href="{SITE}/manga/hero?page=2">2</a> <a href="{SITE}/manga/hero?page=3">3</a> '
+        f'<a href="{SITE}/manga/hero?page=2">Next »</a></nav>'
+    )
+    sidebar = (
+        '<aside><h3>Latest</h3><a href="/latest/title-1">Title 1</a> '
+        f'<div class="pager"><a href="{SITE}/latest?page=2">2</a> <a href="{SITE}/latest?page=3">3</a></div></aside>'
+    )
+    body = f"""{chrome_top()}<main><div class="info"><img src="{CDN}/covers/hero.jpg" width="300" height="420" alt="Hero Academy cover">
+<h1>Hero Academy</h1></div>
+<ul class="chapter-list">{chapters}</ul>{pager}</main>{sidebar}{chrome_bottom()}"""
+    return doc("Hero Academy - Read Manga Online - MangaSite", body), {
+        "url": f"{SITE}/manga/hero",
+        "kind": "title_details",
+        "title": {
+            "name": "Hero Academy",
+            "coverUrl": f"{CDN}/covers/hero.jpg",
+            "chapterCount": 20,
+            "newestChapter": f"{SITE}/manga/hero/chapter-40",
+            "listPages": [f"{SITE}/manga/hero?page=2", f"{SITE}/manga/hero?page=3"],
+        },
+    }
+
+
+@fixture(
+    "chapter-split-pages",
+    "A chapter shown two images per page (?page=N), on page 2 of 5, with a page select, "
+    "a 'Next page' link and next/previous chapter links.",
+)
+def _():
+    p = page_urls(2, start=3)
+    url = f"{SITE}/manga/hero/chapter-12"
+    pager = " ".join(
+        f'<a href="{url}?page={n}">{n}</a>' if n != 2 else '<span class="current">2</span>' for n in range(1, 6)
+    )
+    options = "".join(
+        f'<option value="{url}?page={n}"{" selected" if n == 2 else ""}>{n}/5</option>' for n in range(1, 6)
+    )
+    body = f"""{chrome_top()}<main><h1>Hero Academy Chapter 12</h1>
+{nav_links(12)}
+<select class="page-select">{options}</select>
+<div id="reader">{imgs(p)}</div>
+<div class="pages">{pager} <a href="{url}?page=3">Next page</a></div>
+</main>{chrome_bottom()}"""
+    return doc("Hero Academy Chapter 12 - MangaSite", body), chapter_expect(
+        p,
+        url=f"{url}?page=2",
+        parts=[f"{url}?page={n}" for n in range(1, 6)],
+        partCurrent=2,
+    )
+
+
+@fixture("nav-buttons-only", "Next and previous chapter are script buttons with no links.")
+def _():
+    p = page_urls(5)
+    body = f"""{chrome_top()}<main><h1>Hero Academy Chapter 12</h1>
+<div class="reader-nav"><button type="button" class="btn btn-prev" aria-label="Previous chapter">‹</button>
+<button type="button" class="btn btn-next">Next chapter</button></div>
+<div id="reader">{imgs(p)}</div></main>"""
+    expected = chapter_expect(p, nextClick=True, prevClick=True)
+    for key in ("next", "prev", "chapterList"):
+        del expected[key]
+    return doc("Hero Academy Chapter 12 - MangaSite", body), expected
+
+
 @fixture("listing", "A latest-updates grid of many titles with thumbnails.")
 def _():
     cards = "\n".join(

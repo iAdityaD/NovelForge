@@ -5,6 +5,8 @@ import 'package:novelforge/core/images/page_image_fetcher.dart';
 import 'package:novelforge/data/db/app_database.dart';
 import 'package:novelforge/data/db/database_provider.dart';
 import 'package:novelforge/engine_host/adblock/filter_download.dart';
+import 'package:novelforge/engine_host/bridge/engine_models.dart';
+import 'package:novelforge/engine_host/page_analyzer.dart';
 import 'package:novelforge/features/browser/state/web_views_enabled.dart';
 
 /// In-memory database whose streams close synchronously, so widget tests
@@ -19,6 +21,7 @@ List<Override> testOverrides({
   AppDatabase? database,
   PageImageFetcher? fetcher,
   FilterDownloader? filterDownloader,
+  PageAnalyzer? pageAnalyzer,
 }) => [
   appDatabaseProvider.overrideWith((ref) {
     final db = database ?? createTestDatabase();
@@ -36,4 +39,19 @@ List<Override> testOverrides({
         (url, {etag, lastModified}) async =>
             throw const FilterDownloadException('No network in tests'),
   ),
+  pageAnalyzerProvider.overrideWithValue(pageAnalyzer ?? FakePageAnalyzer()),
 ];
+
+/// Off-screen page loads answered from a map; unknown pages give nothing.
+class FakePageAnalyzer implements PageAnalyzer {
+  FakePageAnalyzer([this.pages = const {}]);
+
+  final Map<String, PageAnalysis> pages;
+  final List<String> requested = [];
+
+  @override
+  Future<PageAnalysis?> analyze(Uri url, {String? userAgent}) async {
+    requested.add('$url');
+    return pages['$url'];
+  }
+}

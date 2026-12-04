@@ -117,6 +117,22 @@ describe('startLiveEngine', () => {
     expect(document.querySelector(`[${OVERLAY_ATTRIBUTE}]`)).toBeNull();
   });
 
+  it('presses the page\'s own next / previous chapter button on command', async () => {
+    document.body.innerHTML =
+      '<button class="btn-next">Next chapter</button><button class="btn-prev">Previous chapter</button>';
+    const pressed: string[] = [];
+    document.querySelectorAll('button').forEach((button) =>
+      button.addEventListener('click', () => pressed.push(button.className)),
+    );
+    await settle();
+    const api = (window as unknown as Record<string, (nonce: string, command: string) => void>)[apiName];
+    api?.('wrong-nonce', 'clickNext');
+    expect(pressed).toEqual([]);
+    api?.(config.tabNonce, 'clickNext');
+    api?.(config.tabNonce, 'clickPrev');
+    expect(pressed).toEqual(['btn-next', 'btn-prev']);
+  });
+
   it('ignores its own overlay when watching the DOM', async () => {
     await settle();
     engine?.setDevOverlay(true);
