@@ -55,7 +55,7 @@ cd engine && npm run build               # → dist/engine.js
 
 # app
 cd app && flutter pub get
-cd app && dart run build_runner build --delete-conflicting-outputs
+cd app && dart run build_runner build
 cd app && flutter analyze && flutter test
 cd app && flutter build apk --release
 ```

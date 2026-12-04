@@ -14,7 +14,7 @@ abstract final class Radii {
   static const double sheet = 16;
 }
 
-abstract final class Durations {
+abstract final class Motion {
   static const Duration short = Duration(milliseconds: 150);
   static const Duration medium = Duration(milliseconds: 250);
 }
