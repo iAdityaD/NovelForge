@@ -14,6 +14,61 @@ class BrowserSettingsRepository {
   final AppDatabase _db;
 
   static const String autoReaderKey = 'auto_reader';
+  static const String recentReadLimitKey = 'recent_read_limit';
+  static const String readerBackgroundKey = 'reader_background';
+
+  /// Choices for the "Recently read" limit.
+  static const List<int> recentReadLimits = [5, 10, 20, 50];
+
+  Stream<String?> _watchValue(String key) =>
+      (_db.select(_db.appSettings)..where((setting) => setting.key.equals(key)))
+          .watchSingleOrNull()
+          .map((row) => row?.value);
+
+  Future<void> _setValue(String key, String value) => _db
+      .into(_db.appSettings)
+      .insertOnConflictUpdate(
+        AppSettingsCompanion.insert(key: key, value: value),
+      );
+
+  /// How many chapters the home page lists under "Recently read".
+  Stream<int> watchRecentReadLimit() => _watchValue(recentReadLimitKey).map(
+    (value) => recentReadLimits.contains(int.tryParse(value ?? ''))
+        ? int.parse(value!)
+        : 10,
+  );
+
+  Future<void> setRecentReadLimit(int limit) =>
+      _setValue(recentReadLimitKey, '$limit');
+
+  /// Reader background name (see the reader's ReaderBackground), or null.
+  Stream<String?> watchReaderBackground() => _watchValue(readerBackgroundKey);
+
+  Future<void> setReaderBackground(String name) =>
+      _setValue(readerBackgroundKey, name);
+
+  /// Reader mode remembered for [host], or null.
+  Future<String?> siteReadingMode(String host) async => (await (_db.select(
+    _db.sitePrefs,
+  )..where((pref) => pref.host.equals(host))).getSingleOrNull())?.readingMode;
+
+  /// Remembers [mode] for [host], keeping its other choices.
+  Future<void> setSiteReadingMode(String host, String mode) async {
+    if (host.isEmpty) return;
+    await _db.transaction(() async {
+      final updated =
+          await (_db.update(_db.sitePrefs)
+                ..where((pref) => pref.host.equals(host)))
+              .write(SitePrefsCompanion(readingMode: Value(mode)));
+      if (updated == 0) {
+        await _db
+            .into(_db.sitePrefs)
+            .insert(
+              SitePrefsCompanion.insert(host: host, readingMode: Value(mode)),
+            );
+      }
+    });
+  }
 
   /// Whether reader mode is offered on its own when a chapter is found.
   /// On by default.
@@ -38,17 +93,19 @@ class BrowserSettingsRepository {
   /// Sets or clears (null) the override for [host].
   Future<void> setSiteAutoReader(String host, {required bool? enabled}) async {
     if (host.isEmpty) return;
-    if (enabled == null) {
-      await (_db.delete(
-        _db.sitePrefs,
-      )..where((pref) => pref.host.equals(host))).go();
-      return;
-    }
-    await _db
-        .into(_db.sitePrefs)
-        .insertOnConflictUpdate(
-          SitePrefsCompanion.insert(host: host, autoReader: Value(enabled)),
-        );
+    await _db.transaction(() async {
+      final updated =
+          await (_db.update(_db.sitePrefs)
+                ..where((pref) => pref.host.equals(host)))
+              .write(SitePrefsCompanion(autoReader: Value(enabled)));
+      if (updated == 0 && enabled != null) {
+        await _db
+            .into(_db.sitePrefs)
+            .insert(
+              SitePrefsCompanion.insert(host: host, autoReader: Value(enabled)),
+            );
+      }
+    });
   }
 }
 
@@ -61,6 +118,16 @@ BrowserSettingsRepository browserSettingsRepository(Ref ref) =>
 /// Global "Auto reader mode".
 final autoReaderProvider = StreamProvider<bool>(
   (ref) => ref.watch(browserSettingsRepositoryProvider).watchAutoReader(),
+);
+
+/// "Recently read" limit on the home page.
+final recentReadLimitProvider = StreamProvider<int>(
+  (ref) => ref.watch(browserSettingsRepositoryProvider).watchRecentReadLimit(),
+);
+
+/// Reader background name, or null for the default.
+final readerBackgroundProvider = StreamProvider<String?>(
+  (ref) => ref.watch(browserSettingsRepositoryProvider).watchReaderBackground(),
 );
 
 /// Per-site "Auto reader mode" override, by host.

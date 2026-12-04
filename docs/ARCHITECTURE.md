@@ -18,7 +18,7 @@
 | Navigation | **go_router** with `StatefulShellRoute` | Bottom tabs that keep their own stacks |
 | Database | **Drift** (SQLite) | Type-safe, reactive queries, migrations |
 | Key-value prefs | `shared_preferences` (small settings only) | Simple |
-| Image loading (reader) | `extended_image` (or `cached_network_image`) with custom headers + disk cache | Zoom/gesture support, header injection |
+| Image loading (reader) | Own `ImageProvider` over `dart:io` HttpClient with the page's cookies/Referer/UA, decoded at screen width (D17); disk cache later | No extra package; zoom via `InteractiveViewer` |
 | Engine language | **TypeScript** (strict) | Runs inside every page |
 | Engine bundling | **esbuild** → single IIFE file, minified | Tiny, fast builds |
 | Engine tests | **Vitest** (+ happy-dom/jsdom for unit) and **Playwright** (real Chromium on fixtures) | Fast loop on desktop |
@@ -137,9 +137,9 @@ ChapterExtraction {
 | `history_entries` | url, title, visited_at (repeat visits within 30 min merge into one row) |
 | `bookmarks` | url, title, folder, created_at |
 | `site_rules` | domain, path_pattern?, container_selector, next_selector?, prev_selector?, mode_pref, version, created_at, updated_at |
-| `site_prefs` | host, auto_reader (null = follow the global switch; schema v3). Later: adblock_enabled (M5), reading_mode, direction (M4) |
-| `app_settings` | key, value (global switches such as auto reader mode; schema v3) |
-| `reading_progress` | chapter_url (canonical), domain, page_index, scroll_offset, updated_at |
+| `site_prefs` | host, auto_reader (null = follow the global switch; v3), reading_mode (`vertical`/`paged_ltr`/`paged_rtl`; v4). Later: adblock_enabled (M5) |
+| `app_settings` | key, value (auto reader mode, recently-read limit, reader background; v3) |
+| `reading_progress` | chapter_url (PK), host, title_name, chapter_label, page_index, page_count, updated_at (v4; drives resume and Recently read) |
 | `corrections` | url, domain, engine_version, engine_output_json, user_fix_json, created_at |
 | `shortcuts` | url (unique; tools use `novelforge:`), title, position, created_at |
 | `site_icons` | host, png (≤ 64 KB, from the WebView's favicon callback), updated_at |

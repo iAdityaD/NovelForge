@@ -9,4 +9,7 @@ abstract final class AppRoutes {
   static const history = '/history';
   static const bookmarks = '/bookmarks';
   static const developer = '/developer';
+
+  /// Full-screen reader; pass a ReaderRequest as the route's extra.
+  static const reader = '/reader';
 }

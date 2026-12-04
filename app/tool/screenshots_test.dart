@@ -93,6 +93,62 @@ Future<Uint8List> fakeIcon(Color color, String glyph) async {
   return bytes!.buffer.asUint8List();
 }
 
+/// A made-up manga page: a tall panel layout with a big page number.
+Future<Uint8List> fakePage(int number) async {
+  const width = 720.0;
+  const height = 1040.0;
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder);
+  final hue = (number * 47) % 360;
+  canvas.drawRect(
+    const Rect.fromLTWH(0, 0, width, height),
+    Paint()..color = const Color(0xFFF4F1EC),
+  );
+  final ink = Paint()
+    ..color = const Color(0xFF1C1B1A)
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 6;
+  final panels = [
+    const Rect.fromLTWH(28, 28, 664, 380),
+    const Rect.fromLTWH(28, 432, 316, 580),
+    const Rect.fromLTWH(368, 432, 324, 280),
+    const Rect.fromLTWH(368, 736, 324, 276),
+  ];
+  for (var i = 0; i < panels.length; i++) {
+    canvas.drawRect(
+      panels[i],
+      Paint()
+        ..color = HSLColor.fromAHSL(
+          1,
+          (hue + i * 30) % 360,
+          0.35,
+          0.78 - i * 0.06,
+        ).toColor(),
+    );
+    canvas.drawRect(panels[i], ink);
+  }
+  final builder =
+      ui.ParagraphBuilder(
+          ui.ParagraphStyle(
+            textAlign: TextAlign.center,
+            fontFamily: 'Sora',
+            fontSize: 160,
+            fontWeight: FontWeight.w800,
+          ),
+        )
+        ..pushStyle(ui.TextStyle(color: const Color(0xCC1C1B1A)))
+        ..addText('$number');
+  final paragraph = builder.build()
+    ..layout(const ui.ParagraphConstraints(width: 664));
+  canvas.drawParagraph(paragraph, Offset(28, 218 - paragraph.height / 2));
+  final image = await recorder.endRecording().toImage(
+    width.toInt(),
+    height.toInt(),
+  );
+  final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+  return bytes!.buffer.asUint8List();
+}
+
 void main() {
   testWidgets('screenshots', (tester) async {
     await tester.runAsync(loadFonts);
@@ -101,7 +157,22 @@ void main() {
     tester.view.devicePixelRatio = 2.75;
     addTearDown(tester.view.reset);
 
-    final container = ProviderContainer(overrides: testOverrides());
+    final pages = <Uint8List>[];
+    await tester.runAsync(() async {
+      for (var i = 1; i <= 6; i++) {
+        pages.add(await fakePage(i));
+      }
+    });
+    final container = ProviderContainer(
+      overrides: testOverrides(
+        fetcher: (url, {required referer, userAgent}) async {
+          final number = int.parse(
+            url.pathSegments.last.replaceAll('.jpg', ''),
+          );
+          return pages[number % pages.length];
+        },
+      ),
+    );
     addTearDown(container.dispose);
     await tester.runAsync(() async {
       final history = container.read(historyRepositoryProvider);
@@ -295,9 +366,47 @@ void main() {
           ),
         ),
       );
-    await tester.pumpAndSettle();
+    // Auto reader mode opens the reader on its own.
+    Future<void> settleImages() async {
+      for (var i = 0; i < 4; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 150)),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await settleImages();
+    await shot(tester, '10_reader_vertical');
+    await tester.tapAt(const Offset(196, 420));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await shot(tester, '10b_reader_controls');
+    await tester.tap(find.byTooltip('Reader settings'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await shot(tester, '10c_reader_settings');
+    await tester.tap(find.text('Paged RTL'));
+    await tester.pump(const Duration(milliseconds: 300));
+    Navigator.of(tester.element(find.text('Background'))).pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await settleImages();
+    await shot(tester, '10d_reader_paged');
+    await tester.tap(find.byTooltip('Close reader').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
     await shot(tester, '4b_reader_chip');
-    await tester.tap(find.text('Reader ready'));
+
+    await tester.tap(find.byTooltip('Page options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('What the engine found'));
     await tester.pumpAndSettle();
     await shot(tester, '4c_chapter_sheet');
     await tester.tapAt(const Offset(200, 60));

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/format/relative_time.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../data/db/app_database.dart';
+import '../../../data/repositories/reading_progress_repository.dart';
 import '../../../data/repositories/shortcut_repository.dart';
 import '../../../data/repositories/site_icon_repository.dart';
 import '../../../ui/components/brand_mark.dart';
@@ -27,6 +29,7 @@ class StartPage extends ConsumerWidget {
     required this.onMenuTap,
     required this.onEditShortcuts,
     this.onSiteTap,
+    this.onReadingTap,
     super.key,
   });
 
@@ -37,6 +40,9 @@ class StartPage extends ConsumerWidget {
   final VoidCallback onMenuTap;
   final VoidCallback onEditShortcuts;
   final ValueChanged<String>? onSiteTap;
+
+  /// A "Recently read" chapter: open it and continue in the reader.
+  final ValueChanged<String>? onReadingTap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -55,6 +61,7 @@ class StartPage extends ConsumerWidget {
                 ? const _PrivateIntro()
                 : _HomeContent(
                     onSiteTap: onSiteTap,
+                    onReadingTap: onReadingTap,
                     onEditShortcuts: onEditShortcuts,
                   ),
           ),
@@ -167,9 +174,14 @@ class _HomeTopBar extends StatelessWidget {
 }
 
 class _HomeContent extends ConsumerWidget {
-  const _HomeContent({required this.onSiteTap, required this.onEditShortcuts});
+  const _HomeContent({
+    required this.onSiteTap,
+    required this.onReadingTap,
+    required this.onEditShortcuts,
+  });
 
   final ValueChanged<String>? onSiteTap;
+  final ValueChanged<String>? onReadingTap;
   final VoidCallback onEditShortcuts;
 
   void _open(BuildContext context, Shortcut shortcut) {
@@ -188,6 +200,8 @@ class _HomeContent extends ConsumerWidget {
     final shortcuts = ref.watch(shortcutsProvider).value ?? const <Shortcut>[];
     final icons = ref.watch(siteIconsProvider).value ?? const {};
     final recent = ref.watch(recentSitesProvider).value ?? const <RecentSite>[];
+    final reading =
+        ref.watch(recentlyReadProvider).value ?? const <ReadingProgressEntry>[];
     final now = DateTime.now();
 
     return ListView(
@@ -252,6 +266,16 @@ class _HomeContent extends ConsumerWidget {
               ),
             ),
           ),
+        if (reading.isNotEmpty) ...[
+          const SectionHeader('Recently read'),
+          for (final entry in reading)
+            _RecentlyReadTile(
+              entry: entry,
+              icon: icons[entry.host],
+              now: now,
+              onTap: () => onReadingTap?.call(entry.chapterUrl),
+            ),
+        ],
         if (recent.isNotEmpty) ...[
           SectionHeader(
             'Recently visited',
@@ -296,6 +320,89 @@ class _HomeContent extends ConsumerWidget {
             ),
         ],
       ],
+    );
+  }
+}
+
+class _RecentlyReadTile extends StatelessWidget {
+  const _RecentlyReadTile({
+    required this.entry,
+    required this.icon,
+    required this.now,
+    required this.onTap,
+  });
+
+  final ReadingProgressEntry entry;
+  final Uint8List? icon;
+  final DateTime now;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final title = entry.titleName.isEmpty ? entry.host : entry.titleName;
+    final chapter = entry.chapterLabel.isEmpty ? 'Chapter' : entry.chapterLabel;
+    final progress = entry.pageCount <= 1
+        ? 1.0
+        : (entry.pageIndex + 1) / entry.pageCount;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: Spacing.xl,
+          vertical: Spacing.sm,
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: colors.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(Radii.card - 2),
+              ),
+              child: SiteIcon(host: entry.host, png: icon, size: 28),
+            ),
+            const SizedBox(width: Spacing.lg),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: Spacing.xxs),
+                  Text(
+                    '$chapter · page ${entry.pageIndex + 1} of '
+                    '${entry.pageCount} · ${relativeTime(entry.updatedAt, now)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: Spacing.sm),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(Radii.pill),
+                    child: LinearProgressIndicator(
+                      value: progress,
+                      minHeight: 4,
+                      backgroundColor: colors.surfaceContainerHighest,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: Spacing.md),
+            Icon(Icons.play_arrow_rounded, color: colors.primary),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -1,11 +1,13 @@
 import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../core/navigation/reader_request.dart';
 import '../core/navigation/routes.dart';
 import '../features/bookmarks/bookmarks_screen.dart';
 import '../features/browser/browser_screen.dart';
 import '../features/developer/developer_screen.dart';
 import '../features/history/history_screen.dart';
+import '../features/reader/reader_screen.dart';
 
 part 'router.g.dart';
 
@@ -31,6 +33,11 @@ GoRouter appRouter(Ref ref) {
       GoRoute(
         path: AppRoutes.developer,
         builder: (context, state) => const DeveloperScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.reader,
+        builder: (context, state) =>
+            ReaderScreen(request: state.extra! as ReaderRequest),
       ),
     ],
   );

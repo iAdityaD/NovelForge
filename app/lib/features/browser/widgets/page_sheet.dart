@@ -26,7 +26,10 @@ enum PageAction {
   newTab,
   newPrivateTab,
   menu,
+  engineDetails,
+  recentReadLimit,
   clearHistory,
+  clearRecentlyRead,
   clearSiteData,
 }
 
@@ -144,10 +147,17 @@ class _PageSheet extends ConsumerWidget {
         const SizedBox(height: Spacing.sm),
         ListTile(
           leading: const TintedIcon(Icons.chrome_reader_mode_outlined),
-          title: const Text('Show reader mode'),
+          title: const Text('Open reader'),
           subtitle: Text(readerSummary ?? 'No chapter found on this page yet'),
           enabled: readerSummary != null,
           onTap: () => pop(PageAction.readerMode),
+          trailing: readerSummary == null
+              ? null
+              : IconButton(
+                  tooltip: 'What the engine found',
+                  onPressed: () => pop(PageAction.engineDetails),
+                  icon: const Icon(Icons.info_outline_rounded),
+                ),
         ),
         ListTile(
           leading: const TintedIcon(Icons.tab_rounded, tint: IconTint.neutral),
@@ -204,10 +214,23 @@ class _PageSheet extends ConsumerWidget {
         SwitchListTile(
           secondary: const TintedIcon(Icons.auto_awesome_rounded),
           title: const Text('Auto reader mode'),
-          subtitle: const Text('Offer reader mode when a chapter is found'),
+          subtitle: const Text('Open the reader when a chapter is found'),
           value: globalAutoReader,
           onChanged: (value) =>
               unawaited(settings.setAutoReader(enabled: value)),
+        ),
+        ListTile(
+          leading: const TintedIcon(
+            Icons.history_edu_rounded,
+            tint: IconTint.tertiary,
+          ),
+          title: const Text('Recently read limit'),
+          subtitle: const Text('Chapters listed on the home page'),
+          trailing: Text(
+            '${ref.watch(recentReadLimitProvider).value ?? 10}',
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+          onTap: () => pop(PageAction.recentReadLimit),
         ),
         const SoonRow(
           icon: Icons.block_rounded,
@@ -247,6 +270,15 @@ class _PageSheet extends ConsumerWidget {
           ),
           title: const Text('Clear browsing history'),
           onTap: () => pop(PageAction.clearHistory),
+        ),
+        ListTile(
+          leading: const TintedIcon(
+            Icons.auto_stories_outlined,
+            tint: IconTint.neutral,
+          ),
+          title: const Text('Clear recently read'),
+          subtitle: const Text('Forgets where you stopped in each chapter'),
+          onTap: () => pop(PageAction.clearRecentlyRead),
         ),
         ListTile(
           leading: const TintedIcon(
