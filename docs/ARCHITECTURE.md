@@ -25,7 +25,7 @@
 | Ad blocking | EasyList / EasyPrivacy compiled to a domain set + cosmetic selectors | Cheap lookups |
 | CI | GitHub Actions | analyze, test, build APK, run engine tests |
 
-No backend in v1. When sync arrives (v3), Spring Boot + PostgreSQL is acceptable, but a managed option (e.g. Supabase) should be re-evaluated first.
+No backend in v1. When sync arrives (v4), Spring Boot + PostgreSQL is acceptable, but a managed option (e.g. Supabase) should be re-evaluated first.
 
 ## High-level flow
 
@@ -101,6 +101,8 @@ The built `dist/engine.js` is copied into `app/assets/engine/engine.js` by a bui
 - Engine → app via `window.flutter_inappwebview.callHandler('nf', message)`.
 - Every message: `{ v: <protocolVersion>, type, tabNonce, payload }`.
 - `tabNonce` is a random value injected with the script per page load; messages with the wrong nonce are dropped (stops random page scripts from spoofing the engine).
+- Injection: the app's user script sets `window.__NF_CONFIG__ = { tabNonce }` immediately followed by the bundle. At boot the engine reads and **deletes** that global, captures `flutter_inappwebview.callHandler` before any page script runs, and keeps both the nonce and the handler only in a closure. A page that later replaces `callHandler` cannot intercept engine messages.
+- Open item for M3: the app → engine API below must not be a plain global that page scripts can call. Options: a random per-page global name passed in the config, or calls that must carry the nonce.
 - Payloads have size limits (e.g. max 2,000 image entries, max string lengths) and are validated in Dart before use.
 - App → engine only through `evaluateJavascript` calling a fixed API: `__nf.analyze()`, `__nf.setRules(json)`, `__nf.startPicker()`, `__nf.devOverlay(bool)`, `__nf.scrollLoad()`.
 
@@ -151,7 +153,7 @@ Many sites reject image requests that don't look like they came from their own p
 ## Ad blocking
 
 - Lists: EasyList + EasyPrivacy, downloaded/updated at most weekly, compiled on-device to a domain hash set + generic cosmetic selectors.
-- Network blocking: first implementation through `flutter_inappwebview` request interception. **Measure latency.** If per-request Dart round-trips cost too much, move the matcher into a small native Kotlin plugin (`shouldInterceptRequest` with an in-memory set).
+- Network blocking: expect to need a small native Kotlin matcher (`shouldInterceptRequest` with an in-memory domain set); a Dart round-trip per request is likely too slow for EasyList-sized lists. In M5, measure the `flutter_inappwebview` interception path first and keep it only if it meets the budget.
 - Never block the active chapter's image host or same-site XHR; the engine reports the chapter image hosts so they are allow-listed for that tab.
 - Per-site toggle and "blocked N requests" badge in the page sheet.
 
@@ -171,5 +173,5 @@ Many sites reject image requests that don't look like they came from their own p
 
 - History, rules, corrections stay on device. No analytics in v1.
 - Engine never reads form fields, passwords or cookies.
-- Private tabs: no history, no progress writes, cookies cleared on close.
+- Private tabs: no history, no progress writes. Android WebView shares one cookie store per app, so clearing cookies when a private tab closes would also clear normal tabs. Private tabs get their own cookies only through a separate WebView profile (`androidx.webkit.Profile`, multi-profile feature), which likely needs a small native plugin; until then, private tabs do not clear cookies and the UI says so (see DECISIONS.md D8).
 - Remote rule/adapter updates (future) are data-only JSON, schema-validated, never executable code.
