@@ -185,6 +185,10 @@ void main() {
       () => Future<void>.delayed(const Duration(milliseconds: 300)),
     );
     await tester.pumpAndSettle();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+    );
+    await tester.pump();
     await shot(tester, '2_address_suggestions');
     Navigator.of(tester.element(find.byType(TextField))).pop();
     await tester.pumpAndSettle();

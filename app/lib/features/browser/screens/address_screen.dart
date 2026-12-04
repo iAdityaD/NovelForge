@@ -98,16 +98,22 @@ Future<List<AddressSuggestion>> loadAddressSuggestions(
           ),
       ];
     case SearchFilter.sites:
-      return [
-        for (final site in sites)
-          if (trimmed.isEmpty || site.host.contains(trimmed))
-            AddressSuggestion(
-              url: site.url,
-              title: siteNameFromHost(site.host),
-              source: SuggestionSource.site,
-            ),
-      ];
+      return siteSuggestions(sites, trimmed);
   }
+}
+
+/// Sites from history whose host contains [query].
+List<AddressSuggestion> siteSuggestions(List<VisitedSite> sites, String query) {
+  final trimmed = query.trim().toLowerCase();
+  return [
+    for (final site in sites)
+      if (trimmed.isEmpty || site.host.contains(trimmed))
+        AddressSuggestion(
+          url: site.url,
+          title: siteNameFromHost(site.host),
+          source: SuggestionSource.site,
+        ),
+  ];
 }
 
 /// Full-screen search with filter tabs, opened by tapping the address pill.
@@ -121,7 +127,8 @@ class AddressScreen extends ConsumerStatefulWidget {
   ConsumerState<AddressScreen> createState() => _AddressScreenState();
 }
 
-class _AddressScreenState extends ConsumerState<AddressScreen> {
+class _AddressScreenState extends ConsumerState<AddressScreen>
+    with SingleTickerProviderStateMixin {
   late final TextEditingController _controller =
       TextEditingController(text: widget.initialText)
         ..selection = TextSelection(
@@ -129,8 +136,11 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
           extentOffset: widget.initialText.length,
         );
   final FocusNode _focus = FocusNode();
-  SearchFilter _filter = SearchFilter.all;
-  List<AddressSuggestion> _suggestions = const [];
+  late final TabController _tabs = TabController(
+    length: SearchFilter.values.length,
+    vsync: this,
+  );
+  Map<SearchFilter, List<AddressSuggestion>> _suggestions = const {};
   String? _clipboardUrl;
   int _queryGeneration = 0;
 
@@ -151,6 +161,7 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
   void dispose() {
     _controller.dispose();
     _focus.dispose();
+    _tabs.dispose();
     super.dispose();
   }
 
@@ -163,19 +174,26 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
     setState(() => _clipboardUrl = text);
   }
 
+  /// Loads every tab's rows, so swiping between tabs shows them at once.
   Future<void> _refresh() async {
     final generation = ++_queryGeneration;
-    final suggestions = await loadAddressSuggestions(
-      ref.read(bookmarkRepositoryProvider),
-      ref.read(historyRepositoryProvider),
-      _query,
-      filter: _filter,
-      sites: _filter == SearchFilter.sites
-          ? await ref.read(visitedSitesProvider.future)
-          : const [],
-    );
+    final bookmarks = ref.read(bookmarkRepositoryProvider);
+    final history = ref.read(historyRepositoryProvider);
+    // Sites come from a live provider watched in build.
+    const filters = [
+      SearchFilter.all,
+      SearchFilter.history,
+      SearchFilter.bookmarks,
+    ];
+    final lists = await Future.wait([
+      for (final filter in filters)
+        loadAddressSuggestions(bookmarks, history, _query, filter: filter),
+    ]);
+    final results = {
+      for (var i = 0; i < filters.length; i++) filters[i]: lists[i],
+    };
     if (mounted && generation == _queryGeneration) {
-      setState(() => _suggestions = suggestions);
+      setState(() => _suggestions = results);
     }
   }
 
@@ -197,10 +215,10 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final query = _query.trim();
     final clipboardUrl = _clipboardUrl;
     final icons = ref.watch(siteIconsProvider).value ?? const {};
+    final sites = ref.watch(visitedSitesProvider).value ?? const [];
 
     return Scaffold(
       appBar: AppBar(
@@ -234,107 +252,116 @@ class _AddressScreenState extends ConsumerState<AddressScreen> {
               },
             ),
         ],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(52),
-          child: SizedBox(
-            height: 52,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(
-                horizontal: Spacing.lg,
-                vertical: Spacing.sm,
-              ),
-              children: [
-                for (final filter in SearchFilter.values)
-                  Padding(
-                    padding: const EdgeInsets.only(right: Spacing.sm),
-                    child: ChoiceChip(
-                      label: Text(filter.label),
-                      selected: _filter == filter,
-                      onSelected: (_) {
-                        setState(() => _filter = filter);
-                        unawaited(_refresh());
-                      },
-                    ),
-                  ),
-              ],
-            ),
-          ),
+        bottom: TabBar(
+          controller: _tabs,
+          dividerColor: Colors.transparent,
+          indicatorSize: TabBarIndicatorSize.label,
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
+          padding: const EdgeInsets.symmetric(horizontal: Spacing.sm),
+          tabs: [
+            for (final filter in SearchFilter.values) Tab(text: filter.label),
+          ],
         ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: Spacing.xl),
+      body: TabBarView(
+        controller: _tabs,
         children: [
-          if (_filter == SearchFilter.all &&
-              clipboardUrl != null &&
-              query.isEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                Spacing.lg,
-                Spacing.sm,
-                Spacing.lg,
-                0,
-              ),
-              child: ActionChip(
-                avatar: const Icon(Icons.content_paste_rounded, size: 18),
-                label: Text('Open copied link: ${displayHost(clipboardUrl)}'),
-                onPressed: () => _submit(clipboardUrl),
-              ),
-            ),
-          if (_filter == SearchFilter.all && query.isNotEmpty)
-            ListTile(
-              leading: const _LeadingIcon(Icons.search_rounded),
-              title: Text(query, maxLines: 1, overflow: TextOverflow.ellipsis),
-              subtitle: Text(
-                resolveAddressInput(query).startsWith(defaultSearchUrl)
-                    ? 'Search the web'
-                    : 'Open address',
-              ),
-              trailing: _FillButton(onPressed: () => _fill(query)),
-              onTap: () => _submit(query),
-            ),
-          if (_filter == SearchFilter.all &&
-              query.isEmpty &&
-              _suggestions.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                Spacing.xl,
-                Spacing.lg,
-                Spacing.xl,
-                Spacing.xs,
-              ),
-              child: Text(
-                'Recent',
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          for (final suggestion in _suggestions)
-            _SuggestionTile(
-              suggestion: suggestion,
-              icon: icons[_iconHost(suggestion.url)],
-              onTap: () => _submit(suggestion.url),
-              onFill: () => _fill(suggestion.url),
-            ),
-          if (_suggestions.isEmpty && _filter != SearchFilter.all)
-            Padding(
-              padding: const EdgeInsets.only(top: Spacing.xxxl),
-              child: EmptyState(
-                icon: switch (_filter) {
-                  SearchFilter.bookmarks => Icons.bookmark_outline_rounded,
-                  SearchFilter.sites => Icons.public_rounded,
-                  _ => Icons.history_rounded,
-                },
-                title: query.isEmpty ? 'Nothing here yet' : 'No matches',
-                message: query.isEmpty
-                    ? 'Pages you visit and save show up here.'
-                    : 'Try another word, or switch to All to search the web.',
-              ),
+          for (final filter in SearchFilter.values)
+            _buildList(
+              context,
+              filter,
+              filter == SearchFilter.sites
+                  ? siteSuggestions(sites, query)
+                  : _suggestions[filter] ?? const [],
+              query,
+              clipboardUrl,
+              icons,
             ),
         ],
       ),
+    );
+  }
+
+  Widget _buildList(
+    BuildContext context,
+    SearchFilter filter,
+    List<AddressSuggestion> suggestions,
+    String query,
+    String? clipboardUrl,
+    Map<String, Uint8List> icons,
+  ) {
+    final theme = Theme.of(context);
+    return ListView(
+      padding: const EdgeInsets.only(bottom: Spacing.xl),
+      children: [
+        if (filter == SearchFilter.all && clipboardUrl != null && query.isEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              Spacing.lg,
+              Spacing.sm,
+              Spacing.lg,
+              0,
+            ),
+            child: ActionChip(
+              avatar: const Icon(Icons.content_paste_rounded, size: 18),
+              label: Text('Open copied link: ${displayHost(clipboardUrl)}'),
+              onPressed: () => _submit(clipboardUrl),
+            ),
+          ),
+        if (filter == SearchFilter.all && query.isNotEmpty)
+          ListTile(
+            leading: const _LeadingIcon(Icons.search_rounded),
+            title: Text(query, maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: Text(
+              resolveAddressInput(query).startsWith(defaultSearchUrl)
+                  ? 'Search the web'
+                  : 'Open address',
+            ),
+            trailing: _FillButton(onPressed: () => _fill(query)),
+            onTap: () => _submit(query),
+          ),
+        if (filter == SearchFilter.all &&
+            query.isEmpty &&
+            suggestions.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              Spacing.xl,
+              Spacing.lg,
+              Spacing.xl,
+              Spacing.xs,
+            ),
+            child: Text(
+              'Recent',
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        for (final suggestion in suggestions)
+          _SuggestionTile(
+            suggestion: suggestion,
+            icon: icons[_iconHost(suggestion.url)],
+            onTap: () => _submit(suggestion.url),
+            onFill: () => _fill(suggestion.url),
+          ),
+        if (suggestions.isEmpty && filter != SearchFilter.all)
+          Padding(
+            padding: const EdgeInsets.only(top: Spacing.xxxl),
+            child: EmptyState(
+              icon: switch (filter) {
+                SearchFilter.bookmarks => Icons.bookmark_outline_rounded,
+                SearchFilter.sites => Icons.public_rounded,
+                _ => Icons.history_rounded,
+              },
+              title: query.isEmpty ? 'Nothing here yet' : 'No matches',
+              message: query.isEmpty
+                  ? 'Pages you visit and save show up here.'
+                  : 'Try another word, or switch to All to search the web.',
+            ),
+          ),
+      ],
     );
   }
 }

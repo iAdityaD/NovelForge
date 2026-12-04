@@ -30,7 +30,7 @@ Browser (root)
 │   └── Library cover grid with last chapter          [M4.5]
 ├── Web page with top header: back · forward (only when possible) ·
 │   │   address pill with reader toggle · reload/stop · ⋮ page menu · home
-│   ├── Address pill → Search screen: All · History · Bookmarks · Sites
+│   ├── Address pill → Search screen, swipeable tabs: All · History · Bookmarks · Sites
 │   │   (rows: site icon, title, domain, ↖ arrow fills the field)   [M4.5: Library]
 │   ├── Reader chip (auto reader mode on) or reader toggle → Chapter sheet → Reader (M4)
 │   ├── Page menu: reload/share/bookmark/copy · show reader mode · open tabs ·
@@ -55,7 +55,7 @@ The site icons on shortcuts are the favicons the WebView already loaded while br
 - Header hides on scroll down, shows on scroll up. Loading progress is a thin line under the header, not a spinner.
 - **Reader toggle**: filled on a tinted pill when the engine found chapter pages or text (any confidence); outlined when nothing was found, and tapping then says so. It opens the chapter sheet now and the reader in M4.
 - **Auto reader mode**: global switch plus a per-site override in the page menu. When on, the **Reader chip** floats at the bottom when the engine detects a chapter: `Reader ready · Ch. 12 · 24 pages · 92%` (≥ 0.8) or `Open in reader?` (0.5–0.8). When off for a site, no chip; the toggle still works. Setting a site to the same value as the global switch clears the override. The chip can be swiped away for that page. Tapping it opens the chapter sheet: pages, uncertain and loading counts, confidence, next/previous links, what was left out and why, and the signals behind the decision.
-- Address pill opens a full **search screen** with filter chips (All · History · Bookmarks · Sites). All shows recent history when empty, then a search row, bookmark and history matches, and the clipboard URL. Each row has the site icon, title, domain and a ↖ arrow that puts the address in the field to edit.
+- Address pill opens a full **search screen** with swipeable tabs (All · History · Bookmarks · Sites; underline indicator, no chip borders). All shows recent history when empty, then a search row, bookmark and history matches, and the clipboard URL. Each row has the site icon, title, domain and a ↖ arrow that puts the address in the field to edit.
 - Long-press link → sheet: open in new tab, new private tab, copy, share.
 
 ### Tab switcher
