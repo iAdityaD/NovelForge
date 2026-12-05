@@ -80,12 +80,14 @@ class _TitleSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final title = ref.watch(libraryTitleProvider(titleId)).value;
     if (title == null) return const SizedBox(height: 200);
-    final chapters =
-        ref.watch(libraryChaptersProvider(titleId)).value ??
-        const <LibraryChapter>[];
     final progress =
         ref.watch(hostProgressProvider(title.host)).value ??
         const <String, ReadingProgressEntry>{};
+    final chapters = oneUploadPerChapter(
+      ref.watch(libraryChaptersProvider(titleId)).value ??
+          const <LibraryChapter>[],
+      progress,
+    );
     final states = chapterStates(
       chapters,
       progress,

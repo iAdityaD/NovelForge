@@ -1,0 +1,15 @@
+{
+  "description": "A series page whose chapter list pages load in place from numbered buttons (no page URLs), showing page 2 of 3, with some chapters uploaded twice and a ranking with numbered tabs in the sidebar.",
+  "url": "https://mangasite.test/manga/hero",
+  "kind": "title_details",
+  "title": {
+    "name": "Hero Academy",
+    "coverUrl": "https://cdn.mangasite.test/covers/hero.jpg",
+    "chapterCount": 13,
+    "newestChapter": "https://mangasite.test/read/hero/en/chapter-14",
+    "pager": {
+      "count": 3,
+      "current": 2
+    }
+  }
+}

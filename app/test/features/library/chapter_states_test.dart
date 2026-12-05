@@ -132,4 +132,54 @@ void main() {
     expect(states['https://site.test/ch-4'], ChapterState.next);
     expect(states['https://site.test/ch-5'], ChapterState.unread);
   });
+
+  group('oneUploadPerChapter', () {
+    LibraryChapter upload(int number, String suffix) => LibraryChapter(
+      titleId: 1,
+      url: 'https://site.test/ch-$number$suffix',
+      label: 'Chapter $number',
+      number: number.toDouble(),
+      position: 0,
+    );
+
+    test('keeps the first upload of each chapter number', () {
+      final shown = oneUploadPerChapter([
+        upload(12, ''),
+        upload(11, ''),
+        upload(11, '-v2'),
+        upload(10, ''),
+      ], const {});
+      expect(shown.map((c) => c.url), [
+        'https://site.test/ch-12',
+        'https://site.test/ch-11',
+        'https://site.test/ch-10',
+      ]);
+    });
+
+    test('keeps the upload the user read, and chapters without numbers', () {
+      const extra = LibraryChapter(
+        titleId: 1,
+        url: 'https://site.test/extra',
+        label: 'Extra',
+        position: 0,
+      );
+      final read = ReadingProgressEntry(
+        chapterUrl: 'https://site.test/ch-11-v2',
+        host: 'site.test',
+        titleName: 'T',
+        chapterLabel: 'Chapter 11',
+        pageIndex: 19,
+        pageCount: 20,
+        updatedAt: DateTime(2026),
+      );
+      final shown = oneUploadPerChapter(
+        [upload(11, ''), upload(11, '-v2'), extra],
+        {read.chapterUrl: read},
+      );
+      expect(shown.map((c) => c.url), [
+        'https://site.test/ch-11-v2',
+        'https://site.test/extra',
+      ]);
+    });
+  });
 }

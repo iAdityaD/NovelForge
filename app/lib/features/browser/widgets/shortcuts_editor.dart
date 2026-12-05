@@ -14,9 +14,10 @@ import '../state/home_tools.dart';
 import '../state/visited_sites.dart';
 import 'shortcut_icon.dart';
 
-/// Full-height sheet to add, remove and reorder home shortcuts. Sites come
-/// from the user's own history or from what they type; the app suggests no
-/// sites of its own.
+/// Full-height sheet to add, remove and reorder home shortcuts. Shortcuts
+/// are only what the user adds: a typed address here, or "Add to
+/// shortcuts" in the page menu or a link's menu. Visited sites are never
+/// offered (D26) and the app suggests no sites of its own.
 Future<void> showShortcutsEditor(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,
@@ -86,8 +87,6 @@ class _ShortcutsEditorState extends ConsumerState<_ShortcutsEditor> {
     final colors = theme.colorScheme;
     final shortcuts = ref.watch(shortcutsProvider).value ?? const <Shortcut>[];
     final icons = ref.watch(siteIconsProvider).value ?? const {};
-    final visited =
-        ref.watch(visitedSitesProvider).value ?? const <VisitedSite>[];
 
     final order = _pendingOrder;
     final ordered = order == null
@@ -106,20 +105,9 @@ class _ShortcutsEditorState extends ConsumerState<_ShortcutsEditor> {
             (query.isEmpty || tool.label.toLowerCase().contains(query)))
           tool,
     ];
-    final sites = [
-      for (final site in visited)
-        if (!addedHosts.contains(site.host) &&
-            (query.isEmpty ||
-                site.host.contains(query) ||
-                siteNameFromHost(site.host).toLowerCase().contains(query)))
-          site,
-    ].take(24).toList();
     final typed = _typedUrl;
     final typedHost = typed == null ? null : displayHost(typed);
-    final showTyped =
-        typedHost != null &&
-        !addedHosts.contains(typedHost) &&
-        !sites.any((site) => site.host == typedHost);
+    final showTyped = typedHost != null && !addedHosts.contains(typedHost);
 
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
@@ -213,22 +201,19 @@ class _ShortcutsEditorState extends ConsumerState<_ShortcutsEditor> {
                     ],
                   ),
                 ],
-                const SectionHeader('Sites you visit'),
-                if (sites.isEmpty && !showTyped)
+                const SectionHeader('Add a site'),
+                if (!showTyped)
                   Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: Spacing.xl,
                       vertical: Spacing.sm,
                     ),
                     child: Text(
-                      query.isEmpty && visited.isNotEmpty
-                          ? 'Every site you have visited is already on your '
-                                'home. Type an address below to add another.'
-                          : query.isEmpty
-                          ? 'Sites you open will show up here. You can also '
-                                'type a site address below.'
-                          : 'No visited site matches. Type a full address '
-                                'like example.com to add it.',
+                      typedHost != null
+                          ? '$typedHost is already on your home.'
+                          : 'Type a site address below, like example.com. '
+                                'Or open the site and choose Add to shortcuts '
+                                'in the page menu, or hold a link and add it.',
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: colors.onSurfaceVariant,
                       ),
@@ -237,25 +222,16 @@ class _ShortcutsEditorState extends ConsumerState<_ShortcutsEditor> {
                 else
                   _TileGrid(
                     children: [
-                      if (showTyped)
-                        ShortcutTile(
-                          icon: ShortcutIcon(url: typed!, icons: icons),
-                          label: siteNameFromHost(typedHost),
-                          badge: ShortcutBadge.add,
-                          onTap: () {
-                            _add(typed, siteNameFromHost(typedHost));
-                            _search.clear();
-                            setState(() => _query = '');
-                          },
-                        ),
-                      for (final site in sites)
-                        ShortcutTile(
-                          icon: ShortcutIcon(url: site.url, icons: icons),
-                          label: siteNameFromHost(site.host),
-                          badge: ShortcutBadge.add,
-                          onTap: () =>
-                              _add(site.url, siteNameFromHost(site.host)),
-                        ),
+                      ShortcutTile(
+                        icon: ShortcutIcon(url: typed!, icons: icons),
+                        label: siteNameFromHost(typedHost),
+                        badge: ShortcutBadge.add,
+                        onTap: () {
+                          _add(typed, siteNameFromHost(typedHost));
+                          _search.clear();
+                          setState(() => _query = '');
+                        },
+                      ),
                     ],
                   ),
               ],
@@ -270,7 +246,7 @@ class _ShortcutsEditorState extends ConsumerState<_ShortcutsEditor> {
               padding: const EdgeInsets.all(Spacing.lg),
               child: SearchBar(
                 controller: _search,
-                hintText: 'Search by site name or address',
+                hintText: 'Site address, like example.com',
                 leading: const Icon(Icons.search_rounded),
                 keyboardType: TextInputType.url,
                 onChanged: (value) => setState(() => _query = value),

@@ -459,6 +459,83 @@ def _():
 
 
 @fixture(
+    "title-details-button-pager",
+    "A series page whose chapter list pages load in place from numbered buttons (no page URLs), "
+    "showing page 2 of 3, with some chapters uploaded twice and a ranking with numbered tabs in the sidebar.",
+)
+def _():
+    pages = {
+        1: [27, 26, 25, 24, 23, 22, 21, 20, 19, 18, 17, 16, 15],
+        2: [14, 13, 12, 11, 11, 10, 10, 9, 9, 8, 8, 7, 7],
+        3: [6, 5, 4, 3, 2, 1],
+    }
+
+    def items(n):
+        rows = []
+        seen = {}
+        for number in pages[n]:
+            seen[number] = seen.get(number, 0) + 1
+            suffix = "" if seen[number] == 1 else "-v2"
+            rows.append(
+                f'<li class="item"><a href="{SITE}/read/hero/en/chapter-{number}{suffix}">'
+                f'<span>Ch. {number}</span><span class="time">2 months ago</span></a></li>'
+            )
+        return "".join(rows)
+
+    def pager(current):
+        cells = []
+        for n in (1, 2, 3):
+            if n == current:
+                cells.append(f'<li class="page-item active"><span class="page-link">{n}</span></li>')
+            else:
+                cells.append(f'<li class="page-item"><a class="page-link" href="#" data-page="{n}">{n}</a></li>')
+        return "".join(cells)
+
+    data = "{" + ",".join(f'{n}:{chr(39)}{items(n)}{chr(39)}' for n in pages) + "}"
+    script = f"""<script>
+(function () {{
+  var pages = {data};
+  var list = document.getElementById('chapters');
+  var nav = document.getElementById('chapter-pager');
+  function cell(n, current) {{
+    return n === current
+      ? '<li class="page-item active"><span class="page-link">' + n + '</span></li>'
+      : '<li class="page-item"><a class="page-link" href="#" data-page="' + n + '">' + n + '</a></li>';
+  }}
+  nav.addEventListener('click', function (event) {{
+    var target = event.target.closest('[data-page]');
+    if (!target) return;
+    event.preventDefault();
+    var n = Number(target.getAttribute('data-page'));
+    setTimeout(function () {{
+      list.innerHTML = pages[n];
+      nav.innerHTML = cell(1, n) + cell(2, n) + cell(3, n);
+    }}, 150);
+  }});
+}})();
+</script>"""
+    sidebar = (
+        '<aside class="sidebar"><h3>Ranking</h3><div class="tabs"><button>1</button><button>2</button>'
+        '<button>3</button></div><a href="/manga/other">Other</a></aside>'
+    )
+    body = f"""{chrome_top()}<main><section class="info"><img src="{CDN}/covers/hero.jpg" width="300" height="420" alt="Hero Academy cover">
+<h1>Hero Academy</h1></section>
+<section class="chapter-section"><h2>Chapters</h2><ul id="chapters" class="list">{items(2)}</ul>
+<nav><ul id="chapter-pager" class="pagination">{pager(2)}</ul></nav></section></main>{sidebar}{script}{chrome_bottom()}"""
+    return doc("Hero Academy - Read Manga Online - MangaSite", body), {
+        "url": f"{SITE}/manga/hero",
+        "kind": "title_details",
+        "title": {
+            "name": "Hero Academy",
+            "coverUrl": f"{CDN}/covers/hero.jpg",
+            "chapterCount": 13,
+            "newestChapter": f"{SITE}/read/hero/en/chapter-14",
+            "pager": {"count": 3, "current": 2},
+        },
+    }
+
+
+@fixture(
     "chapter-split-pages",
     "A chapter shown two images per page (?page=N), on page 2 of 5, with a page select, "
     "a 'Next page' link and next/previous chapter links.",

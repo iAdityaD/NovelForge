@@ -139,7 +139,19 @@ abstract class TitleInfo with _$TitleInfo {
 
     /// Genres and tags linked from the series page (v4).
     @Default(<String>[]) List<String> tags,
+
+    /// Numbered list page buttons without links of their own (v6). Only
+    /// when [listPages] is empty.
+    ChapterPager? pager,
   }) = _TitleInfo;
+}
+
+/// A chapter list split over numbered buttons that swap the list in place
+/// (v6). [current] is the page the list shows now, from 1.
+@freezed
+abstract class ChapterPager with _$ChapterPager {
+  const factory ChapterPager({required int count, required int current}) =
+      _ChapterPager;
 }
 
 @freezed

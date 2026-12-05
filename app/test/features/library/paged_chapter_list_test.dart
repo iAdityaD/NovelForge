@@ -19,18 +19,23 @@ TitleChapterLink _chapter(int number) => TitleChapterLink(
   number: number.toDouble(),
 );
 
-PageAnalysis _listPage(String url, List<int> numbers, {List<String>? more}) =>
-    PageAnalysis(
-      url: url,
-      seq: 1,
-      kind: PageKind.titleDetails,
-      confidence: const {PageKind.titleDetails: 0.9},
-      title: TitleInfo(
-        name: 'Moon River',
-        chapters: [for (final number in numbers) _chapter(number)],
-        listPages: more ?? const [],
-      ),
-    );
+PageAnalysis _listPage(
+  String url,
+  List<int> numbers, {
+  List<String>? more,
+  ChapterPager? pager,
+}) => PageAnalysis(
+  url: url,
+  seq: 1,
+  kind: PageKind.titleDetails,
+  confidence: const {PageKind.titleDetails: 0.9},
+  title: TitleInfo(
+    name: 'Moon River',
+    chapters: [for (final number in numbers) _chapter(number)],
+    listPages: more ?? const [],
+    pager: pager,
+  ),
+);
 
 void main() {
   test('merging list pages keeps each chapter once, newest first', () {
@@ -63,11 +68,57 @@ void main() {
         more: ['$_series?page=2', '$_series?page=3'],
       ).title!,
       analyzer,
+      pageUrl: _series,
     );
     expect(analyzer.requested, ['$_series?page=2', '$_series?page=3']);
     expect(full.chapters.map((chapter) => chapter.number), [6, 5, 4, 3]);
     expect(full.complete, isFalse);
   });
+
+  test(
+    'a list behind page buttons is pressed through off screen (v6)',
+    () async {
+      final analyzer = FakePageAnalyzer(const {}, {
+        _series: (
+          chapters: [for (var n = 9; n >= 1; n--) _chapter(n)],
+          complete: true,
+        ),
+      });
+      final full = await fullChapterList(
+        _listPage(_series, [
+          6,
+          5,
+          4,
+        ], pager: const ChapterPager(count: 3, current: 2)).title!,
+        analyzer,
+        pageUrl: _series,
+      );
+      expect(analyzer.requested, ['collect $_series']);
+      expect(full.chapters.map((chapter) => chapter.number), [
+        9,
+        8,
+        7,
+        6,
+        5,
+        4,
+        3,
+        2,
+        1,
+      ]);
+      expect(full.complete, isTrue);
+
+      final failed = await fullChapterList(
+        _listPage(_series, [
+          6,
+          5,
+        ], pager: const ChapterPager(count: 3, current: 2)).title!,
+        FakePageAnalyzer(),
+        pageUrl: _series,
+      );
+      expect(failed.chapters.map((chapter) => chapter.number), [6, 5]);
+      expect(failed.complete, isFalse);
+    },
+  );
 
   test('keepMissing keeps chapters a failed page would have dropped', () async {
     final db = createTestDatabase();

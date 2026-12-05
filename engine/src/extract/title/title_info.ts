@@ -7,6 +7,7 @@ import type { TitleChapter, TitleInfo } from '../../model';
 import { extractChapterLabel, parseChapterNumber, parseChapterNumberFromUrl } from '../meta/chapter_number';
 import { resolveImageSource } from '../images/resolve';
 import { hostOf, toAbsoluteUrl, withoutHash } from '../../util/url';
+import { findChapterPager } from './chapter_pager';
 
 /** Most chapters kept from one title page. */
 export const MAX_TITLE_CHAPTERS = 2000;
@@ -79,6 +80,26 @@ function findCover(document: Document, pageUrl: string, titleName: string): stri
 }
 
 /**
+ * Text with a space between child elements, so `<span>Ch. 27</span><span>2
+ * months ago</span>` reads "Ch. 27 2 months ago" and not "Ch. 272 months ago".
+ */
+export function spacedText(element: Element): string {
+  const parts: string[] = [];
+  const walk = (node: Node): void => {
+    node.childNodes.forEach((child) => {
+      if (child.nodeType === 3) parts.push(child.textContent ?? '');
+      else if (child.nodeType === 1) {
+        parts.push(' ');
+        walk(child);
+        parts.push(' ');
+      }
+    });
+  };
+  walk(element);
+  return parts.join('').replace(/\s+/g, ' ').trim();
+}
+
+/**
  * Chapter links on the page: same site, text or URL with a chapter number,
  * one per URL, newest (highest number) first.
  */
@@ -93,7 +114,7 @@ export function findChapterLinks(document: Document, pageUrl: string): TitleChap
     if (!href || hostOf(href) !== host) return;
     const url = withoutHash(href);
     if (url === page || seen.has(url)) return;
-    const text = (anchor.textContent ?? '').replace(/\s+/g, ' ').trim();
+    const text = spacedText(anchor);
     if (text.length > 120) return;
     const number = parseChapterNumber(text) ?? parseChapterNumberFromUrl(url);
     const label = extractChapterLabel(text);
@@ -101,7 +122,11 @@ export function findChapterLinks(document: Document, pageUrl: string): TitleChap
     seen.add(url);
     chapters.push({ url, label: label ?? `Chapter ${number}`, number });
   });
-  // Stable: equal numbers keep page order.
+  return sortChapters(chapters);
+}
+
+/** Newest (highest number) first; equal numbers keep their order. */
+export function sortChapters(chapters: readonly TitleChapter[]): TitleChapter[] {
   return chapters
     .map((chapter, order) => ({ chapter, order }))
     .sort((a, b) => (b.chapter.number ?? 0) - (a.chapter.number ?? 0) || a.order - b.order)
@@ -114,11 +139,14 @@ export function extractTitleInfo(document: Document, pageUrl: string, titleName:
   if (name === '') return undefined;
   const coverUrl = findCover(document, pageUrl, name);
   const tags = findTags(document, pageUrl);
+  const chapters = findChapterLinks(document, pageUrl);
+  const pager = findChapterPager(document, pageUrl, new Set(chapters.map((chapter) => chapter.url)))?.pager;
   return {
     name,
     ...(coverUrl ? { coverUrl } : {}),
-    chapters: findChapterLinks(document, pageUrl),
+    chapters,
     ...(tags.length > 0 ? { tags } : {}),
+    ...(pager ? { pager } : {}),
   };
 }
 

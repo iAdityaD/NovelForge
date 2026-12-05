@@ -21,8 +21,10 @@ import '../../data/repositories/browser_settings_repository.dart';
 import '../../data/repositories/history_repository.dart';
 import '../../data/repositories/library_repository.dart';
 import '../../data/repositories/reading_progress_repository.dart';
+import '../../data/repositories/shortcut_repository.dart';
 import '../../engine_host/adblock/ad_blocker.dart';
 import '../../engine_host/adblock/blocked_log.dart';
+import '../../engine_host/adblock/navigation_guard.dart';
 import '../../engine_host/adblock/site_domain.dart';
 import '../../engine_host/bridge/engine_models.dart';
 import '../../engine_host/engine_results.dart';
@@ -38,8 +40,10 @@ import 'state/full_chapter_list.dart';
 import 'state/series_action.dart';
 import 'state/site_data.dart';
 import 'state/tabs_controller.dart';
+import 'state/visited_sites.dart';
 import 'state/web_view_registry.dart';
 import 'state/web_views_enabled.dart';
+import 'widgets/blocked_prompt.dart';
 import 'widgets/blocked_sheet.dart';
 import 'widgets/browser_header.dart';
 import 'widgets/chapter_sheet.dart';
@@ -185,6 +189,8 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
         await _openHomeMenu();
       case PageAction.addToLibrary:
         await _addToLibrary(tab);
+      case PageAction.addShortcut:
+        await _addShortcut(tab.url);
       case PageAction.openInLibrary:
         await _showLibraryTitle(tab);
       case PageAction.engineDetails:
@@ -377,7 +383,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
       await library.replaceChapters(
         id,
         _chapterInputs(title),
-        keepMissing: title.listPages.isNotEmpty,
+        keepMissing: title.listPages.isNotEmpty || title.pager != null,
       );
       _loadFullChapterList(tab, state.analysis!.url, title);
     } else {
@@ -441,7 +447,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
               pageUrl: url,
               chapters: _chapterInputs(title),
               coverUrl: title.coverUrl,
-              keepMissing: title.listPages.isNotEmpty,
+              keepMissing: title.listPages.isNotEmpty || title.pager != null,
             ),
       );
       _loadFullChapterList(tab, url, title);
@@ -490,12 +496,25 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
   /// Series whose other chapter-list pages are being read off screen.
   final Set<String> _listLoads = {};
 
+  /// When each series' whole list was last gathered. Pressing the page's
+  /// own list buttons re-analyses it, so this keeps that from starting a
+  /// new off-screen load every time.
+  final Map<String, DateTime> _listLoadedAt = {};
+  static const Duration _listReloadAfter = Duration(minutes: 10);
+
   /// When a series' chapter list has more pages, reads them all off screen
   /// and stores the whole list, for titles in the library only.
   void _loadFullChapterList(BrowserTab tab, String pageUrl, TitleInfo title) {
-    if (title.listPages.isEmpty || tab.isPrivate) return;
+    if ((title.listPages.isEmpty && title.pager == null) || tab.isPrivate) {
+      return;
+    }
     final host = displayHost(pageUrl);
     final key = '$host\u0000${title.name}';
+    final loadedAt = _listLoadedAt[key];
+    if (loadedAt != null &&
+        DateTime.now().difference(loadedAt) < _listReloadAfter) {
+      return;
+    }
     if (!_listLoads.add(key)) return;
     final library = ref.read(libraryRepositoryProvider);
     final analyzer = ref.read(pageAnalyzerProvider);
@@ -506,6 +525,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
         final full = await fullChapterList(
           title,
           analyzer,
+          pageUrl: pageUrl,
           userAgent: tab.desktopMode ? desktopUserAgent : null,
         );
         await library.updateFromTitlePage(
@@ -515,6 +535,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
           chapters: full.chapters,
           keepMissing: !full.complete,
         );
+        if (full.complete) _listLoadedAt[key] = DateTime.now();
       } finally {
         _listLoads.remove(key);
       }
@@ -630,29 +651,41 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     await ref.read(adBlockerProvider.notifier).start();
   }
 
+  /// Asks what to do about a blocked new window or redirect. Pairs the
+  /// user chose "Always block" for are blocked without asking again. The
+  /// prompt goes away on its own after a few seconds (D26).
   void _onNavigationBlocked(BrowserTab tab, BlockedNavigation navigation) {
-    if (!mounted) return;
+    if (!mounted || navigation.reason == NavigationBlockReason.userRule) {
+      return;
+    }
     final host = displayHost(navigation.to.toString());
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          content: Text(
-            navigation.isPopup
-                ? 'Blocked a new window to $host'
-                : 'Blocked a redirect to $host',
-          ),
-          action: SnackBarAction(
-            label: 'Allow',
-            onPressed: () => unawaited(_allowNavigation(tab, navigation)),
-          ),
-        ),
+    unawaited(() async {
+      final choice = await showBlockedPrompt(
+        context,
+        message: navigation.isPopup
+            ? 'Blocked a new window to $host'
+            : 'Blocked a redirect to $host',
       );
+      if (!mounted) return;
+      switch (choice) {
+        case BlockChoice.alwaysBlock:
+          await ref
+              .read(adBlockRepositoryProvider)
+              .setRedirectRule(
+                siteOf(navigation.from.host),
+                siteOf(navigation.to.host),
+                allow: false,
+              );
+        case BlockChoice.allowOnce:
+          _continueBlocked(tab, navigation);
+        case BlockChoice.blockOnce || null:
+          break;
+      }
+    }());
   }
 
   /// Remembers "allow" for this site pair and continues where the page
-  /// wanted to go.
+  /// wanted to go (from the blocked list).
   Future<void> _allowNavigation(
     BrowserTab tab,
     BlockedNavigation navigation,
@@ -665,12 +698,36 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
           allow: true,
         );
     if (!mounted) return;
+    _continueBlocked(tab, navigation);
+  }
+
+  /// Opens a blocked new window as a tab, or follows a blocked redirect.
+  void _continueBlocked(BrowserTab tab, BlockedNavigation navigation) {
     final url = navigation.to.toString();
     if (navigation.isPopup) {
       _tabs.openTab(url: url, isPrivate: tab.isPrivate);
     } else {
+      // The tab moves to [url] first, so this load is not blocked again.
       _load(tab, url);
     }
+  }
+
+  /// Pins the site of [url] (its home page) to the home shortcuts. Only
+  /// ever on the user's request: nothing is added by browsing (D26).
+  Future<void> _addShortcut(String url) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null || !uri.hasScheme || uri.host.isEmpty) return;
+    if (uri.scheme != 'https' && uri.scheme != 'http') return;
+    final root = '${uri.scheme}://${uri.host}/';
+    final host = displayHost(root);
+    final repository = ref.read(shortcutRepositoryProvider);
+    final existing = await repository.watchAll().first;
+    if (existing.any((shortcut) => displayHost(shortcut.url) == host)) {
+      _showSnack('$host is already on your shortcuts');
+      return;
+    }
+    await repository.add(url: root, title: siteNameFromHost(uri.host));
+    _showSnack('Added $host to shortcuts');
   }
 
   void _showSnack(String message) {
@@ -708,6 +765,8 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
         }
       case LinkAction.openInPrivateTab:
         _tabs.openTab(url: url, isPrivate: true);
+      case LinkAction.addShortcut:
+        await _addShortcut(url);
       case LinkAction.copy:
       case null:
         break;

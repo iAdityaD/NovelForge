@@ -11,7 +11,8 @@ import type { Bridge } from '../bridge';
 import { createDevOverlay, OVERLAY_ATTRIBUTE, type DevOverlay } from '../devtools/overlay';
 import type { PageAnalysis } from '../model';
 import { clampString, ENGINE_COMMANDS, LIMITS, type EngineCommand, type EngineConfig } from '../protocol';
-import { fingerprintOf, onlyExtractionChanged, toPageAnalyzedPayload, toWireExtraction } from './payload';
+import { collectChapters } from './collect_chapters';
+import { fingerprintOf, onlyExtractionChanged, toPageAnalyzedPayload, toWireChapters, toWireExtraction } from './payload';
 import { createScheduler, type Clock } from './scheduler';
 
 /** Debounce delays (ms) per trigger; see ARCHITECTURE.md budgets. */
@@ -61,6 +62,7 @@ export function startLiveEngine(deps: LiveEngineDeps): LiveEngine {
   let stopped = false;
   let rule: SiteRule | null = null;
   let picker: Picker | null = null;
+  let collecting = false;
 
   const run = (): void => {
     if (stopped) return;
@@ -225,6 +227,31 @@ export function startLiveEngine(deps: LiveEngineDeps): LiveEngine {
         break;
       case 'pickerStop':
         picker?.stop();
+        break;
+      case 'collectChapters':
+        if (collecting) break;
+        collecting = true;
+        void collectChapters(
+          document,
+          () => window.location.href,
+          (ms) => new Promise((resolve) => clock.setTimeout(() => resolve(), ms)),
+        )
+          .then((result) =>
+            bridge.send('CHAPTER_LIST', {
+              url: clampString(window.location.href, LIMITS.maxUrlLength),
+              chapters: toWireChapters(result.chapters),
+              complete: result.complete,
+            }),
+          )
+          .catch((error: unknown) =>
+            bridge.send('ENGINE_ERROR', {
+              message: String(error instanceof Error ? error.message : error).slice(0, 300),
+              stage: 'collectChapters',
+            }),
+          )
+          .finally(() => {
+            collecting = false;
+          });
         break;
     }
   };

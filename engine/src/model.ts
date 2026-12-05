@@ -87,6 +87,8 @@ export interface TitleInfo {
   readonly listPages?: readonly string[];
   /** Genres and tags linked from the series page. */
   readonly tags?: readonly string[];
+  /** Numbered buttons that load other list pages in place (v6). */
+  readonly pager?: { readonly count: number; readonly current: number };
 }
 
 export interface PageAnalysis {

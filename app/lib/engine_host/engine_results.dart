@@ -67,6 +67,8 @@ class EngineResults extends _$EngineResults {
                 ),
               ),
       PickerResult() => current.copyWith(picker: message),
+      // Only off-screen analysis asks for whole chapter lists.
+      ChapterList() => current,
       EngineError(:final message, :final stage) => current.copyWith(
         lastError: '$stage: $message',
       ),

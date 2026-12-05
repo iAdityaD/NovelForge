@@ -24,7 +24,7 @@ Browser (root)
 │   ├── Search pill · tab count · menu button
 │   ├── Shortcuts grid (user-added sites and tools, + tile) → Shortcuts editor sheet
 │   │   └── On your home (remove badges, hold and drag to reorder) · Tools ·
-│   │       Sites you visit (from history) · search by site name or address
+│   │       Add a site (typed address only; visited sites are never offered, D26)
 │   ├── Recently read (series only; continue in the reader; History button)
 │   ├── Status tabs: Home · Reading · Paused · Plan · Completed   [M4.5]
 │   └── Library cover grid with last chapter          [M4.5]
@@ -70,7 +70,8 @@ The site icons on shortcuts are the favicons the WebView already loaded while br
 
 ### Ad-blocker (M5)
 - **Blocked on this page** (bottom sheet): redirects and new windows first, each with its reason and an *Allow* button; then requests, newest first (host, type, path; long-press copies the URL). Clears when the page changes.
-- **Blocked redirect**: a snackbar "Blocked a redirect to x" / "Blocked a new window to x" with *Allow*, which remembers the site pair and continues there.
+- **Blocked redirect**: a prompt "Blocked a redirect to x" / "Blocked a new window to x" with *Always block* (remembers the pair; later ones are blocked silently), *Block this time* and *Allow this time* (continues there without remembering). It closes on its own after 8 seconds, which counts as blocking this time.
+- **Add to shortcuts**: in the page menu (pins the site's home page; shows "On your shortcuts" when it is already there) and in a link's long-press menu. Shortcuts are never added from browsing.
 - **Ad-blocker screen**: switches for blocking ads and trackers and for stopping redirects; the filter lists (EasyList, EasyPrivacy) with when each was updated and "Update lists now"; the sites where the user turned it off, each with ✕ to turn it back on; a row to the redirects screen.
 - **Redirects screen**: allowed and blocked site pairs; each row's menu can switch it or forget it.
 
@@ -102,7 +103,7 @@ The site icons on shortcuts are the favicons the WebView already loaded while br
 - The home page has swipeable tabs without borders: **Home**, **Reading**, **Paused**, **Plan**, **Completed**, **Dropped**. Each status tab is a cover grid with the last chapter and time under each cover and a thin progress bar; empty tabs say how titles get there.
 - **Series bar**: on a series page a floating bar has **Add to library** (then the folder name, which opens the title sheet) and **Read first** (oldest chapter) or **Continue Episode N** (from the library or reading progress on the site). The reader has an add button too. Reading done before adding still counts.
 - **Add to library sheet**: cover, name and site; **Migrate** (move a library title from another site here, keeping folder, score, tags and progress by chapter number); Folder (Reading, Paused, Plan, Completed, Dropped); Translated language (None, English, Japanese, Korean, Other ▾); Progress (None, Mark all read, Read up to… ▾); Started (None, Today, Yesterday, Select date); Score (None, 1–10); Tags (from the page's genre links, removable, plus Add tag with suggestions); a sticky "Add to Reading" button. The title sheet's tune button opens the same sheet to edit.
-- **Title sheet** (bottom sheet): cover, name, site, last read ("Episode 110 · page 1 of 42 · just now"), status menu, **Continue** (resume the started chapter, else the next one), **Chapters** (opens the series page), the stored chapter list with read / next / page badges, and Remove with Undo.
+- **Title sheet** (bottom sheet): cover, name, site, last read ("Episode 110 · page 1 of 42 · just now"), status menu, **Continue** (resume the started chapter, else the next one), **Chapters** (opens the series page), the stored chapter list with read / next / page badges (one row per chapter number when the site lists two uploads), and Remove with Undo.
 - Search has a Library tab. Private tabs never add to or update the library.
 
 ### History
