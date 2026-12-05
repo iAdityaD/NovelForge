@@ -1,5 +1,5 @@
 {
-  "v": 7,
+  "v": 8,
   "type": "PAGE_ANALYZED",
   "tabNonce": "contract-nonce-0123456789",
   "payload": {
@@ -92,6 +92,9 @@
         "count": 3,
         "current": 2
       }
+    },
+    "learned": {
+      "chapters": "#chapters"
     },
     "timingMs": 0
   }

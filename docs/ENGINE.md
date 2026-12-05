@@ -198,6 +198,19 @@ Order of trust: the user's site rule, then a recipe, then heuristics. A recipe's
 
 Built in (`src/recipes/themes.ts`): **Madara** (WordPress, the most common theme) and **MangaThemesia** (also sold as MangaReader / MangaStream). Selectors follow the themes' markup as used by community readers (D29). Fixtures: `recipe-madara-new-series`, `recipe-themesia-new-series`, `recipe-madara-one-strip` (all fail without recipes) and `recipe-themesia-last-chapter`.
 
+### 7.2 Learned recipes (protocol v8)
+
+When the heuristics alone are sure about a page (chapter at least 0.9, series list at least 0.8), `src/recipes/learn.ts` writes down stable selectors for what they found and `PAGE_ANALYZED` carries them as `learned`:
+- `pages`: the image container, only with at least two sure pages;
+- `next` / `prev`: a selector whose first match links to the same URL (themes repeat these buttons);
+- `chapters`: the deepest element holding every chapter link of a series page (not `body`, `html` or `main`).
+
+Only selectors built on ids or stable class names are kept (the picker's rules, §7, never `:nth-of-type`). Pages decided by a rule or recipe teach nothing: that is already written down.
+
+The app keeps one recipe per host (`learned_recipes`, schema v9), only while **Developer → Learn recipes from pages** is on and never from private tabs. A recipe is used after **two** pages taught the same one; it goes back to the engine with `setRecipe` after every `READY`, ahead of the theme recipes (user rule → learned → themes → heuristics).
+
+**Self-repair:** when a site changes, its old selectors find nothing, the heuristics decide again, and sure pages start teaching a new recipe. Once two pages agree on it, it replaces the old one. A page that still agrees with the old recipe clears the newcomer. Nothing but selectors is stored: no copies of pages, no URLs beyond the host.
+
 ## 8. Developer overlay
 
 Toggle in More → Developer (`src/devtools/`). Drawn inside a closed shadow root that never takes pointer events and that the observers ignore. It shows:

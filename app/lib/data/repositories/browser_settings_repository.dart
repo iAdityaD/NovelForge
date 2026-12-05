@@ -20,6 +20,7 @@ class BrowserSettingsRepository {
   static const String adBlockKey = 'ad_block';
   static const String blockRedirectsKey = 'block_redirects';
   static const String searchEngineKey = 'search_engine';
+  static const String learnRecipesKey = 'learn_recipes';
 
   /// Choices for the "Recently read" limit.
   static const List<int> recentReadLimits = [5, 10, 20, 50];
@@ -120,6 +121,14 @@ class BrowserSettingsRepository {
     });
   }
 
+  /// Whether sure pages teach recipes for their site (developer option,
+  /// ENGINE.md §7.2). Off by default.
+  Stream<bool> watchLearnRecipes() =>
+      _watchValue(learnRecipesKey).map((value) => value == 'true');
+
+  Future<void> setLearnRecipes({required bool enabled}) =>
+      _setValue(learnRecipesKey, '$enabled');
+
   Stream<SearchEngine> watchSearchEngine() =>
       _watchValue(searchEngineKey).map(SearchEngine.fromWire);
 
@@ -192,6 +201,10 @@ final adBlockProvider = StreamProvider<bool>(
 );
 
 /// Global "Block redirects to other sites" switch.
+final learnRecipesProvider = StreamProvider<bool>(
+  (ref) => ref.watch(browserSettingsRepositoryProvider).watchLearnRecipes(),
+);
+
 final blockRedirectsProvider = StreamProvider<bool>(
   (ref) => ref.watch(browserSettingsRepositoryProvider).watchBlockRedirects(),
 );

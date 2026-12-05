@@ -21,7 +21,7 @@ function escape(value: string): string {
 }
 
 /** Selectors for [element] alone, most readable first. */
-function ownParts(element: Element): string[] {
+export function ownParts(element: Element): string[] {
   const tag = element.tagName.toLowerCase();
   const parts: string[] = [];
   if (element.id && !isHashedName(element.id)) parts.push(`#${escape(element.id)}`);

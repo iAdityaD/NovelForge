@@ -1,9 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/db/app_database.dart';
+import '../../data/repositories/browser_settings_repository.dart';
+import '../../data/repositories/learned_recipe_repository.dart';
+import '../../engine_host/bridge/engine_models.dart';
 import '../../engine_host/dev_tools/dev_overlay_setting.dart';
 import '../../ui/components/grouped_card.dart';
 import '../../ui/components/section_header.dart';
+import '../../ui/components/site_avatar.dart';
 import '../../ui/components/tinted_icon.dart';
 import '../../ui/theme/tokens.dart';
 
@@ -23,6 +30,9 @@ class DeveloperScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final overlay = ref.watch(devOverlayEnabledProvider);
+    final learning = ref.watch(learnRecipesProvider).value ?? false;
+    final learned =
+        ref.watch(learnedRecipesProvider).value ?? const <LearnedRecipeRow>[];
 
     return Scaffold(
       appBar: AppBar(title: const Text('Developer')),
@@ -60,6 +70,42 @@ class DeveloperScreen extends ConsumerWidget {
               ),
             ],
           ),
+          const SectionHeader('Recipes'),
+          GroupedCard(
+            children: [
+              SwitchListTile(
+                secondary: const TintedIcon(
+                  Icons.auto_fix_high_rounded,
+                  tint: IconTint.primary,
+                ),
+                title: const Text('Learn recipes from pages'),
+                subtitle: const Text(
+                  'When the engine is sure about a page, it notes where that '
+                  'site keeps its pages, next and previous links and chapter '
+                  'list, and uses them where it is unsure. Only pages you '
+                  'open, never private tabs, and nothing leaves the phone.',
+                ),
+                value: learning,
+                onChanged: (enabled) => unawaited(
+                  ref
+                      .read(browserSettingsRepositoryProvider)
+                      .setLearnRecipes(enabled: enabled),
+                ),
+              ),
+              for (final row in learned) _LearnedRow(row: row),
+              if (learned.isNotEmpty)
+                ListTile(
+                  leading: const TintedIcon(
+                    Icons.delete_sweep_outlined,
+                    tint: IconTint.neutral,
+                  ),
+                  title: const Text('Forget all learned recipes'),
+                  onTap: () => unawaited(
+                    ref.read(learnedRecipeRepositoryProvider).clear(),
+                  ),
+                ),
+            ],
+          ),
           const SectionHeader('Overlay colours'),
           GroupedCard(
             children: [
@@ -89,6 +135,47 @@ class DeveloperScreen extends ConsumerWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// One site's learned recipe: what it covers, and whether it is in use yet.
+class _LearnedRow extends ConsumerWidget {
+  const _LearnedRow({required this.row});
+
+  final LearnedRecipeRow row;
+
+  static String describe(LearnedRecipe? recipe) => [
+    if (recipe?.pages != null) 'Pages',
+    if (recipe?.next != null) 'Next',
+    if (recipe?.prev != null) 'Previous',
+    if (recipe?.chapters != null) 'Chapter list',
+  ].join(' · ');
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final active = LearnedRecipe.fromSaved(row.active);
+    final candidate = LearnedRecipe.fromSaved(row.candidate);
+    final status = active == null
+        ? 'Learning: ${describe(candidate)}'
+        : candidate == null
+        ? '${describe(active)} · seen on ${row.confirmations} pages'
+        : '${describe(active)} · the site may have changed, relearning';
+    return ListTile(
+      contentPadding: const EdgeInsetsDirectional.only(
+        start: Spacing.xl,
+        end: Spacing.sm,
+      ),
+      leading: SiteAvatar(host: row.host),
+      title: Text(row.host, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text(status),
+      trailing: IconButton(
+        tooltip: 'Forget recipe for ${row.host}',
+        icon: const Icon(Icons.close_rounded),
+        onPressed: () => unawaited(
+          ref.read(learnedRecipeRepositoryProvider).remove(row.host),
+        ),
       ),
     );
   }

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'engine_models.freezed.dart';
@@ -170,12 +172,65 @@ abstract class PageAnalysis with _$PageAnalysis {
 
     /// v5: whether the host's site rule matched this page.
     RuleState? rule,
+
+    /// v8: stable selectors the engine was sure about on this page.
+    LearnedRecipe? learned,
     @Default(0) double timingMs,
   }) = _PageAnalysis;
 
   const PageAnalysis._();
 
   double get kindConfidence => confidence[kind] ?? 0;
+}
+
+/// What a page taught the engine about its host (v8, ENGINE.md §7.2):
+/// CSS selectors for the pages' container, the next / previous links and
+/// a series' chapter list. At least one is set.
+@freezed
+abstract class LearnedRecipe with _$LearnedRecipe {
+  const factory LearnedRecipe({
+    String? pages,
+    String? next,
+    String? prev,
+    String? chapters,
+  }) = _LearnedRecipe;
+
+  const LearnedRecipe._();
+
+  /// The `setRecipe` argument.
+  Map<String, String> toWire() => {
+    'pages': ?pages,
+    'next': ?next,
+    'prev': ?prev,
+    'chapters': ?chapters,
+  };
+
+  /// A saved recipe ([toSaved]), or null when it is not one.
+  static LearnedRecipe? fromSaved(String? json) {
+    if (json == null) return null;
+    try {
+      final map = jsonDecode(json);
+      if (map is! Map) return null;
+      String? field(String name) {
+        final value = map[name];
+        return value is String && value.isNotEmpty && value.length <= 512
+            ? value
+            : null;
+      }
+
+      final recipe = LearnedRecipe(
+        pages: field('pages'),
+        next: field('next'),
+        prev: field('prev'),
+        chapters: field('chapters'),
+      );
+      return recipe.toWire().isEmpty ? null : recipe;
+    } on FormatException {
+      return null;
+    }
+  }
+
+  String toSaved() => jsonEncode(toWire());
 }
 
 /// Whether a site rule matched the page (v5). A stale rule's selectors no

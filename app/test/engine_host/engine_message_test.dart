@@ -71,6 +71,21 @@ void main() {
     expect(analysis.extraction!.next?.url, 'https://read.test/ch-2');
   });
 
+  test('parses what a page learned (v8) and saves it back', () {
+    final parsed = parse({
+      ...analyzed(),
+      'payload': {
+        ...(analyzed()['payload']! as Map<String, Object?>),
+        'learned': {'pages': 'div.strip', 'next': 'a.btn-next'},
+      },
+    });
+    final learned = (parsed! as PageAnalyzed).analysis.learned!;
+    expect(learned.toWire(), {'pages': 'div.strip', 'next': 'a.btn-next'});
+    expect(LearnedRecipe.fromSaved(learned.toSaved()), learned);
+    expect(LearnedRecipe.fromSaved('{"pages": 3}'), isNull);
+    expect(LearnedRecipe.fromSaved('not json'), isNull);
+  });
+
   test('parses EXTRACTION_UPDATED and ENGINE_ERROR', () {
     expect(
       parse(
@@ -143,6 +158,20 @@ void main() {
         'payload': {
           ...(analyzed()['payload']! as Map<String, Object?>),
           'confidence': {'chapter_images': 4},
+        },
+      },
+      'a learned selector that is too long (v8)': {
+        ...analyzed(),
+        'payload': {
+          ...(analyzed()['payload']! as Map<String, Object?>),
+          'learned': {'pages': 'div ' * 200},
+        },
+      },
+      'an empty learned recipe (v8)': {
+        ...analyzed(),
+        'payload': {
+          ...(analyzed()['payload']! as Map<String, Object?>),
+          'learned': <String, Object?>{},
         },
       },
       'an unknown drop reason': analyzed(

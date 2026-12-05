@@ -4,7 +4,7 @@
 /// with it and bump [protocolVersion] in both places together.
 library;
 
-const int protocolVersion = 7;
+const int protocolVersion = 8;
 
 /// Name of the JavaScript handler the engine posts to.
 const String engineHandlerName = 'nf';
@@ -72,7 +72,11 @@ enum EngineCommand {
   /// Bring the next page that has no image yet near the screen, so sites
   /// that create images on approach load it (v7). The reader sends it while
   /// the extraction has pending pages.
-  loadPending('loadPending');
+  loadPending('loadPending'),
+
+  /// v8: the host's learned recipe (a [LearnedRecipe.toWire] map, or
+  /// null), tried before the built-in theme recipes.
+  setRecipe('setRecipe');
 
   const EngineCommand(this.wireName);
 

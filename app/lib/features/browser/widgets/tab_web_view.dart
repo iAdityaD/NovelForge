@@ -282,7 +282,7 @@ class _TabWebViewState extends ConsumerState<TabWebView> {
       pullToRefreshController: _pullToRefresh,
       onWebViewCreated: (controller) {
         registry.attach(_id, controller);
-        engines.attach(_id, controller);
+        engines.attach(_id, controller, isPrivate: widget.tab.isPrivate);
       },
       onLoadStart: (controller, url) {
         if (url == null) return;

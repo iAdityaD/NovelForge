@@ -330,3 +330,40 @@ test('collectChapters follows list buttons that slide (v7)', async ({ page }) =>
   expect(list.chapters.at(-1)?.number).toBe(1);
   expect(list.complete).toBe(true);
 });
+
+// v8: a sure page sends what it learned; setRecipe hands a host's recipe
+// back, and it finds the one-strip chapter the heuristics alone miss.
+test('learned recipes go out with sure pages and come back with setRecipe (v8)', async ({ page }) => {
+  const strip = (n: number): string =>
+    `<img src="https://cdn.learn.test/hero/${n}.jpg" width="800" height="1200" style="width:100%">`;
+  const related = Array.from(
+    { length: 6 },
+    (_, n) => `<a href="/other-${n}"><img src="https://cdn.learn.test/covers/${n}.jpg" width="400" height="560"></a>`,
+  ).join('');
+  const html = `<!doctype html><html><head><title>Hero Chapter 12</title></head><body>
+    <div class="chapter-nav"><a class="btn-prev" href="/hero/chapter-11">Previous chapter</a><a class="btn-next" href="/hero/chapter-13">Next chapter</a></div>
+    <div class="viewer"><div class="strip">${[1, 2, 3, 4, 5, 6].map(strip).join('')}</div></div></body></html>`;
+  await serve(page, html);
+  await inject(page);
+  await page.goto('https://learn.test/hero/chapter-12');
+  await page.waitForLoadState('load');
+  await page.waitForTimeout(1000);
+  const sure = (await received(page)).filter(({ message }) => message.type === 'PAGE_ANALYZED').at(-1);
+  const learned = (sure?.message.payload as unknown as PageAnalyzedPayload | undefined)?.learned;
+  expect(learned).toEqual({ pages: 'div.strip', next: 'a.btn-next', prev: 'a.btn-prev' });
+
+  const oneStrip = `<!doctype html><html><head><title>Hero Chapter 13</title></head><body>
+    <div class="viewer"><div class="strip">${strip(7).replace('1200', '9000')}</div></div>
+    <section class="related">${related}</section></body></html>`;
+  await serve(page, oneStrip);
+  await page.goto('https://learn.test/hero/chapter-13');
+  await page.waitForLoadState('load');
+  await page.evaluate(
+    ({ apiName, nonce, recipe }) =>
+      (window as unknown as Record<string, (n: string, c: string, a: unknown) => void>)[apiName]?.(nonce, 'setRecipe', recipe),
+    { apiName: config.apiName, nonce: config.tabNonce, recipe: learned },
+  );
+  await page.waitForTimeout(800);
+  expect(latestKind(await received(page))).toBe('chapter_images');
+  expect(latestPages(await received(page))).toEqual(['https://cdn.learn.test/hero/7.jpg']);
+});

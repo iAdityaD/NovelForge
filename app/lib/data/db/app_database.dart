@@ -238,6 +238,25 @@ class Corrections extends Table {
   IntColumn get rulePageCount => integer()();
 }
 
+/// Recipes the engine learned from pages the user opened (v9), keyed by
+/// host (without `www.`). [active] is in use; [candidate] is a newer
+/// recipe that takes over once [candidateHits] pages agree on it. Both are
+/// JSON maps of CSS selectors. See ENGINE.md §7.2.
+@DataClassName('LearnedRecipeRow')
+class LearnedRecipes extends Table {
+  TextColumn get host => text()();
+  TextColumn get active => text().nullable()();
+  TextColumn get candidate => text().nullable()();
+  IntColumn get candidateHits => integer().withDefault(const Constant(0))();
+
+  /// Times a page confirmed [active], and when it last changed.
+  IntColumn get confirmations => integer().withDefault(const Constant(0))();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {host};
+}
+
 @DriftDatabase(
   tables: [
     HistoryEntries,
@@ -255,6 +274,7 @@ class Corrections extends Table {
     ReaderPrefs,
     SiteRules,
     Corrections,
+    LearnedRecipes,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -264,7 +284,7 @@ class AppDatabase extends _$AppDatabase {
   factory AppDatabase.open() => AppDatabase(driftDatabase(name: 'novelforge'));
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -325,6 +345,7 @@ class AppDatabase extends _$AppDatabase {
         await migrator.createTable(siteRules);
         await migrator.createTable(corrections);
       }
+      if (from < 9) await migrator.createTable(learnedRecipes);
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');

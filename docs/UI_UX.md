@@ -42,6 +42,7 @@ Browser (root)
 ├── Tab switcher (full screen grid; normal / private sections)
 └── Menu sheet
     ├── Tool tiles: History · Bookmarks · Developer · Private tab · Shortcuts
+    │   └── Developer: analysis overlay, Save page for testing, Recipes (Learn recipes from pages switch, learned sites with Forget), overlay colours
     │   (later: Downloads, Statistics, Lists, Upcoming, Notes — v2)
     ├── Theme (System / Light / Dark / AMOLED) · Browser · Site rules
     └── About

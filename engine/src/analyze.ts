@@ -10,7 +10,8 @@ import { collectPageLinks, findNavigation } from './extract/nav/navigation';
 import { findPagination } from './extract/nav/pagination';
 import { extractText, findMainTextBlock, statsOf } from './extract/text/text_extraction';
 import { extractTitleInfo } from './extract/title/title_info';
-import { detectRecipe, readRecipe, type Recipe, type RecipeMatch } from './recipes/recipe';
+import { learnRecipe } from './recipes/learn';
+import { pickRecipe, type Recipe, type RecipeMatch } from './recipes/recipe';
 import { THEME_RECIPES } from './recipes/themes';
 import { matchOne, type SiteRule } from './rules/site_rule';
 import { toAbsoluteUrl, withoutHash, withoutQuery } from './util/url';
@@ -67,8 +68,7 @@ export function analyzePage(
 ): PageAnalysis {
   const started = now();
   // The user's own rule wins over a recipe (ENGINE.md §7.1).
-  const recipe = detectRecipe(document, recipes);
-  const recipeMatch: RecipeMatch | null = recipe ? readRecipe(document, recipe) : null;
+  const recipeMatch: RecipeMatch | null = pickRecipe(document, recipes);
   const userContent = matchOne(document, rule?.content);
   const recipePages = userContent === null && recipeMatch?.pages?.querySelector('img, picture, [data-src]') ? recipeMatch.pages : null;
   const ruleContent = userContent ?? recipePages;
@@ -190,7 +190,7 @@ export function analyzePage(
       ? { ...withoutPager(titleInfo), listPages }
       : titleInfo;
 
-  return {
+  const analysis: PageAnalysis = {
     url: pageUrl,
     kind,
     confidence,
@@ -199,6 +199,14 @@ export function analyzePage(
     ...(text ? { text } : {}),
     ...(title ? { title } : {}),
     ...(ruleState ? { rule: ruleState } : {}),
+    timingMs: 0,
+  };
+  // Only the heuristics teach (§7.2): what a rule or recipe found is
+  // already written down.
+  const learned = !ruled && seriesList === null ? learnRecipe(document, analysis) : null;
+  return {
+    ...analysis,
+    ...(learned ? { learned } : {}),
     timingMs: Math.round((now() - started) * 10) / 10,
   };
 }

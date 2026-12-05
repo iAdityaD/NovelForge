@@ -1,5 +1,5 @@
 {
-  "v": 7,
+  "v": 8,
   "type": "PAGE_ANALYZED",
   "tabNonce": "contract-nonce-0123456789",
   "payload": {
@@ -120,6 +120,11 @@
         "url": "https://mangasite.test/manga/hero",
         "confidence": 0.83
       }
+    },
+    "learned": {
+      "pages": "#reader",
+      "next": "a.next",
+      "prev": "a.prev"
     },
     "timingMs": 0
   }

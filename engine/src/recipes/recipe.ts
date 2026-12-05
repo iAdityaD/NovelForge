@@ -6,10 +6,11 @@
  */
 
 import { MAX_SELECTOR_LENGTH } from '../rules/site_rule';
+import type { LearnedRecipe } from './learn';
 
 export interface ChapterRecipe {
   /** The element that holds the pages. */
-  readonly pages: string;
+  readonly pages?: string;
   /** The chapter heading, like "Chapter 12". */
   readonly heading?: string;
   readonly next?: string;
@@ -60,7 +61,51 @@ function textOf(element: Element | null): string | null {
 
 /** The first recipe whose layout the page uses, or null. */
 export function detectRecipe(document: Document, recipes: readonly Recipe[]): Recipe | null {
-  return recipes.find((recipe) => recipe.detect.some((selector) => matchFirst(document, selector) !== null)) ?? null;
+  return recipes.find((recipe) => usesLayout(document, recipe)) ?? null;
+}
+
+function usesLayout(document: Document, recipe: Recipe): boolean {
+  return recipe.detect.some((selector) => matchFirst(document, selector) !== null);
+}
+
+/** The recipe found something the analysis can use. */
+function finds(match: RecipeMatch): boolean {
+  return (
+    match.pages?.querySelector('img, picture, [data-src]') != null ||
+    match.next !== null ||
+    match.prev !== null ||
+    (match.chapters?.querySelector('a[href]') ?? null) !== null
+  );
+}
+
+/**
+ * What the first recipe that finds something on the page found. When the
+ * page uses a layout but its recipe finds nothing, that recipe's (empty)
+ * match is returned so the signals still name it. Null without any.
+ */
+export function pickRecipe(document: Document, recipes: readonly Recipe[]): RecipeMatch | null {
+  let first: RecipeMatch | null = null;
+  for (const recipe of recipes) {
+    if (!usesLayout(document, recipe)) continue;
+    const match = readRecipe(document, recipe);
+    if (finds(match)) return match;
+    first ??= match;
+  }
+  return first;
+}
+
+/** A host's learned recipe (§7.2) as a recipe that applies to any page. */
+export function recipeFromLearned(learned: LearnedRecipe): Recipe {
+  return {
+    id: 'learned',
+    detect: [':root'],
+    chapter: {
+      ...(learned.pages ? { pages: learned.pages } : {}),
+      ...(learned.next ? { next: learned.next } : {}),
+      ...(learned.prev ? { prev: learned.prev } : {}),
+    },
+    ...(learned.chapters ? { series: { chapters: learned.chapters } } : {}),
+  };
 }
 
 /** Runs [recipe]'s selectors on [document]. */
