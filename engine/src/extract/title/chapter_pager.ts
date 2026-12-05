@@ -95,6 +95,7 @@ export function findChapterPager(
   document: Document,
   pageUrl: string,
   chapterUrls: ReadonlySet<string>,
+  options: { anyStart?: boolean } = {},
 ): { pager: ChapterPager; buttons: Map<number, Element> } | null {
   if (chapterUrls.size === 0) return null;
   const anchors: Element[] = [];
@@ -124,7 +125,9 @@ export function findChapterPager(
     const buttons = new Map<number, Element>();
     for (const { element, n } of entries) if (!buttons.has(n)) buttons.set(n, element);
     const numbers = [...buttons.keys()].sort((a, b) => a - b);
-    if (numbers.length < 2 || (numbers[0] ?? 99) > 2) continue;
+    // A first look needs 1 or 2; while pressing through, the buttons can
+    // slide (1–5, then 3–7) and any window counts.
+    if (numbers.length < 2 || (!options.anyStart && (numbers[0] ?? 99) > 2)) continue;
     // Near the list: inside the list's area, or a sibling of it a few
     // levels up (a footer under the list).
     if (parent.closest(SIDE_AREA)) continue;
@@ -140,9 +143,9 @@ export function findChapterPager(
     // The current page is often plain text, not a button: the gap.
     if (current === 0) {
       const max = numbers[numbers.length - 1] ?? 0;
-      for (let n = 1; n <= max; n++) if (!buttons.has(n)) current = n;
+      for (let n = numbers[0] ?? 1; n <= max; n++) if (!buttons.has(n)) current = n;
     }
-    if (current === 0) current = 1;
+    if (current === 0) current = numbers[0] ?? 1;
     if (best === null || buttons.size > best.buttons.size) best = { buttons, current };
   }
   if (best === null) return null;

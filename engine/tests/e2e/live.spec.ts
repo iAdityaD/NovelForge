@@ -287,3 +287,46 @@ test('a hidden reader left in the page does not make a series page a chapter', a
   await page.waitForTimeout(1000);
   expect(latestKind(await received(page))).toBe('title_details');
 });
+
+// Real-site case (MangaFire): the list buttons slide, 1–5 then 3–7, so
+// pages past 5 only get a button once you are near them.
+test('collectChapters follows list buttons that slide (v7)', async ({ page }) => {
+  const html = `<!doctype html><html><head><title>Hero - Read Manga - SlideSite</title></head><body>
+    <main><h1>Hero</h1><ul id="chapters"></ul><nav><ul id="pager"></ul></nav></main>
+    <script>
+      const perPage = 10, pages = 9, total = perPage * pages;
+      const show = (p) => {
+        const top = total - (p - 1) * perPage;
+        document.getElementById('chapters').innerHTML = Array.from({ length: perPage }, (_, i) => top - i)
+          .map((n) => '<li><a href="/title/hero/chapter-' + n + '">Chapter ' + n + '</a></li>').join('');
+        const from = Math.max(1, Math.min(p - 2, pages - 4));
+        document.getElementById('pager').innerHTML = Array.from({ length: 5 }, (_, i) => from + i)
+          .map((n) => '<li><a href="#" class="page-link' + (n === p ? ' active' : '') + '" data-p="' + n + '">' + n + '</a></li>').join('');
+      };
+      document.addEventListener('click', (e) => {
+        const p = e.target.closest('[data-p]');
+        if (p) { e.preventDefault(); setTimeout(() => show(Number(p.dataset.p)), 150); }
+      });
+      show(1);
+    </script></body></html>`;
+  await serve(page, html);
+  await inject(page);
+  await page.goto('https://slide.test/title/hero');
+  await page.waitForLoadState('load');
+  await page.waitForTimeout(800);
+  await page.evaluate(
+    ({ apiName, nonce }) => (window as unknown as Record<string, (n: string, c: string) => void>)[apiName]?.(nonce, 'collectChapters'),
+    { apiName: config.apiName, nonce: config.tabNonce },
+  );
+  await expect
+    .poll(async () => (await received(page)).some(({ message }) => message.type === 'CHAPTER_LIST'), { timeout: 20000 })
+    .toBe(true);
+  const list = (await received(page)).find(({ message }) => message.type === 'CHAPTER_LIST')!.message.payload as {
+    chapters: { number?: number }[];
+    complete: boolean;
+  };
+  expect(list.chapters).toHaveLength(90);
+  expect(list.chapters[0]?.number).toBe(90);
+  expect(list.chapters.at(-1)?.number).toBe(1);
+  expect(list.complete).toBe(true);
+});

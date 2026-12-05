@@ -4,6 +4,7 @@
  */
 
 import type { TitleChapter, TitleInfo } from '../../model';
+import { seriesKeyOf } from '../../classify/chapter_links';
 import { extractChapterLabel, parseChapterNumber, parseChapterNumberFromUrl } from '../meta/chapter_number';
 import { resolveImageSource } from '../images/resolve';
 import { hostOf, toAbsoluteUrl, withoutHash } from '../../util/url';
@@ -100,6 +101,32 @@ export function spacedText(element: Element): string {
 }
 
 /**
+ * When most chapter links belong to one series (by URL, §2.1), drops the
+ * others: a sidebar of other series' latest chapters is not this series'
+ * list. Links whose URL names no series are kept.
+ */
+function ownSeriesOnly(chapters: TitleChapter[]): TitleChapter[] {
+  const counts = new Map<string, number>();
+  for (const chapter of chapters) {
+    const key = seriesKeyOf(chapter.url);
+    if (key !== null) counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  let main: string | null = null;
+  let most = 0;
+  for (const [key, count] of counts) {
+    if (count > most) {
+      most = count;
+      main = key;
+    }
+  }
+  if (main === null || most < chapters.length / 2) return chapters;
+  return chapters.filter((chapter) => {
+    const key = seriesKeyOf(chapter.url);
+    return key === null || key === main;
+  });
+}
+
+/**
  * Chapter links on the page: same site, text or URL with a chapter number,
  * one per URL, newest (highest number) first.
  */
@@ -122,7 +149,7 @@ export function findChapterLinks(document: Document, pageUrl: string): TitleChap
     seen.add(url);
     chapters.push({ url, label: label ?? `Chapter ${number}`, number });
   });
-  return sortChapters(chapters);
+  return sortChapters(ownSeriesOnly(chapters));
 }
 
 /** Newest (highest number) first; equal numbers keep their order. */
