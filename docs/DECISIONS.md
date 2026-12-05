@@ -156,3 +156,7 @@ Sunny asked for the reference app's top header ("when a popup or redirect ad com
 - Fixtures made from these keep the page structure and replace image and site URLs, so the repository holds no site content.
 - **Step 3 (pages):** page boxes without an image yet (MangaFire creates the `<img>` only near the screen) count as pending; protocol v7 adds `loadPending`, which the reader sends while pages are pending, so the site loads them. Images that render no box (`display: none`, a single-page site's old reader after going back) are not candidates. Snackbars with a button no longer stay on screen (Flutter keeps them by default).
 - **Later:** self-repairing site recipes (re-find a stale selector by similarity to the old element) and a small trained classifier on the engine's features once ~100 labelled pages are saved. No large language model on the phone or in the cloud (size, speed, privacy rule 10).
+
+## D28 — Official sites and imported links in the Shortcuts editor (2026-12-05)
+
+Sunny wanted both a ready list and their own list. The editor now offers a built-in list of official, licensed sites (Webtoon, Manga Plus, Viz, K Manga, Tapas, Tappytoon, Lezhin, Webnovel, J-Novel Club) and an **Import links** box that takes any pasted text, keeps http(s) links and bare domains, reduces each to its site root and adds one shortcut per new host. Nothing is added without a tap, visited sites are still never offered (D26), and no list is downloaded. The list lives in `features/browser/state/site_lists.dart`.

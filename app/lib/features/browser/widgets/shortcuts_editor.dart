@@ -11,13 +11,15 @@ import '../../../ui/components/section_header.dart';
 import '../../../ui/components/shortcut_tile.dart';
 import '../../../ui/theme/tokens.dart';
 import '../state/home_tools.dart';
+import '../state/site_lists.dart';
 import '../state/visited_sites.dart';
 import 'shortcut_icon.dart';
 
 /// Full-height sheet to add, remove and reorder home shortcuts. Shortcuts
 /// are only what the user adds: a typed address here, or "Add to
-/// shortcuts" in the page menu or a link's menu. Visited sites are never
-/// offered (D26) and the app suggests no sites of its own.
+/// shortcuts" in the page menu or a link's menu, a pasted list of links,
+/// or a site from the built-in list of official, licensed sites (D28).
+/// Visited sites are never offered (D26).
 Future<void> showShortcutsEditor(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,
@@ -53,6 +55,37 @@ class _ShortcutsEditorState extends ConsumerState<_ShortcutsEditor> {
 
   void _add(String url, String title) =>
       unawaited(_repository.add(url: url, title: title));
+
+  /// Adds every new site root in [text] and says how many were added.
+  Future<void> _importLinks(String text, Set<String> addedHosts) async {
+    final messenger = ScaffoldMessenger.of(context);
+    var added = 0;
+    final seen = {...addedHosts};
+    for (final root in siteRootsFromText(text)) {
+      final host = displayHost(root);
+      if (!seen.add(host)) continue;
+      await _repository.add(url: root, title: siteNameFromHost(host));
+      added++;
+    }
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          added == 0
+              ? 'No new sites found in the text.'
+              : 'Added $added ${added == 1 ? 'site' : 'sites'}.',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showImportDialog(Set<String> addedHosts) async {
+    final text = await showDialog<String>(
+      context: context,
+      builder: (context) => const _ImportLinksDialog(),
+    );
+    if (text == null || text.trim().isEmpty || !mounted) return;
+    await _importLinks(text, addedHosts);
+  }
 
   void _remove(Shortcut shortcut) => unawaited(_repository.remove(shortcut.id));
 
@@ -104,6 +137,12 @@ class _ShortcutsEditorState extends ConsumerState<_ShortcutsEditor> {
         if (!addedUrls.contains(tool.url) &&
             (query.isEmpty || tool.label.toLowerCase().contains(query)))
           tool,
+    ];
+    final official = [
+      for (final site in officialSites)
+        if (!addedHosts.contains(displayHost(site.url)) &&
+            (query.isEmpty || site.name.toLowerCase().contains(query)))
+          site,
     ];
     final typed = _typedUrl;
     final typedHost = typed == null ? null : displayHost(typed);
@@ -187,21 +226,14 @@ class _ShortcutsEditorState extends ConsumerState<_ShortcutsEditor> {
                         ),
                     ],
                   ),
-                if (tools.isNotEmpty) ...[
-                  const SectionHeader('Tools'),
-                  _TileGrid(
-                    children: [
-                      for (final tool in tools)
-                        ShortcutTile(
-                          icon: ShortcutIcon(url: tool.url, icons: icons),
-                          label: tool.label,
-                          badge: ShortcutBadge.add,
-                          onTap: () => _add(tool.url, tool.label),
-                        ),
-                    ],
+                SectionHeader(
+                  'Add a site',
+                  trailing: TextButton.icon(
+                    icon: const Icon(Icons.playlist_add_rounded),
+                    label: const Text('Import links'),
+                    onPressed: () => _showImportDialog(addedHosts),
                   ),
-                ],
-                const SectionHeader('Add a site'),
+                ),
                 if (!showTyped)
                   Padding(
                     padding: const EdgeInsets.symmetric(
@@ -234,6 +266,34 @@ class _ShortcutsEditorState extends ConsumerState<_ShortcutsEditor> {
                       ),
                     ],
                   ),
+                if (tools.isNotEmpty) ...[
+                  const SectionHeader('Tools'),
+                  _TileGrid(
+                    children: [
+                      for (final tool in tools)
+                        ShortcutTile(
+                          icon: ShortcutIcon(url: tool.url, icons: icons),
+                          label: tool.label,
+                          badge: ShortcutBadge.add,
+                          onTap: () => _add(tool.url, tool.label),
+                        ),
+                    ],
+                  ),
+                ],
+                if (official.isNotEmpty) ...[
+                  const SectionHeader('Official sites'),
+                  _TileGrid(
+                    children: [
+                      for (final site in official)
+                        ShortcutTile(
+                          icon: ShortcutIcon(url: site.url, icons: icons),
+                          label: site.name,
+                          badge: ShortcutBadge.add,
+                          onTap: () => _add(site.url, site.name),
+                        ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -266,6 +326,51 @@ class _ShortcutsEditorState extends ConsumerState<_ShortcutsEditor> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Paste box for a list of links, one per line or separated by spaces.
+class _ImportLinksDialog extends StatefulWidget {
+  const _ImportLinksDialog();
+
+  @override
+  State<_ImportLinksDialog> createState() => _ImportLinksDialogState();
+}
+
+class _ImportLinksDialogState extends State<_ImportLinksDialog> {
+  final _text = TextEditingController();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Import links'),
+      content: TextField(
+        controller: _text,
+        autofocus: true,
+        minLines: 4,
+        maxLines: 10,
+        keyboardType: TextInputType.multiline,
+        decoration: const InputDecoration(
+          hintText: 'Paste site links, one per line',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _text.text),
+          child: const Text('Add sites'),
+        ),
+      ],
     );
   }
 }

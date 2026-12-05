@@ -47,7 +47,7 @@ Browser (root)
     └── About
 ```
 
-The site icons on shortcuts are the favicons the WebView already loaded while browsing; NovelForge never downloads icons separately and ships no list of sites.
+The site icons on shortcuts are the favicons the WebView already loaded while browsing; NovelForge never downloads icons separately. The only built-in sites are a short list of official, licensed ones in the Shortcuts editor (D28).
 
 ## Screen notes
 
@@ -72,6 +72,7 @@ The site icons on shortcuts are the favicons the WebView already loaded while br
 - **Blocked on this page** (bottom sheet): redirects and new windows first, each with its reason and an *Allow* button; then requests, newest first (host, type, path; long-press copies the URL). Clears when the page changes.
 - **Blocked redirect**: a prompt "Blocked a redirect to x" / "Blocked a new window to x" with *Always block* (remembers the pair; later ones are blocked silently), *Block this time* and *Allow this time* (continues there without remembering). It closes on its own after 8 seconds, which counts as blocking this time.
 - **Add to shortcuts**: in the page menu (pins the site's home page; shows "On your shortcuts" when it is already there) and in a link's long-press menu. Shortcuts are never added from browsing.
+- **Shortcuts editor** sections: On your home (drag to reorder, tap to remove) · Add a site (typed address; **Import links** opens a paste box, one site per host, sites already added are skipped) · Tools · Official sites (built-in licensed sites, hidden once added).
 - **Ad-blocker screen**: switches for blocking ads and trackers and for stopping redirects; the filter lists (EasyList, EasyPrivacy) with when each was updated and "Update lists now"; the sites where the user turned it off, each with ✕ to turn it back on; a row to the redirects screen.
 - **Redirects screen**: allowed and blocked site pairs; each row's menu can switch it or forget it.
 
