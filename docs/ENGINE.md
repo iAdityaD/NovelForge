@@ -124,6 +124,10 @@ Duplicates (same resolved URL or same URL minus resizing query params) are remov
 
 Some readers draw pages on `<canvas>` or scramble tiles. v1 detects this and reports `unsupported_reason: "canvas"`; the in-page reader fallback (clean layout around the site's own rendering) is offered instead. No attempt to bypass protection.
 
+### 3.5 Page boxes that load on approach (v7)
+
+Some readers put one sized box per page in the strip and create the image only when the box nears the screen. When at least two kept pages sit in boxes of one kind (tag + first class) directly under the container, boxes of that kind with no image count as pending. Command `loadPending` scrolls the first such box (or the first image still on a placeholder) into view; the reader sends it every 0.7 s while pages are pending and stops after 15 tries without progress. Images that render no box (`display: none`) are not candidates when the page has layout. E2E: "page boxes without images…", "a hidden reader left in the page…".
+
 ## 4. Navigation detection
 
 Candidates: `<a>` and `<button>` elements, `rel="next|prev"` links, `<select>` chapter dropdowns.

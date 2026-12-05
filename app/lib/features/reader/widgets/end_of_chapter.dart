@@ -11,8 +11,13 @@ class EndOfChapter extends StatelessWidget {
     required this.onNext,
     required this.onPrevious,
     required this.onBackToPage,
+    this.loadingPages = 0,
     super.key,
   });
+
+  /// Pages the site has not loaded yet (v7). While above zero this is not
+  /// the end: it says more pages are coming.
+  final int loadingPages;
 
   final ReaderChapter chapter;
   final VoidCallback? onNext;
@@ -44,6 +49,17 @@ class EndOfChapter extends StatelessWidget {
                   size: 36,
                 ),
                 const SizedBox(height: Spacing.md),
+                if (loadingPages > 0) ...[
+                  const LinearProgressIndicator(),
+                  const SizedBox(height: Spacing.md),
+                  Text(
+                    'Loading $loadingPages more '
+                    '${loadingPages == 1 ? 'page' : 'pages'}…',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: Spacing.md),
+                ],
                 Text(
                   chapter.chapterLabel.isEmpty
                       ? 'End of chapter'

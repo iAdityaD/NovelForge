@@ -106,7 +106,12 @@ export function collectImageCandidates(document: Document): ImageCandidate[] {
   const base = document.baseURI;
   const candidates: ImageCandidate[] = [];
   const elements = document.querySelectorAll('img, canvas, [style*="background"]');
+  // With layout (a real browser), elements that render no box at all are
+  // hidden (display: none), e.g. the reader a single-page site keeps after
+  // going back to the series page. Without layout (tests) nothing is hidden.
+  const hasLayout = (document.documentElement?.getBoundingClientRect().height ?? 0) > 0;
   elements.forEach((element) => {
+    if (hasLayout && element.getClientRects().length === 0) return;
     const order = candidates.length;
     const { width, height, naturalWidth, renderedWidth } = measure(element);
     const { inAdContainer, inPageChrome } = contextOf(element);

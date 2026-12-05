@@ -5,7 +5,7 @@
  * mirror in app/lib/engine_host/bridge/ and bump PROTOCOL_VERSION in both.
  */
 
-export const PROTOCOL_VERSION = 6;
+export const PROTOCOL_VERSION = 7;
 
 /** Name of the flutter_inappwebview JavaScript handler the engine posts to. */
 export const HANDLER_NAME = 'nf';
@@ -71,7 +71,13 @@ export type EngineCommand =
   | 'pickerGrow'
   | 'pickerShrink'
   | 'pickerStop'
-  | 'collectChapters';
+  | 'collectChapters'
+  /**
+   * v7: bring the next page that has no image yet near the screen, so a
+   * reader that only creates images when you get close loads it. Sent by
+   * the reader while the extraction has pending pages.
+   */
+  | 'loadPending';
 
 export const ENGINE_COMMANDS: readonly EngineCommand[] = [
   'analyze',
@@ -85,6 +91,7 @@ export const ENGINE_COMMANDS: readonly EngineCommand[] = [
   'pickerShrink',
   'pickerStop',
   'collectChapters',
+  'loadPending',
 ];
 
 /** A site rule as the app sends it (v5); every field is a CSS selector. */

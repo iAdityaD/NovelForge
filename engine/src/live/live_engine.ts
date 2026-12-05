@@ -12,6 +12,7 @@ import { createDevOverlay, OVERLAY_ATTRIBUTE, type DevOverlay } from '../devtool
 import type { PageAnalysis } from '../model';
 import { clampString, ENGINE_COMMANDS, LIMITS, type EngineCommand, type EngineConfig } from '../protocol';
 import { collectChapters } from './collect_chapters';
+import { nextPendingElement } from './load_pending';
 import { fingerprintOf, onlyExtractionChanged, toPageAnalyzedPayload, toWireChapters, toWireExtraction } from './payload';
 import { createScheduler, type Clock } from './scheduler';
 
@@ -252,6 +253,9 @@ export function startLiveEngine(deps: LiveEngineDeps): LiveEngine {
           .finally(() => {
             collecting = false;
           });
+        break;
+      case 'loadPending':
+        nextPendingElement(document, lastAnalysis?.extraction)?.scrollIntoView({ block: 'center' });
         break;
     }
   };

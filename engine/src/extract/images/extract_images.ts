@@ -7,6 +7,7 @@ import { siteOf } from '../../util/url';
 import { findContentContainer, isLargeCandidate } from './container';
 import { classifyCandidates, type CandidateFacts } from './filter';
 import { orderPages } from './order';
+import { countEmptySlots } from './page_slots';
 
 export interface ImageExtractionResult {
   readonly container: Element | null;
@@ -84,12 +85,18 @@ export function extractImages(
     };
   });
 
+  // Page boxes whose image the site has not created yet count as pending.
+  const emptySlots = countEmptySlots(
+    container.element,
+    kept.map(({ candidate }) => candidate.element),
+  );
+
   return {
     container: container.element,
     containerSelector: uniqueSelector(container.element),
     pages,
     dropped,
-    pendingCount,
+    pendingCount: pendingCount + emptySlots,
     largeImageCount,
     canvasCount,
   };

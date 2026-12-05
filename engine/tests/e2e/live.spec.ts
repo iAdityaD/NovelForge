@@ -60,6 +60,15 @@ function latestPages(messages: readonly Received[]): string[] {
   return extraction?.pages.map((page) => page.url) ?? [];
 }
 
+function latestExtraction(messages: readonly Received[]): WireExtraction | undefined {
+  let extraction: WireExtraction | undefined;
+  for (const { message } of messages) {
+    if (message.type === 'PAGE_ANALYZED') extraction = (message.payload as unknown as PageAnalyzedPayload).extraction;
+    if (message.type === 'EXTRACTION_UPDATED') extraction = message.payload['extraction'] as WireExtraction;
+  }
+  return extraction;
+}
+
 function latestKind(messages: readonly Received[]): string | undefined {
   const analyzed = messages.filter(({ message }) => message.type === 'PAGE_ANALYZED');
   return analyzed.at(-1)?.message.payload['kind'] as string | undefined;
@@ -212,4 +221,69 @@ test('collectChapters presses through list page buttons (v6)', async ({ page }) 
   // The visible list is back on page 2.
   await page.waitForTimeout(400);
   await expect(page.locator('#chapter-pager .active')).toHaveText('2');
+});
+
+// Real-site case (MangaFire): one sized box per page, images created only
+// when a box comes near the screen. Pending boxes count, and loadPending
+// brings them in one by one (v7).
+test('page boxes without images count as pending and load on request (v7)', async ({ page }) => {
+  const total = 20;
+  const pageUrl = 'https://virtual.test/title/hero/chapter/abc12';
+  const boxes = Array.from(
+    { length: total },
+    (_, n) =>
+      `<div class="reader-page reader-page--loading" data-index="${n}" style="height:1200px;width:100%"><span>${n + 1}</span></div>`,
+  ).join('');
+  const html = `<!doctype html><html><head><title>Hero Chapter 12</title></head><body style="margin:0">
+    <div id="root"><main class="reader-surface"><div class="reader-strip">${boxes}</div></main></div>
+    <script>
+      const fill = (box) => {
+        if (box.querySelector('img')) return;
+        const n = Number(box.dataset.index);
+        const img = document.createElement('img');
+        img.src = 'https://cdn.virtual.test/hero/12/' + (n + 1) + '.jpg';
+        img.width = 800; img.height = 1200; img.style.width = '100%';
+        box.className = 'reader-page reader-page--loaded';
+        box.appendChild(img);
+      };
+      const io = new IntersectionObserver((entries) => entries.forEach((e) => e.isIntersecting && fill(e.target)), { rootMargin: '1000px' });
+      document.querySelectorAll('.reader-page').forEach((box) => io.observe(box));
+    </script></body></html>`;
+  await serve(page, html);
+  await inject(page);
+  await page.goto(pageUrl);
+  await page.waitForLoadState('load');
+  await page.waitForTimeout(1200);
+  const first = latestExtraction(await received(page));
+  expect(first?.pages.length).toBeGreaterThan(0);
+  expect((first?.pages.length ?? 0) + (first?.pendingCount ?? 0)).toBe(total);
+
+  for (let i = 0; i < total; i++) {
+    const current = latestExtraction(await received(page));
+    if (current && current.pendingCount === 0) break;
+    await page.evaluate(
+      ({ apiName, nonce }) => (window as unknown as Record<string, (n: string, c: string) => void>)[apiName]?.(nonce, 'loadPending'),
+      { apiName: config.apiName, nonce: config.tabNonce },
+    );
+    await page.waitForTimeout(500);
+  }
+  const last = latestExtraction(await received(page));
+  expect(last?.pages.length).toBe(total);
+  expect(last?.pendingCount).toBe(0);
+});
+
+// Real-site case (MangaFire, after going back): the series page with the
+// old reader still in the DOM but hidden. Hidden images are not pages.
+test('a hidden reader left in the page does not make a series page a chapter', async ({ page }) => {
+  const pages = Array.from({ length: 8 }, (_, n) => `<img src="https://cdn.spa.test/c12/${n + 1}.jpg" width="800" height="1200" style="width:100%">`).join('');
+  const chapters = Array.from({ length: 30 }, (_, n) => `<li><a href="/title/hero/chapter-${30 - n}">Chapter ${30 - n}</a></li>`).join('');
+  const html = `<!doctype html><html><head><title>Hero - SPA</title></head><body>
+    <div class="reader" style="display:none"><div class="strip">${pages}</div></div>
+    <main><h1>Hero</h1><ul class="chapters">${chapters}</ul></main></body></html>`;
+  await serve(page, html);
+  await inject(page);
+  await page.goto('https://spa.test/title/hero');
+  await page.waitForLoadState('load');
+  await page.waitForTimeout(1000);
+  expect(latestKind(await received(page))).toBe('title_details');
 });

@@ -238,6 +238,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
+            persist: false,
             behavior: SnackBarBehavior.floating,
             content: const Text('No chapter found on this page yet'),
             action: ref.read(siteRuleHooksProvider) == null
@@ -582,6 +583,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     if (!mounted || cleared.isEmpty) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
+        persist: false,
         content: const Text('Recently read cleared'),
         behavior: SnackBarBehavior.floating,
         action: SnackBarAction(
@@ -605,6 +607,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     if (!mounted || cleared.isEmpty) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
+        persist: false,
         content: const Text('Browsing history cleared'),
         behavior: SnackBarBehavior.floating,
         action: SnackBarAction(
@@ -792,6 +795,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
+              persist: false,
               content: Text('Opened in a new tab'),
               behavior: SnackBarBehavior.floating,
             ),
