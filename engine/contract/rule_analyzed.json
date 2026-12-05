@@ -11,13 +11,16 @@
       "chapter_text": 0,
       "title_details": 0,
       "listing": 0,
-      "other": 0.01
+      "other": 0
     },
     "signals": [
       "pages:9",
       "url:chapter",
       "nav",
       "title:chapter",
+      "chapter_links:2",
+      "series:1/max 2",
+      "url:chapter_of_links",
       "thumbnail_links:1"
     ],
     "extraction": {

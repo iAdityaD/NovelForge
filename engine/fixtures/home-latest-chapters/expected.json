@@ -1,0 +1,5 @@
+{
+  "description": "A site home: cards of many series, each with its latest chapter link (a few chapter links per series, not one series' list). Real-site case: a novel site's home taken for a series page.",
+  "url": "https://mangasite.test/",
+  "kind": "listing"
+}

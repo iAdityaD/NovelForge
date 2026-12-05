@@ -36,6 +36,10 @@ const base: PageFeatures = {
   mainParagraphs: 0,
   mainLinkDensity: 0,
   chapterLinkCount: 0,
+  seriesChapterLinks: 0,
+  linkedSeriesCount: 0,
+  pageIsSeries: false,
+  pageIsChapter: false,
   thumbnailLinkCount: 0,
   jsonLdTypes: [],
 };
@@ -46,7 +50,23 @@ describe('classifier', () => {
   it('classifies the main page kinds', () => {
     expect(kindOf({ confidentPages: 8, urlHasChapterKeyword: true, hasNavigation: true })).toBe('chapter_images');
     expect(kindOf({ mainTextLength: 4000, mainParagraphs: 20, hasNavigation: true })).toBe('chapter_text');
-    expect(kindOf({ chapterLinkCount: 40 })).toBe('title_details');
+    expect(kindOf({ chapterLinkCount: 40, seriesChapterLinks: 40, linkedSeriesCount: 1 })).toBe('title_details');
+    // A novel's series page: summary text, but its own chapters listed.
+    expect(
+      kindOf({
+        mainTextLength: 1600,
+        mainParagraphs: 9,
+        hasNavigation: true,
+        chapterLinkCount: 40,
+        seriesChapterLinks: 40,
+        linkedSeriesCount: 1,
+        pageIsSeries: true,
+      }),
+    ).toBe('title_details');
+    // A site home with "latest chapter" links of many series.
+    expect(
+      kindOf({ chapterLinkCount: 20, seriesChapterLinks: 2, linkedSeriesCount: 10, thumbnailLinkCount: 20 }),
+    ).toBe('listing');
     expect(kindOf({ thumbnailLinkCount: 24 })).toBe('listing');
     expect(kindOf({})).toBe('other');
   });

@@ -660,6 +660,51 @@ def _():
     return doc("Ep. 12 - The Test | Hero Academy", body), expected
 
 
+@fixture(
+    "home-latest-chapters",
+    "A site home: cards of many series, each with its latest chapter link (a few chapter links per series, "
+    "not one series' list). Real-site case: a novel site's home taken for a series page.",
+)
+def _():
+    cards = "\n".join(
+        f'<div class="card"><a href="{SITE}/series-{i}.html"><img src="{CDN}/covers/series-{i}.jpg" width="200" height="280"></a>'
+        f'<h3><a href="{SITE}/series-{i}.html">Series {i}</a></h3>'
+        f'<a href="{SITE}/series-{i}/chapter-{100 + i}.html">Chapter {100 + i}</a> '
+        f'<a href="{SITE}/series-{i}/chapter-{99 + i}.html">Chapter {99 + i}</a></div>'
+        for i in range(1, 13)
+    )
+    body = f"""{chrome_top()}<main><h2>Latest updates</h2><div class="grid">{cards}</div></main>{chrome_bottom()}"""
+    return doc("Read free novels online - MangaSite", body), {"url": f"{SITE}/", "kind": "listing"}
+
+
+@fixture(
+    "title-details-novel-summary",
+    "A novel's series page: a long summary, a 'Read first' link and its chapter list with short labels "
+    "(C40 - Title). Real-site case: taken for a novel chapter because of the summary.",
+)
+def _():
+    summary = "".join(
+        f"<p>{'The hero wakes in a world where time folds back on itself, and every ending is a new start. ' * 2}</p>"
+        for _ in range(9)
+    )
+    chapters = "\n".join(
+        f'<li><a href="{SITE}/lord-of-time/chapter-{n}.html">C{n} - The Turn {n}</a></li>' for n in range(40, 0, -1)
+    )
+    body = f"""{chrome_top()}<main><div class="info"><img src="{CDN}/covers/lord.jpg" width="300" height="420" alt="Lord of Time">
+<h1>Lord of Time</h1><a class="btn" href="{SITE}/lord-of-time/chapter-1.html">Read first</a></div>
+<div class="desc">{summary}</div><h2>Latest chapters</h2><ul class="list-chapter">{chapters}</ul></main>{chrome_bottom()}"""
+    return doc("Lord of Time - Read Novel Online - MangaSite", body), {
+        "url": f"{SITE}/lord-of-time.html",
+        "kind": "title_details",
+        "title": {
+            "name": "Lord of Time",
+            "coverUrl": f"{CDN}/covers/lord.jpg",
+            "chapterCount": 40,
+            "newestChapter": f"{SITE}/lord-of-time/chapter-40.html",
+        },
+    }
+
+
 def main():
     for name, (description, builder) in FIXTURES.items():
         html, expected = builder()

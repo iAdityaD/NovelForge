@@ -7,14 +7,16 @@
     "seq": 1,
     "kind": "title_details",
     "confidence": {
-      "chapter_images": 0.02,
-      "chapter_text": 0.02,
-      "title_details": 0.83,
+      "chapter_images": 0,
+      "chapter_text": 0,
+      "title_details": 0.96,
       "listing": 0.01,
-      "other": 0.14
+      "other": 0.04
     },
     "signals": [
       "chapter_links:20",
+      "series:1/max 20",
+      "url:series_of_links",
       "thumbnail_links:1"
     ],
     "title": {

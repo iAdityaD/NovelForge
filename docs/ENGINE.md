@@ -42,7 +42,17 @@ Weighted heuristic scorer. Each page gets a score per kind: `chapter_images`, `c
 | Text | main-block text length, paragraph count, link density (text vs. links), average paragraph length |
 | Navigation | presence of next/prev links (text, `rel=next`, arrows, `chapter` in href), chapter `<select>` dropdowns |
 | Metadata | JSON-LD types (`ComicIssue`, `Chapter`, `Book`, `CreativeWorkSeries`), Open Graph type, `<title>` patterns like "Chapter 12" |
-| Structure | a list of ≥ 10 links whose texts look like chapter labels → `title_details` / `listing` |
+| Structure | chapter links grouped by series (§2.1) → `title_details` / `listing` / chapter |
+
+### 2.1 Chapter links by series (rebuild step 2, D27)
+
+A chapter link is a same-site link whose URL names a chapter (`chapter-12`, `/chapter/ab12`, `ep-3`, `c12`), or whose text is a chapter label. Its **series** is its URL path cut before the chapter part (`/manga/x/chapter-12` → `/manga/x`). Then:
+
+- **Series page**: one series has most of the chapter links (≥ 12 for full weight), and the page's own URL is that series' path or shares its last segment (`/manga/x` ↔ `/chapter/x`). A long summary does not make it a chapter.
+- **Site home / updates list**: chapter links spread over many series (3+), unless one series has nearly all of them (a sidebar of other series next to a long list).
+- **Chapter**: the page's own URL is one of that series' chapters.
+
+Checked on real pages saved by the user with `scripts/check_captures.mjs` (9 of 9 right on MangaFire, MangaHub and NovelFull home, series and chapter pages; the old scorer got 6). Fixtures: `home-latest-chapters`, `title-details-novel-summary`.
 
 Weights live in one config file (`classify/weights.ts`) so they are easy to tune and later replace with a trained model.
 

@@ -1,6 +1,7 @@
 /** Runs classification and extraction on a document. */
 
 import type { ChapterExtraction, ChapterNavigation, NavLink, PageAnalysis, TitleInfo } from './model';
+import { chapterLinkStats } from './classify/chapter_links';
 import { describeSignals, scoreKinds, toConfidences, topKind, type PageFeatures } from './classify/classifier';
 import { extractImages } from './extract/images/extract_images';
 import { parseChapterNumber } from './extract/meta/chapter_number';
@@ -13,17 +14,6 @@ import { matchOne, type SiteRule } from './rules/site_rule';
 import { toAbsoluteUrl, withoutQuery } from './util/url';
 
 const URL_CHAPTER = /(?:chapter|chap|[/_-]ch[-_.]?\d|episode|[/_-]ep[-_.]?\d|\/read\/|viewer|\/c\d+)/i;
-
-function countChapterLinks(document: Document, pageUrl: string): number {
-  const seen = new Set<string>();
-  document.querySelectorAll('a[href]').forEach((anchor) => {
-    const text = (anchor.textContent ?? '').trim();
-    if (text.length > 80 || parseChapterNumber(text) === null) return;
-    const href = anchor.getAttribute('href') ?? '';
-    if (withoutQuery(href) !== withoutQuery(pageUrl)) seen.add(href);
-  });
-  return seen.size;
-}
 
 function countThumbnailLinks(document: Document): number {
   const seen = new Set<string>();
@@ -99,6 +89,7 @@ export function analyzePage(
   const textBlock = findMainTextBlock(document);
   const textStats = textBlock ? statsOf(textBlock) : { textLength: 0, paragraphCount: 0, linkDensity: 0 };
 
+  const links = chapterLinkStats(document, pageUrl);
   const features: PageFeatures = {
     confidentPages: images.pages.filter((page) => !page.uncertain).length,
     canvasPages: images.canvasCount,
@@ -111,7 +102,11 @@ export function analyzePage(
     mainTextLength: textStats.textLength,
     mainParagraphs: textStats.paragraphCount,
     mainLinkDensity: textStats.linkDensity,
-    chapterLinkCount: countChapterLinks(document, pageUrl),
+    chapterLinkCount: links.total,
+    seriesChapterLinks: links.largestSeries,
+    linkedSeriesCount: links.seriesCount,
+    pageIsSeries: links.pageIsSeries,
+    pageIsChapter: links.pageIsChapter,
     thumbnailLinkCount: countThumbnailLinks(document),
     jsonLdTypes: metadata.jsonLdTypes,
   };
