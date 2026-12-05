@@ -1,0 +1,18 @@
+{
+  "description": "Next / previous chapter as icon-only buttons named by aria-label, plus an end-of-chapter panel with 'Previous Ch. 156' / 'Next Ch. 158' buttons. No links. Real-site case (MangaFire).",
+  "url": "https://mangasite.test/manga/hero/chapter-12",
+  "kind": "chapter_images",
+  "pages": [
+    "https://cdn.mangasite.test/manga/hero/ch-12/001.jpg",
+    "https://cdn.mangasite.test/manga/hero/ch-12/002.jpg",
+    "https://cdn.mangasite.test/manga/hero/ch-12/003.jpg",
+    "https://cdn.mangasite.test/manga/hero/ch-12/004.jpg",
+    "https://cdn.mangasite.test/manga/hero/ch-12/005.jpg",
+    "https://cdn.mangasite.test/manga/hero/ch-12/006.jpg"
+  ],
+  "titleName": "Hero Academy",
+  "chapterLabel": "Chapter 12",
+  "chapterNumber": 12,
+  "nextClick": true,
+  "prevClick": true
+}

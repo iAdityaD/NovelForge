@@ -4,7 +4,7 @@
  */
 
 import type { TitleChapter, TitleInfo } from '../../model';
-import { seriesKeyOf } from '../../classify/chapter_links';
+import { ownSeriesKey, seriesKeyOf } from '../../classify/chapter_links';
 import { extractChapterLabel, parseChapterNumber, parseChapterNumberFromUrl } from '../meta/chapter_number';
 import { resolveImageSource } from '../images/resolve';
 import { hostOf, toAbsoluteUrl, withoutHash } from '../../util/url';
@@ -120,9 +120,14 @@ function ownSeriesOnly(chapters: TitleChapter[]): TitleChapter[] {
     }
   }
   if (main === null || most < chapters.length / 2) return chapters;
+  const parentOf = (key: string): string => key.slice(0, key.lastIndexOf('/'));
   return chapters.filter((chapter) => {
     const key = seriesKeyOf(chapter.url);
-    return key === null || key === main;
+    if (key !== null) return key === main;
+    // A link to another series' own page next to this one ("Chapter 174"
+    // on a recommendation card) is not this series' chapter.
+    const asSeries = ownSeriesKey(chapter.url);
+    return asSeries === null || asSeries === main || parentOf(asSeries) !== parentOf(main);
   });
 }
 

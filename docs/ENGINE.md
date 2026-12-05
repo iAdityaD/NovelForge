@@ -128,6 +128,8 @@ Some readers draw pages on `<canvas>` or scramble tiles. v1 detects this and rep
 
 Row labels that start with the number (`#390 - Page 390`, `C157 - Title`) are read before the URL, because some sites put an id in the URL. In URLs, `chapter-10-5` is 10.5 but `chapter-157-157-title` is 157. A series page's chapter list keeps only the series with most of its chapter links (a sidebar of other series' latest chapters is dropped).
 
+
+Step 5: a link with no chapter in its URL that points at *another* series' own page beside this one (same parent path, like `/title/other` next to `/title/this`) is dropped from the list: recommendation cards that say "Chapter 174" (MangaFire). Fixture `title-details-recommendation-cards`. Icon-only next / previous buttons named by `aria-label` ("Next chapter (158)") are pressed with `clickNext` / `clickPrev`; fixture `nav-icon-buttons-aria`.
 ### 3.5 Page boxes that load on approach (v7)
 
 Some readers put one sized box per page in the strip and create the image only when the box nears the screen. When at least two kept pages sit in boxes of one kind (tag + first class) directly under the container, boxes of that kind with no image count as pending. Command `loadPending` scrolls the first such box (or the first image still on a placeholder) into view; the reader sends it every 0.7 s while pages are pending and stops after 15 tries without progress. Images that render no box (`display: none`) are not candidates when the page has layout. E2E: "page boxes without images…", "a hidden reader left in the page…".

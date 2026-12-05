@@ -40,7 +40,7 @@ for (const dir of readdirSync(root).filter((d) => existsSync(join(root, d, 'mani
   const got = analyzed?.kind;
   console.log(`\n${got === want ? 'OK  ' : 'FAIL'} ${dir} ${manifest.main}\n  want ${want}, got ${got}  [${conf}]`);
   console.log('  signals:', (analyzed?.signals ?? []).join(', '));
-  if (extraction) console.log(`  extraction: ${extraction.pages.length} pages, ${extraction.pendingCount} pending, ${extraction.pages.filter((p) => p.uncertain).length} uncertain, dropped ${extraction.dropped?.length}, label=${extraction.chapterLabel} title=${extraction.titleName} next=${extraction.next?.url ?? '-'} prev=${extraction.prev?.url ?? '-'}`);
+  if (extraction) console.log(`  extraction: ${extraction.pages.length} pages, ${extraction.pendingCount} pending, ${extraction.pages.filter((p) => p.uncertain).length} uncertain, dropped ${extraction.dropped?.length}, label=${extraction.chapterLabel} title=${extraction.titleName} next=${extraction.next?.url ?? '-'} prev=${extraction.prev?.url ?? '-'} buttons=${extraction.nextClick ? 'next' : ''}${extraction.prevClick ? ' prev' : ''}`);
   if (analyzed?.title) console.log(`  title: ${analyzed.title.name} chapters=${analyzed.title.chapters.length} listPages=${analyzed.title.listPages?.length ?? 0} pager=${JSON.stringify(analyzed.title.pager)} first=${JSON.stringify(analyzed.title.chapters.slice(0, 3))}`);
   if (analyzed?.textParagraphs != null) console.log('  textParagraphs:', analyzed.textParagraphs);
   const imgs = await page.evaluate(() => Array.from(document.images).filter((i) => i.naturalWidth > 0).length + '/' + document.images.length);

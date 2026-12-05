@@ -705,6 +705,54 @@ def _():
     }
 
 
+@fixture(
+    "title-details-recommendation-cards",
+    "A series page whose chapter list sits next to recommendation cards that say 'Chapter 174' but link to "
+    "another series' own page. Real-site case (MangaFire): those cards were listed as chapters.",
+)
+def _():
+    chapters = "\n".join(
+        f'<li><a href="{SITE}/title/ro8-hero/chapter/{n:04d}x">Chapter {n}</a></li>' for n in range(20, 0, -1)
+    )
+    cards = "\n".join(
+        f'<div class="card"><a href="{SITE}/title/k{i}-other-{i}"><img src="{CDN}/covers/o{i}.jpg" width="160" height="230" alt="Other {i}">'
+        f'<span>Other {i}</span><span>Chapter {170 + i}</span></a></div>'
+        for i in range(1, 7)
+    )
+    body = f"""{chrome_top()}<main><div class="info"><img src="{CDN}/covers/hero.jpg" width="300" height="420" alt="Hero">
+<h1>Hero</h1></div><ul class="chapter-list">{chapters}</ul><section class="recommend">{cards}</section></main>{chrome_bottom()}"""
+    return doc("Hero - MangaSite", body), {
+        "url": f"{SITE}/title/ro8-hero",
+        "kind": "title_details",
+        "title": {
+            "name": "Hero",
+            "coverUrl": f"{CDN}/covers/hero.jpg",
+            "chapterCount": 20,
+            "newestChapter": f"{SITE}/title/ro8-hero/chapter/0020x",
+        },
+    }
+
+
+@fixture(
+    "nav-icon-buttons-aria",
+    "Next / previous chapter as icon-only buttons named by aria-label, plus an end-of-chapter panel with "
+    "'Previous Ch. 156' / 'Next Ch. 158' buttons. No links. Real-site case (MangaFire).",
+)
+def _():
+    p = page_urls(6)
+    svg = '<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>'
+    body = f"""{chrome_top()}<div class="reader-header"><button type="button" class="control control--icon" aria-label="Previous chapter (11)">{svg}</button>
+<span>Chapter 12</span><button type="button" class="control control--icon" aria-label="Next chapter (13)">{svg}</button></div>
+<div class="reader-strip">{imgs(p)}</div>
+<section class="reader-end"><h2>End of Ch. 12</h2><div class="reader-end__nav">
+<button type="button" class="reader-end__button">{svg}<span><span>Previous</span><span>Ch. 11</span></span></button>
+<button type="button" class="reader-end__button reader-end__button--next">{svg}<span><span>Next</span><span>Ch. 13</span></span></button></div></section>{chrome_bottom()}"""
+    expected = chapter_expect(p, nextClick=True, prevClick=True)
+    for key in ("next", "prev", "chapterList"):
+        del expected[key]
+    return doc("Hero Academy Chapter 12 - MangaSite", body), expected
+
+
 MADARA_HEAD = f'<link rel="stylesheet" href="{SITE}/wp-content/themes/madara/style.css">'
 THEMESIA_HEAD = f'<link rel="stylesheet" href="{SITE}/wp-content/themes/mangareader/style.css">'
 
