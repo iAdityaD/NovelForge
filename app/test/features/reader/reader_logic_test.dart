@@ -95,6 +95,44 @@ void main() {
     });
   });
 
+  group('mergePages', () {
+    ChapterPage page(int n) =>
+        ChapterPage(index: n, url: 'https://cdn.test/$n.jpg');
+    List<int> numbers(List<ChapterPage> pages) => [
+      for (final p in pages) int.parse(p.url.split('/').last.split('.').first),
+    ];
+
+    test('pages a reader dropped far from view stay, in their place', () {
+      // Real-site case (MangaFire): scrolling on drops pages 1 to 5.
+      final shown = [for (var n = 1; n <= 11; n++) page(n)];
+      final latest = [for (var n = 6; n <= 12; n++) page(n)];
+      final merged = mergePages(shown, latest);
+      expect(numbers(merged), [for (var n = 1; n <= 12; n++) n]);
+      expect(
+        [for (final p in merged) p.index],
+        [for (var i = 0; i < 12; i++) i],
+      );
+      expect(
+        pendingAfterMerge(shown: 12, latestPages: 7, latestPending: 30),
+        25,
+      );
+    });
+
+    test(
+      'a gap in the middle is kept and new pages go where the page puts them',
+      () {
+        final shown = [page(1), page(2), page(3), page(4)];
+        final latest = [page(1), page(4), page(5)];
+        expect(numbers(mergePages(shown, latest)), [1, 2, 3, 4, 5]);
+        expect(numbers(mergePages(const [], latest)), [1, 4, 5]);
+        expect(
+          pendingAfterMerge(shown: 5, latestPages: 3, latestPending: 0),
+          0,
+        );
+      },
+    );
+  });
+
   group('VerticalLayout', () {
     test('positions pages and finds the page at an offset', () {
       final layout = VerticalLayout([1.5, 1, 2]);
