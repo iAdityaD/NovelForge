@@ -1,7 +1,7 @@
 /** Runs classification and extraction on a document. */
 
 import type { ChapterExtraction, ChapterNavigation, NavLink, PageAnalysis, TitleInfo } from './model';
-import { chapterLinkStats } from './classify/chapter_links';
+import { chapterLinkStats, ownSeriesKey, sameSeries, seriesKeyOf } from './classify/chapter_links';
 import { describeSignals, scoreKinds, toConfidences, topKind, type PageFeatures } from './classify/classifier';
 import { extractImages } from './extract/images/extract_images';
 import { extractChapterLabel, parseChapterNumber } from './extract/meta/chapter_number';
@@ -49,9 +49,25 @@ function recipeNav(element: Element | null, pageUrl: string): { link?: NavLink }
   return { link: { url: href, confidence: 0.95 } };
 }
 
-/** Chapter links inside a recipe's chapter list, counted like the page's. */
-function countLinksIn(root: Element | null): number {
-  return root === null ? 0 : root.querySelectorAll('a[href]').length;
+/**
+ * Whether a recipe's chapter list is this page's own series: it has links,
+ * and when their URLs name a series, it is the page's (a learned list
+ * selector can also match another page's sidebar of other series).
+ */
+function isOwnList(root: Element | null, pageUrl: string): boolean {
+  if (root === null) return false;
+  const anchors = Array.from(root.querySelectorAll('a[href]'));
+  if (anchors.length === 0) return false;
+  const counts = new Map<string, number>();
+  for (const anchor of anchors) {
+    const href = toAbsoluteUrl(anchor.getAttribute('href') ?? '', pageUrl);
+    const key = href ? seriesKeyOf(href) : null;
+    if (key !== null) counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  if (counts.size === 0) return true;
+  if (counts.size > 3) return false;
+  const [main] = [...counts.entries()].sort((a, b) => b[1] - a[1])[0] ?? [''];
+  return sameSeries(ownSeriesKey(pageUrl), main);
 }
 
 /**
@@ -142,7 +158,10 @@ export function analyzePage(
   // The user (or a recipe) said where the pages are: trust it.
   const ruled = ruleContent !== null && images.pages.length > 0;
   // A recipe's chapter list with links in it makes a series page.
-  const seriesList = !ruled && recipeMatch?.chapters && countLinksIn(recipeMatch.chapters) > 0 ? recipeMatch.chapters : null;
+  const seriesList =
+    !ruled && !links.pageIsChapter && recipeMatch?.chapters && isOwnList(recipeMatch.chapters, pageUrl)
+      ? recipeMatch.chapters
+      : null;
   const scored = toConfidences(scoreKinds(features));
   const confidence = ruled
     ? { ...scored, chapter_images: userContent !== null ? 0.99 : Math.max(scored.chapter_images, 0.95) }

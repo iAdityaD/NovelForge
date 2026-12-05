@@ -74,3 +74,25 @@ describe('recipes', () => {
     );
   });
 });
+
+describe('recipe chapter lists', () => {
+  it("a learned list selector that matches another page's sidebar does not make it a series page", async () => {
+    const { recipeFromLearned } = await import('../../src/recipes/recipe');
+    const learned = recipeFromLearned({ chapters: 'ul.chapters' });
+    const items = Array.from(
+      { length: 6 },
+      (_, i) => `<li><a href="/manga/other-${i}/chapter-${10 + i}">Chapter ${10 + i}</a></li>`,
+    ).join('');
+    const home = documentOf(`<h1>Latest</h1><ul class="chapters">${items}</ul>`, 'https://site.test/');
+    expect(analyzePage(home, home.URL, () => 0, null, [learned]).kind).not.toBe('title_details');
+
+    const own = Array.from(
+      { length: 6 },
+      (_, i) => `<li><a href="/manga/hero/chapter-${6 - i}">Chapter ${6 - i}</a></li>`,
+    ).join('');
+    const series = documentOf(`<h1>Hero</h1><ul class="chapters">${own}</ul>`, 'https://site.test/manga/hero');
+    const analysis = analyzePage(series, series.URL, () => 0, null, [learned]);
+    expect(analysis.kind).toBe('title_details');
+    expect(analysis.title?.chapters).toHaveLength(6);
+  });
+});

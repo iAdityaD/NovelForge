@@ -88,7 +88,7 @@ export function ownSeriesKey(url: string): string | null {
  * Whether a page's own key names the same series as a chapter group:
  * equal, or the same last segment (`/manga/x` and `/chapter/x`).
  */
-function sameSeries(pageKey: string | null, groupKey: string): boolean {
+export function sameSeries(pageKey: string | null, groupKey: string): boolean {
   if (pageKey === null) return false;
   if (pageKey === groupKey) return true;
   const last = (key: string): string => key.slice(key.lastIndexOf('/') + 1);

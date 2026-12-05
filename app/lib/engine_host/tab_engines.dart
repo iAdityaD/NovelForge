@@ -116,6 +116,9 @@ TabEngines tabEngines(Ref ref) {
   final rules = ref.read(siteRuleRepositoryProvider);
   final recipes = ref.read(learnedRecipeRepositoryProvider);
   final sources = ref.read(recipeSourceRepositoryProvider);
+  // What each page last taught: a page analysed again (more images, a
+  // changed kind) must not count as a second page agreeing.
+  final taught = <String, String>{};
   late final TabEngines engines;
   engines = TabEngines(
     onMessage: (tabId, message) {
@@ -126,12 +129,13 @@ TabEngines tabEngines(Ref ref) {
       if (learned != null &&
           !engines.isPrivate(tabId) &&
           (ref.read(learnRecipesProvider).value ?? false)) {
-        unawaited(
-          recipes.observe(
-            (message as PageAnalyzed).analysis.url,
-            learned.toSaved(),
-          ),
-        );
+        final url = (message as PageAnalyzed).analysis.url;
+        final saved = learned.toSaved();
+        if (taught[url] != saved) {
+          if (taught.length > 500) taught.clear();
+          taught[url] = saved;
+          unawaited(recipes.observe(url, saved));
+        }
       }
       // Flag a rule that stopped matching (or matches again) for the list.
       if (message is PageAnalyzed && message.analysis.rule != null) {

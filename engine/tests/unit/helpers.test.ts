@@ -6,7 +6,7 @@ import {
   parseChapterNumber,
   parseChapterNumberFromUrl,
 } from '../../src/extract/meta/chapter_number';
-import { cleanTitle } from '../../src/extract/meta/metadata';
+import { cleanTitle, withoutSeoWords } from '../../src/extract/meta/metadata';
 
 describe('compareNatural', () => {
   it('sorts numbers by value, never alphabetically', () => {
@@ -85,5 +85,15 @@ describe('chapter numbers from real sites', () => {
     expect(parseChapterNumberFromUrl('https://a.test/lord/chapter-157-157-2-mos.html')).toBe(157);
     expect(parseChapterNumberFromUrl('https://a.test/x/chapter-10-5')).toBe(10.5);
     expect(parseChapterNumberFromUrl('https://a.test/x/chapter-6492end-chapter-6492-finale.html')).toBe(6492);
+  });
+});
+
+describe('search-engine titles', () => {
+  it('drops the wording around the name, and only with its tail', () => {
+    expect(cleanTitle('Read Black Clover Manga Online for Free')).toBe('Black Clover');
+    expect(withoutSeoWords('Solo Leveling Manhwa Online Free')).toBe('Solo Leveling');
+    expect(withoutSeoWords('Lord of Time Novel Read Online')).toBe('Lord of Time');
+    expect(withoutSeoWords('Read or Die')).toBe('Read or Die');
+    expect(withoutSeoWords('Free')).toBe('Free');
   });
 });

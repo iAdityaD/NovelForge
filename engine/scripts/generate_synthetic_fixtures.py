@@ -753,6 +753,31 @@ def _():
     return doc("Hero Academy Chapter 12 - MangaSite", body), expected
 
 
+@fixture(
+    "title-details-seo-title",
+    "A series page whose og:title and <title> are a search-engine line ('Read Hero Manga Online for Free') "
+    "and whose h1 holds the name plus a 'Hot' label and alternative names. Real-site case (MangaHub).",
+)
+def _():
+    chapters = "\n".join(
+        f'<li><a href="{SITE}/chapter/hero_77/chapter-{n}"><span>#{n}</span> <span>The fight</span></a></li>' for n in range(12, 0, -1)
+    )
+    body = f"""{chrome_top()}<main><img src="{CDN}/covers/hero.jpg" width="300" height="420" alt="Hero">
+<h1 class="_3xnDj">Hero<a href="{SITE}/popular" class="label">Hot</a><small>ヒーロー; Héroe; Held</small></h1>
+<ul class="list-group">{chapters}</ul></main>{chrome_bottom()}"""
+    head = '<meta property="og:title" content="Read Hero Manga Online for Free">'
+    return doc("Read Hero Manga Online for Free", body, head), {
+        "url": f"{SITE}/manga/hero_77",
+        "kind": "title_details",
+        "title": {
+            "name": "Hero",
+            "coverUrl": f"{CDN}/covers/hero.jpg",
+            "chapterCount": 12,
+            "newestChapter": f"{SITE}/chapter/hero_77/chapter-12",
+        },
+    }
+
+
 MADARA_HEAD = f'<link rel="stylesheet" href="{SITE}/wp-content/themes/madara/style.css">'
 THEMESIA_HEAD = f'<link rel="stylesheet" href="{SITE}/wp-content/themes/mangareader/style.css">'
 

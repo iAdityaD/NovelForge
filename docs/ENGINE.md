@@ -164,6 +164,8 @@ v1 classifies text chapters and extracts the main block using text-density scori
 - Title name: JSON-LD → Open Graph `og:title` → breadcrumbs → `<h1>` → `<title>` minus site name and chapter part.
 - Chapter label/number: from headings, `<title>`, URL, selected `<option>` in chapter dropdowns. Parse `Chapter 10.5`, `Ch. 10 Part 2`, `Episode 3`, `第10話`, `10화`.
 
+
+Search-engine wording around a name is dropped (`withoutSeoWords`): "Read Black Clover Manga Online for Free" → "Black Clover". A leading "Read" goes only together with such a tail, so "Read or Die" stays. Fixture `title-details-seo-title` (MangaHub).
 ### 6.1 Series (title) pages
 When the page is classified `title_details`, the engine adds `title` (protocol v3):
 - **Name**: same chain as above.
@@ -196,7 +198,7 @@ A recipe is the same idea as a site rule, written ahead of time for a layout man
 - `chapter`: `pages` (container), `heading`, `next`, `prev`. Selectors match the **first** element, since themes repeat the nav at top and bottom.
 - `series`: `chapters` (the series' own list) and `name`.
 
-Order of trust: the user's site rule, then a recipe, then heuristics. A recipe's page container counts only when it holds an image; then the page is a chapter (confidence at least 0.95). A recipe's chapter list with links makes a series page (at least 0.95), its chapters come from that list only and its name replaces the page title, which on these sites is often an SEO line. Recipe next/prev must be a real link to another page: themes keep a disabled `#/next/` button on the newest chapter. When a recipe finds nothing, heuristics run as before. Analysis adds the signal `recipe:<id>`.
+Order of trust: the user's site rule, then a recipe, then heuristics. A recipe's page container counts only when it holds an image; then the page is a chapter (confidence at least 0.95). A recipe's chapter list makes a series page (at least 0.95) only when the page is not a chapter and the list is this series' own (when its links name a series, it is the page's; a learned selector can also match a sidebar of other series on another page), its chapters come from that list only and its name replaces the page title, which on these sites is often an SEO line. Recipe next/prev must be a real link to another page: themes keep a disabled `#/next/` button on the newest chapter. When a recipe finds nothing, heuristics run as before. Analysis adds the signal `recipe:<id>`.
 
 Built in (`src/recipes/themes.ts`): **Madara** (WordPress, the most common theme) and **MangaThemesia** (also sold as MangaReader / MangaStream). Selectors follow the themes' markup as used by community readers (D29). Fixtures: `recipe-madara-new-series`, `recipe-themesia-new-series`, `recipe-madara-one-strip` (all fail without recipes) and `recipe-themesia-last-chapter`.
 
@@ -209,7 +211,7 @@ When the heuristics alone are sure about a page (chapter at least 0.9, series li
 
 Only selectors built on ids or stable class names are kept (the picker's rules, §7, never `:nth-of-type`). Pages decided by a rule or recipe teach nothing: that is already written down.
 
-The app keeps one recipe per host (`learned_recipes`, schema v9), only while **Developer → Learn recipes from pages** is on and never from private tabs. A recipe is used after **two** pages taught the same one; it goes back to the engine with `setRecipe` after every `READY`, ahead of the theme recipes (user rule → learned → themes → heuristics).
+Each page counts once toward agreement (re-analyses of the same URL do not). The app keeps one recipe per host (`learned_recipes`, schema v9), only while **Developer → Learn recipes from pages** is on and never from private tabs. A recipe is used after **two** pages taught the same one; it goes back to the engine with `setRecipe` after every `READY`, ahead of the theme recipes (user rule → learned → themes → heuristics).
 
 **Self-repair:** when a site changes, its old selectors find nothing, the heuristics decide again, and sure pages start teaching a new recipe. Once two pages agree on it, it replaces the old one. A page that still agrees with the old recipe clears the newcomer. Nothing but selectors is stored: no copies of pages, no URLs beyond the host.
 

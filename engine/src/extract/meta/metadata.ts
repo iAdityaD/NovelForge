@@ -49,8 +49,22 @@ function meta(document: Document, property: string): string | undefined {
   return content ? content : undefined;
 }
 
+/** "Manga Online for Free" and the like, at the end of a search-engine title. */
+const SEO_TAIL =
+  /\s+(?:(?:manga|manhwa|manhua|webtoon|comics?|(?:light |web )?novel)\s+)?(?:online\s+(?:for\s+)?free|(?:read\s+)?online|for\s+free|free\s+online)$/i;
+
+/**
+ * Drops search-engine wording around a name: "Read Black Clover Manga
+ * Online for Free" → "Black Clover". A leading "Read" goes only with such a
+ * tail, so a title like "Read or Die" stays.
+ */
+export function withoutSeoWords(text: string): string {
+  if (!SEO_TAIL.test(text)) return text;
+  return text.replace(SEO_TAIL, '').replace(/^read\s+/i, '').trim();
+}
+
 function cleanPart(part: string): string {
-  return part
+  return withoutSeoWords(part)
     .replace(/\s*[-:,]?\s*(?:chapter|chap|ch|episode|ep)\.?\s*\d+(?:\.\d+)?.*$/i, '')
     .replace(/\s*(?:第\s*\d+\s*[話话章回]|\d+\s*화).*$/, '')
     .replace(/\s+-\s+.*$/, '')
