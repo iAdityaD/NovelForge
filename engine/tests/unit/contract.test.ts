@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { Window } from 'happy-dom';
 import { describe, expect, it } from 'vitest';
 import { analyzePage } from '../../src/analyze';
-import { toPageAnalyzedPayload, toWireExtraction } from '../../src/live/payload';
+import { toPageAnalyzedPayload, toWireChapters, toWireExtraction } from '../../src/live/payload';
 import { createMessage } from '../../src/protocol';
 import type { SiteRule } from '../../src/rules/site_rule';
 import { loadFixtures } from '../fixture_expectations';
@@ -110,6 +110,26 @@ describe('bridge contract samples', () => {
         imageCount: 0,
         label: 'Next',
         href: 'https://example.test/series/ch-2',
+      }),
+    );
+  });
+
+  it('PAGE_ANALYZED for a series with list page buttons (v6)', () => {
+    const analysis = analyse('title-details-button-pager');
+    expect(analysis.title?.pager).toEqual({ count: 3, current: 2 });
+    check('pager_title_analyzed.json', createMessage('PAGE_ANALYZED', nonce, toPageAnalyzedPayload(analysis, 1)));
+  });
+
+  it('CHAPTER_LIST after pressing through the list pages (v6)', () => {
+    check(
+      'chapter_list.json',
+      createMessage('CHAPTER_LIST', nonce, {
+        url: 'https://mangasite.test/manga/hero',
+        chapters: toWireChapters([
+          { url: 'https://mangasite.test/read/hero/en/chapter-2', label: 'Chapter 2', number: 2 },
+          { url: 'https://mangasite.test/read/hero/en/chapter-1', label: 'Chapter 1', number: 1 },
+        ]),
+        complete: true,
       }),
     );
   });

@@ -1,6 +1,6 @@
 /** Runs classification and extraction on a document. */
 
-import type { ChapterExtraction, ChapterNavigation, NavLink, PageAnalysis } from './model';
+import type { ChapterExtraction, ChapterNavigation, NavLink, PageAnalysis, TitleInfo } from './model';
 import { describeSignals, scoreKinds, toConfidences, topKind, type PageFeatures } from './classify/classifier';
 import { extractImages } from './extract/images/extract_images';
 import { parseChapterNumber } from './extract/meta/chapter_number';
@@ -142,8 +142,11 @@ export function analyzePage(
   const text = kind === 'chapter_text' ? extractText(document) : null;
   const titleInfo = kind === 'title_details' ? extractTitleInfo(document, pageUrl, metadata.titleName) : undefined;
   const listPages = pagination?.urls.filter((_, index) => index + 1 !== pagination.current).slice(0, 100);
+  // Page URLs beat buttons: the app can load those without pressing.
   const title =
-    titleInfo && listPages && listPages.length > 0 ? { ...titleInfo, listPages } : titleInfo;
+    titleInfo && listPages && listPages.length > 0
+      ? { ...withoutPager(titleInfo), listPages }
+      : titleInfo;
 
   return {
     url: pageUrl,
@@ -156,4 +159,9 @@ export function analyzePage(
     ...(ruleState ? { rule: ruleState } : {}),
     timingMs: Math.round((now() - started) * 10) / 10,
   };
+}
+
+function withoutPager(title: TitleInfo): TitleInfo {
+  const { pager: _pager, ...rest } = title;
+  return rest;
 }

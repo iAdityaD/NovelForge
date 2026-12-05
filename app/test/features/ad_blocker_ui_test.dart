@@ -123,6 +123,8 @@ void main() {
       120,
       scrollable: find.byType(Scrollable).last,
     );
+    await tester.ensureVisible(find.text('Ad-blocker and redirects'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Ad-blocker and redirects'));
     await letDatabaseFinish();
     expect(find.text('Block ads and trackers'), findsOneWidget);

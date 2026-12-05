@@ -1,0 +1,21 @@
+{
+  "v": 6,
+  "type": "CHAPTER_LIST",
+  "tabNonce": "contract-nonce-0123456789",
+  "payload": {
+    "url": "https://mangasite.test/manga/hero",
+    "chapters": [
+      {
+        "url": "https://mangasite.test/read/hero/en/chapter-2",
+        "label": "Chapter 2",
+        "number": 2
+      },
+      {
+        "url": "https://mangasite.test/read/hero/en/chapter-1",
+        "label": "Chapter 1",
+        "number": 1
+      }
+    ],
+    "complete": true
+  }
+}

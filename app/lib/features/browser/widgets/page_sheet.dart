@@ -8,6 +8,7 @@ import '../../../core/url/address_input.dart';
 import '../../../data/repositories/bookmark_repository.dart';
 import '../../../data/repositories/browser_settings_repository.dart';
 import '../../../data/repositories/library_repository.dart';
+import '../../../data/repositories/shortcut_repository.dart';
 import '../../../data/repositories/site_rule_repository.dart';
 import '../../../engine_host/adblock/blocked_log.dart';
 import '../../../ui/components/section_header.dart';
@@ -31,6 +32,7 @@ enum PageAction {
   engineDetails,
   fixPage,
   addToLibrary,
+  addShortcut,
   openInLibrary,
   recentReadLimit,
   blockedList,
@@ -225,6 +227,25 @@ class _PageSheet extends ConsumerWidget {
                       ? PageAction.openInLibrary
                       : PageAction.addToLibrary,
                 ),
+              );
+            },
+          ),
+        if (tab.url.startsWith('http'))
+          Builder(
+            builder: (context) {
+              final added = (ref.watch(shortcutsProvider).value ?? const [])
+                  .any((shortcut) => displayHost(shortcut.url) == host);
+              return ListTile(
+                leading: TintedIcon(
+                  added ? Icons.push_pin_rounded : Icons.push_pin_outlined,
+                  tint: IconTint.secondary,
+                ),
+                title: Text(added ? 'On your shortcuts' : 'Add to shortcuts'),
+                subtitle: Text(
+                  added ? '$host is on your home' : 'Pin $host to your home',
+                ),
+                enabled: !added,
+                onTap: () => pop(PageAction.addShortcut),
               );
             },
           ),

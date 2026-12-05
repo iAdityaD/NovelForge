@@ -25,7 +25,17 @@ Future<ProviderContainer> pumpApp(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('adds a visited site and a typed site as shortcuts', (
+  Future<void> letDatabaseFinish(WidgetTester tester) async {
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('shortcuts are only what the user adds, never visited sites', (
     tester,
   ) async {
     final container = await pumpApp(tester);
@@ -33,49 +43,65 @@ void main() {
       () => container
           .read(historyRepositoryProvider)
           .recordVisit(
-            url: 'https://read-manga.test/series/1',
-            title: 'Series',
+            url: 'https://popup-ads.test/landing',
+            title: 'Win a prize',
           ),
     );
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Add site'));
     await tester.pumpAndSettle();
-    expect(find.text('Sites you visit'), findsOneWidget);
+    expect(find.text('Add a site'), findsOneWidget);
+    expect(find.text('Popup Ads'), findsNothing);
 
-    Future<void> letDatabaseFinish() async {
-      for (var i = 0; i < 5; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 20)),
-        );
-        await tester.pump(const Duration(milliseconds: 50));
-      }
-      await tester.pumpAndSettle();
-    }
-
-    await tester.tap(find.text('Read Manga'));
-    await letDatabaseFinish();
     await tester.enterText(find.byType(TextField), 'example.org');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Example'));
-    await letDatabaseFinish();
+    await letDatabaseFinish(tester);
 
     final shortcuts = await tester.runAsync(
       () => container.read(shortcutRepositoryProvider).watchAll().first,
     );
-    expect(shortcuts!.map((s) => s.url), [
-      'https://read-manga.test/',
-      'https://example.org/',
-    ]);
+    expect(shortcuts!.map((s) => s.url), ['https://example.org/']);
 
     await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Read Manga'));
+    await tester.tap(find.text('Example'));
     await tester.pump(const Duration(milliseconds: 500));
     expect(
       container.read(tabsControllerProvider).activeTab?.url,
-      'https://read-manga.test/',
+      'https://example.org/',
     );
+  });
+
+  testWidgets('the page menu pins the site to shortcuts', (tester) async {
+    final container = await pumpApp(tester);
+    final tabs = container.read(tabsControllerProvider.notifier);
+    final id = container.read(tabsControllerProvider).activeTabId!;
+    tabs
+      ..navigate(id, 'https://read-manga.test/series/1/chapter-3')
+      ..onLoadStopped(id);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Page options'));
+    await tester.pumpAndSettle();
+    final sheetList = find.byType(Scrollable).last;
+    await tester.scrollUntilVisible(
+      find.text('Add to shortcuts'),
+      120,
+      scrollable: sheetList,
+    );
+    await tester.ensureVisible(find.text('Add to shortcuts'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add to shortcuts'));
+    await letDatabaseFinish(tester);
+
+    final shortcuts = await tester.runAsync(
+      () => container.read(shortcutRepositoryProvider).watchAll().first,
+    );
+    expect(shortcuts!.single.url, 'https://read-manga.test/');
+    expect(shortcuts.single.title, 'Read Manga');
+    expect(find.text('Added read-manga.test to shortcuts'), findsOneWidget);
   });
 
   test('site names and relative times read naturally', () {

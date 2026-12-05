@@ -5,7 +5,7 @@
  * mirror in app/lib/engine_host/bridge/ and bump PROTOCOL_VERSION in both.
  */
 
-export const PROTOCOL_VERSION = 5;
+export const PROTOCOL_VERSION = 6;
 
 /** Name of the flutter_inappwebview JavaScript handler the engine posts to. */
 export const HANDLER_NAME = 'nf';
@@ -34,6 +34,7 @@ export type MessageType =
   | 'PAGE_ANALYZED'
   | 'EXTRACTION_UPDATED'
   | 'PICKER_RESULT'
+  | 'CHAPTER_LIST'
   | 'ENGINE_ERROR';
 
 /** Configuration the app injects with the bundle on every page load. */
@@ -55,6 +56,9 @@ export interface EngineConfig {
  * rule and re-analyses; `pickerStart` (argument: 'content' | 'next' |
  * 'prev'), `pickerGrow`, `pickerShrink` and `pickerStop` drive the
  * "Fix this page" picker, which answers with PICKER_RESULT.
+ *
+ * v6: `collectChapters` presses through a series page's numbered chapter
+ * list buttons (`title.pager`) and answers with CHAPTER_LIST.
  */
 export type EngineCommand =
   | 'analyze'
@@ -66,7 +70,8 @@ export type EngineCommand =
   | 'pickerStart'
   | 'pickerGrow'
   | 'pickerShrink'
-  | 'pickerStop';
+  | 'pickerStop'
+  | 'collectChapters';
 
 export const ENGINE_COMMANDS: readonly EngineCommand[] = [
   'analyze',
@@ -79,6 +84,7 @@ export const ENGINE_COMMANDS: readonly EngineCommand[] = [
   'pickerGrow',
   'pickerShrink',
   'pickerStop',
+  'collectChapters',
 ];
 
 /** A site rule as the app sends it (v5); every field is a CSS selector. */
@@ -86,6 +92,15 @@ export interface WireSiteRule {
   readonly content?: string;
   readonly next?: string;
   readonly prev?: string;
+}
+
+/** Every chapter of a series gathered from its list pages (v6). */
+export interface ChapterListPayload {
+  readonly url: string;
+  /** Newest first, ≤ maxChapters. */
+  readonly chapters: readonly WireTitleChapter[];
+  /** False when a list page did not load. */
+  readonly complete: boolean;
 }
 
 /** What the picker has selected (v5). */
@@ -177,6 +192,11 @@ export interface WireTitle {
   readonly listPages?: readonly string[];
   /** v4: genres and tags of the series (≤ maxTitleTags, each ≤ 40 chars). */
   readonly tags?: readonly string[];
+  /**
+   * v6: numbered buttons load other list pages in place (no URLs);
+   * `collectChapters` gathers them. Never sent with `listPages`.
+   */
+  readonly pager?: { readonly count: number; readonly current: number };
 }
 
 export interface PageAnalyzedPayload {
@@ -207,6 +227,7 @@ export interface PayloadByType {
   PAGE_ANALYZED: PageAnalyzedPayload;
   EXTRACTION_UPDATED: ExtractionUpdatedPayload;
   PICKER_RESULT: PickerResultPayload;
+  CHAPTER_LIST: ChapterListPayload;
   ENGINE_ERROR: EngineErrorPayload;
 }
 

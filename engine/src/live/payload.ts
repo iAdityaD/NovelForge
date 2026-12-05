@@ -1,6 +1,6 @@
 /** Turns analyses into bridge payloads within the protocol limits. */
 
-import type { ChapterExtraction, NavLink, PageAnalysis, TitleInfo } from '../model';
+import type { ChapterExtraction, NavLink, PageAnalysis, TitleChapter, TitleInfo } from '../model';
 import {
   clampString,
   LIMITS,
@@ -8,6 +8,7 @@ import {
   type WireExtraction,
   type WireNavLink,
   type WireTitle,
+  type WireTitleChapter,
 } from '../protocol';
 
 function fitsUrl(url: string): boolean {
@@ -62,14 +63,7 @@ export function toWireTitle(title: TitleInfo): WireTitle {
   return {
     name: clampString(title.name),
     ...(cover ? { coverUrl: cover } : {}),
-    chapters: title.chapters
-      .filter((chapter) => fitsUrl(chapter.url))
-      .slice(0, LIMITS.maxChapters)
-      .map((chapter) => ({
-        url: chapter.url,
-        label: clampString(chapter.label),
-        ...(chapter.number !== undefined ? { number: chapter.number } : {}),
-      })),
+    chapters: toWireChapters(title.chapters),
     ...(title.listPages && title.listPages.length > 0
       ? { listPages: title.listPages.filter(fitsUrl).slice(0, LIMITS.maxListPages) }
       : {}),
@@ -80,7 +74,26 @@ export function toWireTitle(title: TitleInfo): WireTitle {
             .slice(0, LIMITS.maxTitleTags),
         }
       : {}),
+    ...(title.pager && !(title.listPages && title.listPages.length > 0)
+      ? {
+          pager: {
+            count: Math.min(title.pager.count, LIMITS.maxListPages),
+            current: Math.min(title.pager.current, LIMITS.maxListPages),
+          },
+        }
+      : {}),
   };
+}
+
+export function toWireChapters(chapters: readonly TitleChapter[]): WireTitleChapter[] {
+  return chapters
+    .filter((chapter) => fitsUrl(chapter.url))
+    .slice(0, LIMITS.maxChapters)
+    .map((chapter) => ({
+      url: chapter.url,
+      label: clampString(chapter.label),
+      ...(chapter.number !== undefined ? { number: chapter.number } : {}),
+    }));
 }
 
 export function toPageAnalyzedPayload(analysis: PageAnalysis, seq: number): PageAnalyzedPayload {
@@ -131,6 +144,7 @@ export function fingerprintOf(analysis: PageAnalysis): string {
       String(analysis.title.chapters.length),
       String(analysis.title.listPages?.length ?? 0),
       (analysis.title.tags ?? []).join(','),
+      analysis.title.pager ? `${analysis.title.pager.current}/${analysis.title.pager.count}` : '',
     );
   }
   return parts.join('\u0000');

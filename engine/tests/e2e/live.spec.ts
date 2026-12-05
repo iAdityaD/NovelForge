@@ -181,3 +181,35 @@ test('the app API is hidden and needs the nonce', async ({ page }) => {
   expect(result).toEqual({ visible: false, afterGuess: false, afterNonce: true, replaced: false, hasConfig: false });
   await page.screenshot({ path: test.info().outputPath('dev-overlay.png') });
 });
+
+test('collectChapters presses through list page buttons (v6)', async ({ page }) => {
+  const fixture = loadFixtures().find((entry) => entry.name === 'title-details-button-pager');
+  expect(fixture).toBeDefined();
+  await serve(page, fixture!.html);
+  await inject(page);
+  await page.goto(fixture!.expected.url);
+  await page.waitForLoadState('load');
+  await page.waitForTimeout(800);
+  const analyzed = (await received(page)).filter(({ message }) => message.type === 'PAGE_ANALYZED').at(-1);
+  expect((analyzed?.message.payload['title'] as { pager?: unknown } | undefined)?.pager).toEqual({ count: 3, current: 2 });
+
+  await page.evaluate(
+    ({ apiName, nonce }) => (window as unknown as Record<string, (n: string, c: string) => void>)[apiName]?.(nonce, 'collectChapters'),
+    { apiName: config.apiName, nonce: config.tabNonce },
+  );
+  await expect
+    .poll(async () => (await received(page)).some(({ message }) => message.type === 'CHAPTER_LIST'), { timeout: 10000 })
+    .toBe(true);
+  const list = (await received(page)).find(({ message }) => message.type === 'CHAPTER_LIST')!.message.payload as {
+    chapters: { url: string; number?: number }[];
+    complete: boolean;
+  };
+  expect(list.complete).toBe(true);
+  // 13 + 13 + 6 rows, two uploads of 11, 10, 9, 8 and 7 each.
+  expect(list.chapters).toHaveLength(32);
+  expect(list.chapters[0]?.number).toBe(27);
+  expect(list.chapters.at(-1)?.number).toBe(1);
+  // The visible list is back on page 2.
+  await page.waitForTimeout(400);
+  await expect(page.locator('#chapter-pager .active')).toHaveText('2');
+});

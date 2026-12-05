@@ -56,6 +56,23 @@ final class PickerResult extends EngineMessage {
   final String? href;
 }
 
+/// Every chapter collected through the list's page buttons (v6).
+final class ChapterList extends EngineMessage {
+  const ChapterList({
+    required this.url,
+    required this.chapters,
+    required this.complete,
+  });
+
+  final String url;
+
+  /// Newest first.
+  final List<TitleChapterLink> chapters;
+
+  /// False when a list page did not load in time.
+  final bool complete;
+}
+
 final class EngineError extends EngineMessage {
   const EngineError({required this.message, required this.stage});
 
@@ -231,6 +248,29 @@ ChapterExtraction _extraction(Object? value, String pageUrl) {
   );
 }
 
+List<TitleChapterLink> _chapters(Object? value) => [
+  for (final entry in _list(value, EngineLimits.maxChapters))
+    () {
+      final chapter = _map(entry);
+      final number = chapter['number'];
+      return TitleChapterLink(
+        url: _webUrl(chapter['url']),
+        label: _string(chapter['label']),
+        number: number == null ? null : _number(number, min: -1e6, max: 1e6),
+      );
+    }(),
+];
+
+ChapterPager? _pager(Object? value) {
+  if (value == null) return null;
+  final map = _map(value);
+  final count = _int(map['count'], min: 2, max: EngineLimits.maxListPages);
+  return ChapterPager(
+    count: count,
+    current: _int(map['current'], min: 1, max: count),
+  );
+}
+
 TitleInfo _title(Object? value, String pageUrl) {
   final map = _map(value);
   final cover = map['coverUrl'];
@@ -238,20 +278,7 @@ TitleInfo _title(Object? value, String pageUrl) {
   return TitleInfo(
     name: _string(map['name']),
     coverUrl: cover == null ? null : _webUrl(cover),
-    chapters: [
-      for (final entry in _list(map['chapters'], EngineLimits.maxChapters))
-        () {
-          final chapter = _map(entry);
-          final number = chapter['number'];
-          return TitleChapterLink(
-            url: _webUrl(chapter['url']),
-            label: _string(chapter['label']),
-            number: number == null
-                ? null
-                : _number(number, min: -1e6, max: 1e6),
-          );
-        }(),
-    ],
+    chapters: _chapters(map['chapters']),
     listPages: listPages == null
         ? const []
         : [
@@ -264,6 +291,7 @@ TitleInfo _title(Object? value, String pageUrl) {
             for (final tag in _list(map['tags'], EngineLimits.maxTitleTags))
               _string(tag, max: EngineLimits.maxTagLength).trim(),
           ],
+    pager: _pager(map['pager']),
   );
 }
 
@@ -346,6 +374,11 @@ EngineMessage? parseEngineMessage(
         );
       }(),
       'PICKER_RESULT' => _pickerResult(payload),
+      'CHAPTER_LIST' => ChapterList(
+        url: _webUrl(payload['url']),
+        chapters: _chapters(payload['chapters']),
+        complete: _bool(payload['complete']),
+      ),
       'ENGINE_ERROR' => EngineError(
         message: _string(payload['message']),
         stage: _string(payload['stage'], max: 64),

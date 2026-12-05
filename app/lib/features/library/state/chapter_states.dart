@@ -14,6 +14,40 @@ enum ChapterState {
   next,
 }
 
+/// One entry per chapter number. Sites sometimes list two uploads of the
+/// same chapter (two scanlation groups); the list shows one row for it,
+/// the upload the user opened (the furthest one if both), else the first
+/// listed. Chapters without a number are kept as they are.
+List<LibraryChapter> oneUploadPerChapter(
+  List<LibraryChapter> chapters,
+  Map<String, ReadingProgressEntry> progress,
+) {
+  final chosen = <double, LibraryChapter>{};
+  for (final chapter in chapters) {
+    final number = chapter.number;
+    if (number == null) continue;
+    final current = chosen[number];
+    if (current == null ||
+        _further(progress[chapter.url], progress[current.url])) {
+      chosen[number] = chapter;
+    }
+  }
+  return [
+    for (final chapter in chapters)
+      if (chapter.number == null || identical(chosen[chapter.number], chapter))
+        chapter,
+  ];
+}
+
+bool _further(ReadingProgressEntry? candidate, ReadingProgressEntry? current) {
+  if (candidate == null) return false;
+  if (current == null) return true;
+  if (isFinished(candidate) != isFinished(current)) {
+    return isFinished(candidate);
+  }
+  return candidate.pageIndex > current.pageIndex;
+}
+
 /// Whether [entry] reached the last page.
 bool isFinished(ReadingProgressEntry entry) =>
     entry.pageIndex >= entry.pageCount - 1;

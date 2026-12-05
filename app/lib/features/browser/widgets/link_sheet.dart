@@ -7,7 +7,7 @@ import '../../../ui/components/tinted_icon.dart';
 import '../../../ui/theme/tokens.dart';
 
 /// What the user can do with a long-pressed link.
-enum LinkAction { openInNewTab, openInPrivateTab, copy }
+enum LinkAction { openInNewTab, openInPrivateTab, addShortcut, copy }
 
 Future<LinkAction?> showLinkSheet(BuildContext context, String url) {
   return showModalBottomSheet<LinkAction>(
@@ -38,6 +38,15 @@ Future<LinkAction?> showLinkSheet(BuildContext context, String url) {
               ),
               title: const Text('Open in private tab'),
               onTap: () => Navigator.pop(context, LinkAction.openInPrivateTab),
+            ),
+            ListTile(
+              leading: const TintedIcon(
+                Icons.push_pin_outlined,
+                tint: IconTint.secondary,
+              ),
+              title: const Text('Add site to shortcuts'),
+              subtitle: Text('Pin ${displayHost(url)} to your home'),
+              onTap: () => Navigator.pop(context, LinkAction.addShortcut),
             ),
             ListTile(
               leading: const TintedIcon(

@@ -36,6 +36,7 @@ export interface FixtureExpectation {
     readonly chapterCount: number;
     readonly newestChapter?: string;
     readonly listPages?: readonly string[];
+    readonly pager?: { readonly count: number; readonly current: number };
     readonly tags?: readonly string[];
   };
   /** Legacy smoke fixtures: expected bridge messages. */
@@ -113,6 +114,9 @@ export function checkAnalysis(analysis: PageAnalysis, expected: FixtureExpectati
   }
   if (expected.title !== undefined) {
     expect(analysis.title?.tags ?? [], 'tags').toEqual(expected.title.tags ?? []);
+  }
+  if (expected.title !== undefined) {
+    expect(analysis.title?.pager, 'pager').toEqual(expected.title.pager);
   }
   if (expected.title?.listPages !== undefined) {
     expect(analysis.title?.listPages, 'list pages').toEqual(expected.title.listPages);

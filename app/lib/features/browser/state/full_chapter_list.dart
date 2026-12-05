@@ -10,13 +10,32 @@ typedef FullChapterList = ({List<LibraryChapterInput> chapters, bool complete});
 /// merges their chapters with the ones on this page: no duplicates, newest
 /// first by chapter number. [complete] is false when a page gave nothing,
 /// so callers can keep chapters they already knew.
+///
+/// A list split over numbered buttons with no links ([TitleInfo.pager],
+/// v6) is gathered by loading [pageUrl] off screen and letting the engine
+/// press each button.
 Future<FullChapterList> fullChapterList(
   TitleInfo title,
   PageAnalyzer analyzer, {
+  required String pageUrl,
   String? userAgent,
 }) async {
   final lists = <List<LibraryChapterInput>>[_inputs(title.chapters)];
   var complete = true;
+  final pager = title.pager;
+  if (title.listPages.isEmpty && pager != null && pager.count > 1) {
+    final url = Uri.tryParse(pageUrl);
+    CollectedChapters? collected;
+    if (url != null) {
+      try {
+        collected = await analyzer.collectChapters(url, userAgent: userAgent);
+      } on Object {
+        collected = null;
+      }
+    }
+    if (collected == null || !collected.complete) complete = false;
+    lists.add(_inputs(collected?.chapters ?? const []));
+  }
   for (final page in title.listPages) {
     final url = Uri.tryParse(page);
     PageAnalysis? analysis;

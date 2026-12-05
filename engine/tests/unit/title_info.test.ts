@@ -33,6 +33,13 @@ describe('title pages', () => {
     ]);
   });
 
+  it('keeps a chapter number apart from the time span next to it', () => {
+    const document = documentOf(
+      '<a href="/series/x/chapter-27"><span>Ch. 27</span><span class="time">2 months ago</span></a>',
+    );
+    expect(findChapterLinks(document, 'https://site.test/series/x/').map((chapter) => chapter.number)).toEqual([27]);
+  });
+
   it('falls back to og:image and the heading', () => {
     const document = documentOf('<h1>Star Pilot</h1><a href="/series/x/chapter-3">Chapter 3</a>');
     const meta = document.createElement('meta');

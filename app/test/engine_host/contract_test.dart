@@ -116,4 +116,37 @@ void main() {
     expect(next.step, PickerStep.next);
     expect(next.href, 'https://example.test/series/ch-2');
   });
+
+  test('series with list page buttons sample carries the pager (v6)', () {
+    final analysis =
+        (parseEngineMessage(
+                  load('pager_title_analyzed.json'),
+                  expectedNonce: nonce,
+                )!
+                as PageAnalyzed)
+            .analysis;
+    final title = analysis.title!;
+    expect(title.pager, const ChapterPager(count: 3, current: 2));
+    expect(title.listPages, isEmpty);
+    expect(title.chapters.first.number, 14);
+  });
+
+  test('CHAPTER_LIST sample validates (v6)', () {
+    final list =
+        parseEngineMessage(load('chapter_list.json'), expectedNonce: nonce)!
+            as ChapterList;
+    expect(list.complete, isTrue);
+    expect(list.chapters, isNotEmpty);
+    expect(list.chapters.first.number, greaterThan(list.chapters.last.number!));
+  });
+
+  test('a pager past the list page limit is refused (v6)', () {
+    final raw = load('pager_title_analyzed.json')! as Map<String, Object?>;
+    final payload = raw['payload']! as Map<String, Object?>;
+    final title = payload['title']! as Map<String, Object?>;
+    title['pager'] = {'count': EngineLimits.maxListPages + 1, 'current': 1};
+    expect(parseEngineMessage(raw, expectedNonce: nonce), isNull);
+    title['pager'] = {'count': 3, 'current': 4};
+    expect(parseEngineMessage(raw, expectedNonce: nonce), isNull);
+  });
 }

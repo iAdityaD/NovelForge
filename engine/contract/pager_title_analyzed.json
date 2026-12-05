@@ -1,0 +1,97 @@
+{
+  "v": 6,
+  "type": "PAGE_ANALYZED",
+  "tabNonce": "contract-nonce-0123456789",
+  "payload": {
+    "url": "https://mangasite.test/manga/hero",
+    "seq": 1,
+    "kind": "title_details",
+    "confidence": {
+      "chapter_images": 0.02,
+      "chapter_text": 0.02,
+      "title_details": 0.73,
+      "listing": 0.01,
+      "other": 0.21
+    },
+    "signals": [
+      "chapter_links:13",
+      "thumbnail_links:1"
+    ],
+    "title": {
+      "name": "Hero Academy",
+      "coverUrl": "https://cdn.mangasite.test/covers/hero.jpg",
+      "chapters": [
+        {
+          "url": "https://mangasite.test/read/hero/en/chapter-14",
+          "label": "Chapter 14",
+          "number": 14
+        },
+        {
+          "url": "https://mangasite.test/read/hero/en/chapter-13",
+          "label": "Chapter 13",
+          "number": 13
+        },
+        {
+          "url": "https://mangasite.test/read/hero/en/chapter-12",
+          "label": "Chapter 12",
+          "number": 12
+        },
+        {
+          "url": "https://mangasite.test/read/hero/en/chapter-11",
+          "label": "Chapter 11",
+          "number": 11
+        },
+        {
+          "url": "https://mangasite.test/read/hero/en/chapter-11-v2",
+          "label": "Chapter 11",
+          "number": 11
+        },
+        {
+          "url": "https://mangasite.test/read/hero/en/chapter-10",
+          "label": "Chapter 10",
+          "number": 10
+        },
+        {
+          "url": "https://mangasite.test/read/hero/en/chapter-10-v2",
+          "label": "Chapter 10",
+          "number": 10
+        },
+        {
+          "url": "https://mangasite.test/read/hero/en/chapter-9",
+          "label": "Chapter 9",
+          "number": 9
+        },
+        {
+          "url": "https://mangasite.test/read/hero/en/chapter-9-v2",
+          "label": "Chapter 9",
+          "number": 9
+        },
+        {
+          "url": "https://mangasite.test/read/hero/en/chapter-8",
+          "label": "Chapter 8",
+          "number": 8
+        },
+        {
+          "url": "https://mangasite.test/read/hero/en/chapter-8-v2",
+          "label": "Chapter 8",
+          "number": 8
+        },
+        {
+          "url": "https://mangasite.test/read/hero/en/chapter-7",
+          "label": "Chapter 7",
+          "number": 7
+        },
+        {
+          "url": "https://mangasite.test/read/hero/en/chapter-7-v2",
+          "label": "Chapter 7",
+          "number": 7
+        }
+      ],
+      "pager": {
+        "count": 3,
+        "current": 2
+      }
+    },
+    "timingMs": 0
+  }
+}

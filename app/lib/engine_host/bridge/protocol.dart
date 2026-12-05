@@ -4,7 +4,7 @@
 /// with it and bump [protocolVersion] in both places together.
 library;
 
-const int protocolVersion = 5;
+const int protocolVersion = 6;
 
 /// Name of the JavaScript handler the engine posts to.
 const String engineHandlerName = 'nf';
@@ -34,6 +34,9 @@ enum EngineMessageType {
   pageAnalyzed('PAGE_ANALYZED'),
   extractionUpdated('EXTRACTION_UPDATED'),
   pickerResult('PICKER_RESULT'),
+
+  /// Every chapter gathered by pressing the list's page buttons (v6).
+  chapterList('CHAPTER_LIST'),
   engineError('ENGINE_ERROR');
 
   const EngineMessageType(this.wireName);
@@ -60,7 +63,11 @@ enum EngineCommand {
   pickerStart('pickerStart'),
   pickerGrow('pickerGrow'),
   pickerShrink('pickerShrink'),
-  pickerStop('pickerStop');
+  pickerStop('pickerStop'),
+
+  /// Press through the chapter list's numbered page buttons and answer
+  /// with CHAPTER_LIST (v6). Used on off-screen pages only.
+  collectChapters('collectChapters');
 
   const EngineCommand(this.wireName);
 

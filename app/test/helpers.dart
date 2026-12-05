@@ -44,14 +44,26 @@ List<Override> testOverrides({
 
 /// Off-screen page loads answered from a map; unknown pages give nothing.
 class FakePageAnalyzer implements PageAnalyzer {
-  FakePageAnalyzer([this.pages = const {}]);
+  FakePageAnalyzer([this.pages = const {}, this.collected = const {}]);
 
   final Map<String, PageAnalysis> pages;
+
+  /// Answers for [collectChapters], by page URL.
+  final Map<String, CollectedChapters> collected;
   final List<String> requested = [];
 
   @override
   Future<PageAnalysis?> analyze(Uri url, {String? userAgent}) async {
     requested.add('$url');
     return pages['$url'];
+  }
+
+  @override
+  Future<CollectedChapters?> collectChapters(
+    Uri url, {
+    String? userAgent,
+  }) async {
+    requested.add('collect $url');
+    return collected['$url'];
   }
 }
