@@ -114,8 +114,45 @@ void main() {
         entry: null,
         progress: const {},
       );
-      expect(action, (url: 'https://a.test/ch-1', label: 'Read first'));
+      expect(action, (
+        url: 'https://a.test/ch-1',
+        label: 'Read first',
+        findFirst: false,
+      ));
     });
+
+    test(
+      'read first reads the whole list when the page shows its newest part',
+      () {
+        // Real-site case (MangaFire): the first list page holds 174 to 155.
+        final newest = [
+          for (var n = 174; n >= 155; n--)
+            TitleChapterLink(
+              url: 'https://a.test/ch-$n',
+              label: 'Chapter $n',
+              number: n.toDouble(),
+            ),
+        ];
+        final action = seriesAction(
+          chapters: newest,
+          entry: null,
+          progress: const {},
+          listComplete: false,
+        );
+        expect(action?.label, 'Read first');
+        expect(action?.findFirst, isTrue);
+        // A list that already reaches chapter 1 is whole, whatever the pager says.
+        expect(
+          seriesAction(
+            chapters: chapters,
+            entry: null,
+            progress: const {},
+            listComplete: false,
+          )?.findFirst,
+          isFalse,
+        );
+      },
+    );
 
     test('continues an unfinished chapter, or the one after', () {
       expect(

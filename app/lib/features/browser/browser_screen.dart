@@ -547,6 +547,42 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     }());
   }
 
+  /// "Read first" on a series whose page lists only its newest chapters:
+  /// reads the whole list off screen, then opens the oldest chapter.
+  Future<void> _readFirst(BrowserTab tab, TitleInfo title) async {
+    final pageUrl = tab.url;
+    _showSnack('Finding the first chapter…');
+    final full = await fullChapterList(
+      title,
+      ref.read(pageAnalyzerProvider),
+      pageUrl: pageUrl,
+      userAgent: tab.desktopMode ? desktopUserAgent : null,
+    );
+    if (!mounted) return;
+    final chapters = full.chapters;
+    if (chapters.isEmpty) {
+      _showSnack('Could not find the first chapter');
+      return;
+    }
+    if (!full.complete) _showSnack('Some list pages did not load');
+    // Keep the whole list for a series in the library.
+    if (!tab.isPrivate) {
+      final library = ref.read(libraryRepositoryProvider);
+      final host = displayHost(pageUrl);
+      if (await library.watchTitle(host, title.name).first != null) {
+        await library.updateFromTitlePage(
+          host: host,
+          name: title.name,
+          pageUrl: pageUrl,
+          chapters: chapters,
+          keepMissing: !full.complete,
+        );
+      }
+    }
+    if (!mounted) return;
+    _openLibraryUrl(chapters.last.url, openReader: true);
+  }
+
   Future<void> _setRecentReadLimit() async {
     final current = ref.read(recentReadLimitProvider).value ?? 10;
     final chosen = await showDialog<int>(
@@ -976,6 +1012,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
                                   onOpen: () => _showLibraryTitle(tab),
                                   onRead: (url) =>
                                       _openLibraryUrl(url, openReader: true),
+                                  onReadFirst: () => _readFirst(tab, titlePage),
                                 )
                               : ReaderChipSlot(
                                   offer: offer,
@@ -1011,6 +1048,7 @@ class _SeriesBar extends ConsumerWidget {
     required this.onAdd,
     required this.onOpen,
     required this.onRead,
+    required this.onReadFirst,
   });
 
   final String host;
@@ -1018,6 +1056,9 @@ class _SeriesBar extends ConsumerWidget {
   final VoidCallback onAdd;
   final VoidCallback onOpen;
   final ValueChanged<String> onRead;
+
+  /// "Read first" when the page lists only the newest chapters.
+  final VoidCallback onReadFirst;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1029,10 +1070,29 @@ class _SeriesBar extends ConsumerWidget {
     final progress =
         ref.watch(hostProgressProvider(host)).value ??
         const <String, ReadingProgressEntry>{};
+    // The library keeps the whole list (every list page); the page may
+    // show only its newest part.
+    final stored = entry == null
+        ? const <LibraryChapter>[]
+        : ref.watch(libraryChaptersProvider(entry.id)).value ??
+              const <LibraryChapter>[];
+    final useStored = stored.length > title.chapters.length;
     final action = seriesAction(
-      chapters: title.chapters,
+      chapters: useStored
+          ? [
+              for (final chapter in stored)
+                TitleChapterLink(
+                  url: chapter.url,
+                  label: chapter.label,
+                  number: chapter.number,
+                ),
+            ]
+          : title.chapters,
       entry: entry,
       progress: progress,
+      listComplete:
+          useStored ||
+          (title.listPages.isEmpty && (title.pager?.count ?? 1) <= 1),
     );
     return Material(
       elevation: 3,
@@ -1067,7 +1127,9 @@ class _SeriesBar extends ConsumerWidget {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 240),
                   child: FilledButton(
-                    onPressed: () => onRead(action.url),
+                    onPressed: action.findFirst
+                        ? onReadFirst
+                        : () => onRead(action.url),
                     child: Text(
                       action.label,
                       maxLines: 1,

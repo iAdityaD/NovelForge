@@ -151,8 +151,17 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
 
   int get _pendingPages {
     final analysis = ref.read(engineResultsProvider)[_tabId]?.analysis;
-    if (analysis == null || analysis.url != _chapter?.url) return 0;
-    return analysis.extraction?.pendingCount ?? 0;
+    final extraction = analysis?.extraction;
+    if (analysis == null ||
+        extraction == null ||
+        analysis.url != _chapter?.url) {
+      return 0;
+    }
+    return pendingAfterMerge(
+      shown: _pageCount,
+      latestPages: extraction.pages.length,
+      latestPending: extraction.pendingCount,
+    );
   }
 
   void _pumpPending() {
@@ -321,20 +330,25 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   }
 
   /// Pages that appeared after the reader opened (lazy loading).
-  void _updatePages(ReaderChapter chapter) {
+  void _updatePages(ReaderChapter update) {
     final parts = _parts;
     if (parts != null) {
-      _applyParts(parts.add(parts.parts.current, chapter.pages));
+      _applyParts(parts.add(parts.parts.current, update.pages));
       return;
     }
+    final shown = _chapter?.pages ?? const <ChapterPage>[];
+    final chapter = update.withPages(mergePages(shown, update.pages));
+    // Keep the size already measured for each page, by its URL, so pages
+    // above the screen do not change height and move what is on it.
+    final measured = {
+      for (var i = 0; i < shown.length && i < _layout.length; i++)
+        shown[i].url: _layout.aspects[i],
+    };
     setState(() {
-      final aspects = [
-        for (var i = 0; i < chapter.pages.length; i++)
-          i < _layout.length
-              ? _layout.aspects[i]
-              : aspectHintFor(chapter.pages[i]),
-      ];
-      _layout = VerticalLayout(aspects);
+      _layout = VerticalLayout([
+        for (final page in chapter.pages)
+          measured[page.url] ?? aspectHintFor(page),
+      ]);
       _chapter = chapter;
     });
   }
