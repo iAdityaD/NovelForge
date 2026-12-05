@@ -1,0 +1,16 @@
+{
+  "description": "MangaThemesia theme chapter that is the newest: the Next button stays, pointing at '#/next/' and marked disabled. It must not be taken as a next chapter.",
+  "url": "https://mangasite.test/lord-of-time-chapter-2/",
+  "kind": "chapter_images",
+  "pages": [
+    "https://cdn.mangasite.test/uploads/2026/12/lord-2/001.jpg",
+    "https://cdn.mangasite.test/uploads/2026/12/lord-2/002.jpg",
+    "https://cdn.mangasite.test/uploads/2026/12/lord-2/003.jpg",
+    "https://cdn.mangasite.test/uploads/2026/12/lord-2/004.jpg",
+    "https://cdn.mangasite.test/uploads/2026/12/lord-2/005.jpg"
+  ],
+  "prev": "https://mangasite.test/lord-of-time-chapter-1/",
+  "next": null,
+  "chapterLabel": "Chapter 2",
+  "chapterNumber": 2
+}

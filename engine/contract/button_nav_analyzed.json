@@ -1,5 +1,5 @@
 {
-  "v": 6,
+  "v": 8,
   "type": "PAGE_ANALYZED",
   "tabNonce": "contract-nonce-0123456789",
   "payload": {
@@ -65,6 +65,9 @@
       "omittedCount": 0,
       "nextClick": true,
       "prevClick": true
+    },
+    "learned": {
+      "pages": "#reader"
     },
     "timingMs": 0
   }

@@ -1,0 +1,11 @@
+{
+  "description": "Madara theme series page with only 3 chapters next to a 'Popular' sidebar of 12 other series' latest chapters; the page title is an SEO line. The theme recipe reads the series' own list and name.",
+  "url": "https://mangasite.test/manga/moon-river/",
+  "kind": "title_details",
+  "title": {
+    "name": "Moon River",
+    "coverUrl": "https://cdn.mangasite.test/covers/moon-river.webp",
+    "chapterCount": 3,
+    "newestChapter": "https://mangasite.test/manga/moon-river/chapter-3/"
+  }
+}

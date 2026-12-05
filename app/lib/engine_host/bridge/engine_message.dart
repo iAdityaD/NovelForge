@@ -295,6 +295,26 @@ TitleInfo _title(Object? value, String pageUrl) {
   );
 }
 
+LearnedRecipe? _learned(Object? value) {
+  if (value == null) return null;
+  final map = _map(value);
+  String? field(String name) {
+    final selector = map[name];
+    return selector == null
+        ? null
+        : _string(selector, max: EngineLimits.maxSelectorLength);
+  }
+
+  final recipe = LearnedRecipe(
+    pages: field('pages'),
+    next: field('next'),
+    prev: field('prev'),
+    chapters: field('chapters'),
+  );
+  if (recipe.toWire().isEmpty) throw const _Invalid();
+  return recipe;
+}
+
 RuleState? _ruleState(Object? value) {
   if (value == null) return null;
   return RuleState.fromWire(value) ?? (throw const _Invalid());
@@ -343,6 +363,7 @@ PageAnalysis _analysis(Map<String, Object?> payload) {
     textParagraphs: paragraphs == null ? null : _int(paragraphs),
     title: title == null ? null : _title(title, url),
     rule: _ruleState(payload['rule']),
+    learned: _learned(payload['learned']),
     timingMs: _number(payload['timingMs'], max: 60000),
   );
 }

@@ -149,3 +149,30 @@ Sunny asked for the reference app's top header ("when a popup or redirect ad com
 - **Blocked window / redirect prompt** offers *Always block* (saves a block rule; later ones are blocked without asking), *Block this time* and *Allow this time* (no rule saved). It closes on its own after 8 s: snackbars with an action no longer stick. *Allow* in the "Blocked on this page" sheet still remembers the pair.
 - **Shortcuts are only what the user adds.** The editor no longer offers visited sites (they included ad pages a popup had opened). Sites are added by typing an address, from the page menu (*Add to shortcuts*, the site's home page) or from a link's menu. The app still ships no list of sites, including directories the user shares: those stay a page to browse, and each site can be pinned from there.
 
+
+## D27 — Rebuild the engine on real pages, captured by the user (2026-12-05)
+- The engine was tuned on synthetic fixtures and fails on real sites (series page taken for a chapter after a back navigation, "no chapter" on found chapters, sliding list buttons, short chapters). It is rebuilt step by step, each step tested on real pages.
+- Real pages come from the user, not from fetching sites ourselves. Sunny allowed fetching, but this environment's network blocks those sites, and we would not get past bot checks in any case (rule 11). **Save page for testing** (page menu, while the developer overlay is on) shares a copy of the rendered page: DOM after scripts, no scripts, no typed form values, no cookies or storage, each image's real and shown size written on it, plus a header with the URL, screen size and what the engine decided. Nothing is uploaded; the user picks where to share it.
+- Fixtures made from these keep the page structure and replace image and site URLs, so the repository holds no site content.
+- **Step 3 (pages):** page boxes without an image yet (MangaFire creates the `<img>` only near the screen) count as pending; protocol v7 adds `loadPending`, which the reader sends while pages are pending, so the site loads them. Images that render no box (`display: none`, a single-page site's old reader after going back) are not candidates. Snackbars with a button no longer stay on screen (Flutter keeps them by default).
+- **Later:** self-repairing site recipes (re-find a stale selector by similarity to the old element) and a small trained classifier on the engine's features once ~100 labelled pages are saved. No large language model on the phone or in the cloud (size, speed, privacy rule 10).
+
+## D28 — Official sites and imported links in the Shortcuts editor (2026-12-05)
+
+Sunny wanted both a ready list and their own list. The editor now offers a built-in list of official, licensed sites (Webtoon, Manga Plus, Viz, K Manga, Tapas, Tappytoon, Lezhin, Webnovel, J-Novel Club) and an **Import links** box that takes any pasted text, keeps http(s) links and bare domains, reduces each to its site root and adds one shortcut per new host. Nothing is added without a tap, visited sites are still never offered (D26), and no list is downloaded. The list lives in `features/browser/state/site_lists.dart`.
+
+## D29 — Recipes are data, starting with two shared themes (2026-12-05)
+
+Sunny asked for per-site plugins. Other readers use compiled code per site (Mihon, Kotatsu) or in-page scripts (MangaOnlineViewer, Venera). NovelForge keeps recipes as CSS selectors only: they can be learned, repaired, shared and downloaded without ever running someone else's code in the page, and they plug into the same path as Fix this page (user rule first, then recipe, then heuristics).
+
+The first two recipes cover the themes most scanlation sites use: Madara (about 546 sites in the nyora-data-driven catalogue) and MangaThemesia (about 260). Their selectors were taken from the themes' markup as read by keiyoushi's lib-multisrc and MangaOnlineViewer (MIT). Recipes never read cookies or call site APIs, unlike some of MangaOnlineViewer's. No protocol change: recipes are bundled in the engine for now. Learning recipes from pages the user opens and recipe sources come next and will add them to the protocol.
+
+## D30 — Learn recipes from sure pages, repair by agreement (protocol v8, 2026-12-05)
+
+Sunny asked for recipes that build and fix themselves from the sites they visit, by saving pages in the background and deleting them after. Instead the engine learns from the live page while it is open: when its heuristics are sure, it sends stable selectors (`learned`), and the app keeps them per host once two pages agree. When a site changes, the same rule (two agreeing pages) replaces the old recipe. This needs no page copies, no crawling and no background work, and stays on the phone. It is a developer option, off by default, and private tabs never teach. A learned recipe helps exactly where heuristics are unsure on later pages of the same site (a one-strip chapter, a series with three chapters next to a busy sidebar).
+
+## D31 — Recipe files and opt-in recipe sources (2026-12-05)
+
+Sunny asked whether recipes could come from the community on GitHub. Recipes travel as a small JSON file of hosts and CSS selectors, which the app cleans on reading (anything that is not a host or one of four selectors is dropped), so a shared file cannot run code. A phone can share what it learned as such a file; the user can put it on GitHub and add its address as a recipe source on any phone.
+
+This adds a third kind of network call to the privacy rule (CLAUDE.md rule 10): a recipe source the user added, fetched only when added or when the user taps Update, with no cookies and nothing about the user. There is no built-in source and no background download. What a phone learned itself wins over a source. Community Mihon/Kotatsu extensions are compiled code and cannot be read as recipes; converting their theme lists (nyora-data-driven) into a recipe file is possible later, as a file the user adds.

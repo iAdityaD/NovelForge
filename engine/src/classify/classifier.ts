@@ -14,8 +14,16 @@ export interface PageFeatures {
   readonly mainTextLength: number;
   readonly mainParagraphs: number;
   readonly mainLinkDensity: number;
-  /** Links whose text looks like a chapter label (Chapter 12, Ep. 3). */
+  /** Distinct same-site chapter links (by URL or label). */
   readonly chapterLinkCount: number;
+  /** Chapter links of the series with the most (§2.1). */
+  readonly seriesChapterLinks: number;
+  /** How many series the chapter links belong to. */
+  readonly linkedSeriesCount: number;
+  /** The page's URL is that series' page. */
+  readonly pageIsSeries: boolean;
+  /** The page's URL is one of that series' chapters. */
+  readonly pageIsChapter: boolean;
   /** Links wrapping a thumbnail image, pointing to distinct pages. */
   readonly thumbnailLinkCount: number;
   readonly jsonLdTypes: readonly string[];
@@ -29,7 +37,15 @@ export function scoreKinds(features: PageFeatures): Record<PageKind, number> {
   const nav = features.hasNavigation ? 1 : 0;
   const titleChapter = features.titleHasChapter ? 1 : 0;
   const longText = features.mainTextLength > 2500 && features.mainParagraphs >= 8 ? 1 : 0;
-  const chapterLinks = clamp01(features.chapterLinkCount / 15);
+  // One series' chapters make a series page; a few chapters each of many
+  // series make a site home or an updates list.
+  const seriesLinks = clamp01(features.seriesChapterLinks / 12);
+  // ... unless one series has nearly all of them (a sidebar of other
+  // series' latest chapters next to a long chapter list).
+  const dominance = features.chapterLinkCount > 0 ? features.seriesChapterLinks / features.chapterLinkCount : 0;
+  const manySeries = clamp01((features.linkedSeriesCount - 2) / 6) * (1 - dominance);
+  const ownSeries = features.pageIsSeries ? 1 : 0;
+  const ownChapter = features.pageIsChapter ? 1 : 0;
   const ld = new Set(features.jsonLdTypes.map((type) => type.toLowerCase()));
   const ci = WEIGHTS.chapterImages;
   const ct = WEIGHTS.chapterText;
@@ -40,18 +56,21 @@ export function scoreKinds(features: PageFeatures): Record<PageKind, number> {
     chapter_images:
       ci.bias + ci.pages * pages + ci.urlKeyword * url + ci.navigation * nav +
       ci.chapterSelect * (features.hasChapterSelect ? 1 : 0) + ci.titleChapter * titleChapter +
+      ci.ownChapter * ownChapter +
       ci.longText * longText + (ld.has('comicissue') ? 1 : 0),
     chapter_text:
       ct.bias + ct.text * clamp01(features.mainTextLength / 3000) +
       ct.paragraphs * clamp01(features.mainParagraphs / 12) + ct.urlKeyword * url +
-      ct.navigation * nav + ct.titleChapter * titleChapter + ct.pages * pages +
+      ct.navigation * nav + ct.titleChapter * titleChapter + ct.pages * pages + ct.ownChapter * ownChapter +
+      ct.ownSeries * ownSeries * seriesLinks +
       ct.linkDensity * features.mainLinkDensity + (ld.has('chapter') ? 1 : 0),
     title_details:
-      td.bias + td.chapterLinks * chapterLinks + td.urlKeyword * url + td.navigation * nav + td.pages * pages +
+      td.bias + td.seriesLinks * seriesLinks + td.ownSeries * ownSeries + td.ownChapter * ownChapter +
+      td.manySeries * manySeries + td.urlKeyword * url + td.navigation * nav + td.pages * pages +
       (ld.has('book') || ld.has('creativeworkseries') || ld.has('comicseries') ? 1 : 0),
     listing:
       li.bias + li.thumbnailLinks * clamp01(features.thumbnailLinkCount / 12) +
-      li.chapterLinks * chapterLinks + li.pages * pages,
+      li.manySeries * manySeries + li.pages * pages,
     other: WEIGHTS.other.bias,
   };
 }
@@ -81,7 +100,12 @@ export function describeSignals(features: PageFeatures): string[] {
   if (features.hasChapterSelect) signals.push('chapter_select');
   if (features.titleHasChapter) signals.push('title:chapter');
   if (features.mainTextLength > 0) signals.push(`text:${features.mainTextLength}`);
-  if (features.chapterLinkCount > 0) signals.push(`chapter_links:${features.chapterLinkCount}`);
+  if (features.chapterLinkCount > 0) {
+    signals.push(`chapter_links:${features.chapterLinkCount}`);
+    signals.push(`series:${features.linkedSeriesCount}/max ${features.seriesChapterLinks}`);
+  }
+  if (features.pageIsSeries) signals.push('url:series_of_links');
+  if (features.pageIsChapter) signals.push('url:chapter_of_links');
   if (features.thumbnailLinkCount > 0) signals.push(`thumbnail_links:${features.thumbnailLinkCount}`);
   return signals;
 }

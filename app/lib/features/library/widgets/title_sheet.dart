@@ -66,6 +66,7 @@ class _TitleSheet extends ConsumerWidget {
     if (context.mounted) Navigator.pop(context);
     messenger?.showSnackBar(
       SnackBar(
+        persist: false,
         content: Text('Removed ${removed.$1.name} from the library'),
         behavior: SnackBarBehavior.floating,
         action: SnackBarAction(

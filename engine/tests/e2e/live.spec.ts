@@ -60,6 +60,15 @@ function latestPages(messages: readonly Received[]): string[] {
   return extraction?.pages.map((page) => page.url) ?? [];
 }
 
+function latestExtraction(messages: readonly Received[]): WireExtraction | undefined {
+  let extraction: WireExtraction | undefined;
+  for (const { message } of messages) {
+    if (message.type === 'PAGE_ANALYZED') extraction = (message.payload as unknown as PageAnalyzedPayload).extraction;
+    if (message.type === 'EXTRACTION_UPDATED') extraction = message.payload['extraction'] as WireExtraction;
+  }
+  return extraction;
+}
+
 function latestKind(messages: readonly Received[]): string | undefined {
   const analyzed = messages.filter(({ message }) => message.type === 'PAGE_ANALYZED');
   return analyzed.at(-1)?.message.payload['kind'] as string | undefined;
@@ -212,4 +221,149 @@ test('collectChapters presses through list page buttons (v6)', async ({ page }) 
   // The visible list is back on page 2.
   await page.waitForTimeout(400);
   await expect(page.locator('#chapter-pager .active')).toHaveText('2');
+});
+
+// Real-site case (MangaFire): one sized box per page, images created only
+// when a box comes near the screen. Pending boxes count, and loadPending
+// brings them in one by one (v7).
+test('page boxes without images count as pending and load on request (v7)', async ({ page }) => {
+  const total = 20;
+  const pageUrl = 'https://virtual.test/title/hero/chapter/abc12';
+  const boxes = Array.from(
+    { length: total },
+    (_, n) =>
+      `<div class="reader-page reader-page--loading" data-index="${n}" style="height:1200px;width:100%"><span>${n + 1}</span></div>`,
+  ).join('');
+  const html = `<!doctype html><html><head><title>Hero Chapter 12</title></head><body style="margin:0">
+    <div id="root"><main class="reader-surface"><div class="reader-strip">${boxes}</div></main></div>
+    <script>
+      const fill = (box) => {
+        if (box.querySelector('img')) return;
+        const n = Number(box.dataset.index);
+        const img = document.createElement('img');
+        img.src = 'https://cdn.virtual.test/hero/12/' + (n + 1) + '.jpg';
+        img.width = 800; img.height = 1200; img.style.width = '100%';
+        box.className = 'reader-page reader-page--loaded';
+        box.appendChild(img);
+      };
+      const io = new IntersectionObserver((entries) => entries.forEach((e) => e.isIntersecting && fill(e.target)), { rootMargin: '1000px' });
+      document.querySelectorAll('.reader-page').forEach((box) => io.observe(box));
+    </script></body></html>`;
+  await serve(page, html);
+  await inject(page);
+  await page.goto(pageUrl);
+  await page.waitForLoadState('load');
+  await page.waitForTimeout(1200);
+  const first = latestExtraction(await received(page));
+  expect(first?.pages.length).toBeGreaterThan(0);
+  expect((first?.pages.length ?? 0) + (first?.pendingCount ?? 0)).toBe(total);
+
+  for (let i = 0; i < total; i++) {
+    const current = latestExtraction(await received(page));
+    if (current && current.pendingCount === 0) break;
+    await page.evaluate(
+      ({ apiName, nonce }) => (window as unknown as Record<string, (n: string, c: string) => void>)[apiName]?.(nonce, 'loadPending'),
+      { apiName: config.apiName, nonce: config.tabNonce },
+    );
+    await page.waitForTimeout(500);
+  }
+  const last = latestExtraction(await received(page));
+  expect(last?.pages.length).toBe(total);
+  expect(last?.pendingCount).toBe(0);
+});
+
+// Real-site case (MangaFire, after going back): the series page with the
+// old reader still in the DOM but hidden. Hidden images are not pages.
+test('a hidden reader left in the page does not make a series page a chapter', async ({ page }) => {
+  const pages = Array.from({ length: 8 }, (_, n) => `<img src="https://cdn.spa.test/c12/${n + 1}.jpg" width="800" height="1200" style="width:100%">`).join('');
+  const chapters = Array.from({ length: 30 }, (_, n) => `<li><a href="/title/hero/chapter-${30 - n}">Chapter ${30 - n}</a></li>`).join('');
+  const html = `<!doctype html><html><head><title>Hero - SPA</title></head><body>
+    <div class="reader" style="display:none"><div class="strip">${pages}</div></div>
+    <main><h1>Hero</h1><ul class="chapters">${chapters}</ul></main></body></html>`;
+  await serve(page, html);
+  await inject(page);
+  await page.goto('https://spa.test/title/hero');
+  await page.waitForLoadState('load');
+  await page.waitForTimeout(1000);
+  expect(latestKind(await received(page))).toBe('title_details');
+});
+
+// Real-site case (MangaFire): the list buttons slide, 1–5 then 3–7, so
+// pages past 5 only get a button once you are near them.
+test('collectChapters follows list buttons that slide (v7)', async ({ page }) => {
+  const html = `<!doctype html><html><head><title>Hero - Read Manga - SlideSite</title></head><body>
+    <main><h1>Hero</h1><ul id="chapters"></ul><nav><ul id="pager"></ul></nav></main>
+    <script>
+      const perPage = 10, pages = 9, total = perPage * pages;
+      const show = (p) => {
+        const top = total - (p - 1) * perPage;
+        document.getElementById('chapters').innerHTML = Array.from({ length: perPage }, (_, i) => top - i)
+          .map((n) => '<li><a href="/title/hero/chapter-' + n + '">Chapter ' + n + '</a></li>').join('');
+        const from = Math.max(1, Math.min(p - 2, pages - 4));
+        document.getElementById('pager').innerHTML = Array.from({ length: 5 }, (_, i) => from + i)
+          .map((n) => '<li><a href="#" class="page-link' + (n === p ? ' active' : '') + '" data-p="' + n + '">' + n + '</a></li>').join('');
+      };
+      document.addEventListener('click', (e) => {
+        const p = e.target.closest('[data-p]');
+        if (p) { e.preventDefault(); setTimeout(() => show(Number(p.dataset.p)), 150); }
+      });
+      show(1);
+    </script></body></html>`;
+  await serve(page, html);
+  await inject(page);
+  await page.goto('https://slide.test/title/hero');
+  await page.waitForLoadState('load');
+  await page.waitForTimeout(800);
+  await page.evaluate(
+    ({ apiName, nonce }) => (window as unknown as Record<string, (n: string, c: string) => void>)[apiName]?.(nonce, 'collectChapters'),
+    { apiName: config.apiName, nonce: config.tabNonce },
+  );
+  await expect
+    .poll(async () => (await received(page)).some(({ message }) => message.type === 'CHAPTER_LIST'), { timeout: 20000 })
+    .toBe(true);
+  const list = (await received(page)).find(({ message }) => message.type === 'CHAPTER_LIST')!.message.payload as {
+    chapters: { number?: number }[];
+    complete: boolean;
+  };
+  expect(list.chapters).toHaveLength(90);
+  expect(list.chapters[0]?.number).toBe(90);
+  expect(list.chapters.at(-1)?.number).toBe(1);
+  expect(list.complete).toBe(true);
+});
+
+// v8: a sure page sends what it learned; setRecipe hands a host's recipe
+// back, and it finds the one-strip chapter the heuristics alone miss.
+test('learned recipes go out with sure pages and come back with setRecipe (v8)', async ({ page }) => {
+  const strip = (n: number): string =>
+    `<img src="https://cdn.learn.test/hero/${n}.jpg" width="800" height="1200" style="width:100%">`;
+  const related = Array.from(
+    { length: 6 },
+    (_, n) => `<a href="/other-${n}"><img src="https://cdn.learn.test/covers/${n}.jpg" width="400" height="560"></a>`,
+  ).join('');
+  const html = `<!doctype html><html><head><title>Hero Chapter 12</title></head><body>
+    <div class="chapter-nav"><a class="btn-prev" href="/hero/chapter-11">Previous chapter</a><a class="btn-next" href="/hero/chapter-13">Next chapter</a></div>
+    <div class="viewer"><div class="strip">${[1, 2, 3, 4, 5, 6].map(strip).join('')}</div></div></body></html>`;
+  await serve(page, html);
+  await inject(page);
+  await page.goto('https://learn.test/hero/chapter-12');
+  await page.waitForLoadState('load');
+  await page.waitForTimeout(1000);
+  const sure = (await received(page)).filter(({ message }) => message.type === 'PAGE_ANALYZED').at(-1);
+  const learned = (sure?.message.payload as unknown as PageAnalyzedPayload | undefined)?.learned;
+  expect(learned).toEqual({ pages: 'div.strip', next: 'a.btn-next', prev: 'a.btn-prev' });
+
+  const oneStrip = `<!doctype html><html><head><title>Hero Chapter 13</title></head><body>
+    <div class="viewer"><div class="strip">${strip(7).replace('1200', '9000')}</div></div>
+    <section class="related">${related}</section></body></html>`;
+  await serve(page, oneStrip);
+  await page.goto('https://learn.test/hero/chapter-13');
+  await page.waitForLoadState('load');
+  await page.evaluate(
+    ({ apiName, nonce, recipe }) =>
+      (window as unknown as Record<string, (n: string, c: string, a: unknown) => void>)[apiName]?.(nonce, 'setRecipe', recipe),
+    { apiName: config.apiName, nonce: config.tabNonce, recipe: learned },
+  );
+  await page.waitForTimeout(800);
+  expect(latestKind(await received(page))).toBe('chapter_images');
+  expect(latestPages(await received(page))).toEqual(['https://cdn.learn.test/hero/7.jpg']);
 });

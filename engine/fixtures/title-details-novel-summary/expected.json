@@ -1,0 +1,11 @@
+{
+  "description": "A novel's series page: a long summary, a 'Read first' link and its chapter list with short labels (C40 - Title). Real-site case: taken for a novel chapter because of the summary.",
+  "url": "https://mangasite.test/lord-of-time.html",
+  "kind": "title_details",
+  "title": {
+    "name": "Lord of Time",
+    "coverUrl": "https://cdn.mangasite.test/covers/lord.jpg",
+    "chapterCount": 40,
+    "newestChapter": "https://mangasite.test/lord-of-time/chapter-40.html"
+  }
+}

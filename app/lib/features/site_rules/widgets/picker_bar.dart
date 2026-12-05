@@ -121,6 +121,7 @@ class _PickerBarState extends ConsumerState<PickerBar> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
+          persist: false,
           behavior: SnackBarBehavior.floating,
           content: Text('Rule saved for $host'),
           action: SnackBarAction(

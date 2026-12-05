@@ -74,6 +74,61 @@ void main() {
     );
   });
 
+  testWidgets('official sites and pasted links can be added', (tester) async {
+    final container = await pumpApp(tester);
+    await tester.tap(find.text('Add site'));
+    await tester.pumpAndSettle();
+    final sheetList = find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.byType(Scrollable),
+    );
+    await tester.scrollUntilVisible(
+      find.text('Webtoon'),
+      200,
+      scrollable: sheetList.first,
+    );
+    expect(find.text('Official sites'), findsOneWidget);
+
+    await tester.tap(find.text('Webtoon'));
+    await letDatabaseFinish(tester);
+    // Added sites leave the official list.
+    expect(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text('Webtoon'),
+      ),
+      findsNothing,
+    );
+
+    await tester.scrollUntilVisible(
+      find.text('Import links'),
+      -200,
+      scrollable: sheetList.first,
+    );
+    await tester.tap(find.text('Import links'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      'https://read.example.net/series/one\nexample.org, '
+      'https://www.webtoons.com/en/x\nnot a link',
+    );
+    await tester.tap(find.text('Add sites'));
+    await letDatabaseFinish(tester);
+    expect(find.text('Added 2 sites.'), findsOneWidget);
+
+    final shortcuts = await tester.runAsync(
+      () => container.read(shortcutRepositoryProvider).watchAll().first,
+    );
+    expect(shortcuts!.map((s) => s.url), [
+      'https://www.webtoons.com/',
+      'https://read.example.net/',
+      'https://example.org/',
+    ]);
+  });
+
   testWidgets('the page menu pins the site to shortcuts', (tester) async {
     final container = await pumpApp(tester);
     final tabs = container.read(tabsControllerProvider.notifier);

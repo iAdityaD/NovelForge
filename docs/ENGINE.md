@@ -42,7 +42,17 @@ Weighted heuristic scorer. Each page gets a score per kind: `chapter_images`, `c
 | Text | main-block text length, paragraph count, link density (text vs. links), average paragraph length |
 | Navigation | presence of next/prev links (text, `rel=next`, arrows, `chapter` in href), chapter `<select>` dropdowns |
 | Metadata | JSON-LD types (`ComicIssue`, `Chapter`, `Book`, `CreativeWorkSeries`), Open Graph type, `<title>` patterns like "Chapter 12" |
-| Structure | a list of ≥ 10 links whose texts look like chapter labels → `title_details` / `listing` |
+| Structure | chapter links grouped by series (§2.1) → `title_details` / `listing` / chapter |
+
+### 2.1 Chapter links by series (rebuild step 2, D27)
+
+A chapter link is a same-site link whose URL names a chapter (`chapter-12`, `/chapter/ab12`, `ep-3`, `c12`), or whose text is a chapter label. Its **series** is its URL path cut before the chapter part (`/manga/x/chapter-12` → `/manga/x`). Then:
+
+- **Series page**: one series has most of the chapter links (≥ 12 for full weight), and the page's own URL is that series' path or shares its last segment (`/manga/x` ↔ `/chapter/x`). A long summary does not make it a chapter.
+- **Site home / updates list**: chapter links spread over many series (3+), unless one series has nearly all of them (a sidebar of other series next to a long list).
+- **Chapter**: the page's own URL is one of that series' chapters.
+
+Checked on real pages saved by the user with `scripts/check_captures.mjs` (9 of 9 right on MangaFire, MangaHub and NovelFull home, series and chapter pages; the old scorer got 6). Fixtures: `home-latest-chapters`, `title-details-novel-summary`.
 
 Weights live in one config file (`classify/weights.ts`) so they are easy to tune and later replace with a trained model.
 
@@ -114,6 +124,16 @@ Duplicates (same resolved URL or same URL minus resizing query params) are remov
 
 Some readers draw pages on `<canvas>` or scramble tiles. v1 detects this and reports `unsupported_reason: "canvas"`; the in-page reader fallback (clean layout around the site's own rendering) is offered instead. No attempt to bypass protection.
 
+### 2.2 Chapter numbers and a series' own list (step 4)
+
+Row labels that start with the number (`#390 - Page 390`, `C157 - Title`) are read before the URL, because some sites put an id in the URL. In URLs, `chapter-10-5` is 10.5 but `chapter-157-157-title` is 157. A series page's chapter list keeps only the series with most of its chapter links (a sidebar of other series' latest chapters is dropped).
+
+
+Step 5: a link with no chapter in its URL that points at *another* series' own page beside this one (same parent path, like `/title/other` next to `/title/this`) is dropped from the list: recommendation cards that say "Chapter 174" (MangaFire). Fixture `title-details-recommendation-cards`. Icon-only next / previous buttons named by `aria-label` ("Next chapter (158)") are pressed with `clickNext` / `clickPrev`; fixture `nav-icon-buttons-aria`.
+### 3.5 Page boxes that load on approach (v7)
+
+Some readers put one sized box per page in the strip and create the image only when the box nears the screen. When at least two kept pages sit in boxes of one kind (tag + first class) directly under the container, boxes of that kind with no image count as pending. Command `loadPending` scrolls the first such box (or the first image still on a placeholder) into view; the reader sends it every 0.7 s while pages are pending and stops after 15 tries without progress. Images that render no box (`display: none`) are not candidates when the page has layout. E2E: "page boxes without images…", "a hidden reader left in the page…".
+
 ## 4. Navigation detection
 
 Candidates: `<a>` and `<button>` elements, `rel="next|prev"` links, `<select>` chapter dropdowns.
@@ -133,7 +153,7 @@ When neither link is found, `<button>`/`[role=button]` controls are scored by th
 ### 4.1 Pagination (split chapters and paged chapter lists)
 Numbered links (`1`, `2`, `Page 3`, `3/12`) are grouped by URL pattern (the URL with that number replaced). The pattern most links share wins, if it has at least two pages and stays on the page's own path. On chapter pages a pattern whose number is the chapter number in the URL is rejected (that is a chapter list, not parts). Pages run from 1 to the highest of the linked numbers, the current page and an "of N" total; numbers the links skip are filled in from the pattern. Chapter pages report `pagination { current, urls }` (≤ 500) and lose "next" links that point to their own parts; series pages report `title.listPages` (the other pages, ≤ 100). Fixtures: `chapter-split-pages`, `title-details-paged`, `nav-buttons-only`.
 
-**List page buttons without links (v6).** When a series page has no list page links, numbered buttons (`a`, `button`, `[role=button]`, `li`, `span`, `div` whose whole text is 1–3 digits, without a same-site URL of their own and outside `aside`, `header`, `footer`, menus and tab lists) are grouped by the parent of their list item. A group needs at least two numbers starting at 1 or 2 and must sit near the chapter list (common ancestor at most three levels above it). The current page is the active / selected / disabled button, or the missing number. Reported as `title.pager { count, current }` (count ≤ 100). Command `collectChapters` presses the smallest unvisited number, waits up to 6 s for the chapter links to change, merges by URL, repeats, then presses the starting page again and answers `CHAPTER_LIST { url, chapters, complete }` (newest first). Fixture: `title-details-button-pager`. Chapter link text is read with a space between elements so a time span next to the number does not join it.
+**List page buttons without links (v6).** When a series page has no list page links, numbered buttons (`a`, `button`, `[role=button]`, `li`, `span`, `div` whose whole text is 1–3 digits, without a same-site URL of their own and outside `aside`, `header`, `footer`, menus and tab lists) are grouped by the parent of their list item. A group needs at least two numbers starting at 1 or 2 and must sit near the chapter list (common ancestor at most three levels above it). The current page is the active / selected / disabled button, or the missing number. Reported as `title.pager { count, current }` (count ≤ 100). Command `collectChapters` presses the smallest unvisited number, waits up to 6 s for the chapter links to change, merges by URL, repeats, then presses the starting page again and answers `CHAPTER_LIST { url, chapters, complete }` (newest first). While pressing through, the buttons may slide (1–5, then 3–7): any window counts after the first look. Fixture: `title-details-button-pager`; e2e "…list buttons that slide". Chapter link text is read with a space between elements so a time span next to the number does not join it.
 
 ## 5. Text chapters (v1 minimal)
 
@@ -144,6 +164,8 @@ v1 classifies text chapters and extracts the main block using text-density scori
 - Title name: JSON-LD → Open Graph `og:title` → breadcrumbs → `<h1>` → `<title>` minus site name and chapter part.
 - Chapter label/number: from headings, `<title>`, URL, selected `<option>` in chapter dropdowns. Parse `Chapter 10.5`, `Ch. 10 Part 2`, `Episode 3`, `第10話`, `10화`.
 
+
+Search-engine wording around a name is dropped (`withoutSeoWords`): "Read Black Clover Manga Online for Free" → "Black Clover". A leading "Read" goes only together with such a tail, so "Read or Die" stays. Fixture `title-details-seo-title` (MangaHub).
 ### 6.1 Series (title) pages
 When the page is classified `title_details`, the engine adds `title` (protocol v3):
 - **Name**: same chain as above.
@@ -167,6 +189,40 @@ As built (protocol v5, D24):
 - `src/picker/selector.ts` builds the selector: the element's own `#id` or `tag.class` when unique, else scoped by up to six ancestors (`scope > target` or `scope target`), else a positional path. Class names that look generated (`css-…`, `sc-…`, hex runs, `__hash` suffixes, long digit runs) are skipped.
 - `src/rules/site_rule.ts`: a selector counts only when it matches exactly one element. With a matching content selector the page's images come from that element only and the page is a chapter (confidence 0.99); rule next/prev win over the heuristics (a link, or a click on the element). Analysis reports `rule: applied` or `stale`; the app shows stale rules in Site rules.
 - Rules are keyed by host without `www.` (path patterns: later, if a site needs them).
+
+### 7.1 Recipes (built-in themes, step 6)
+
+A recipe is the same idea as a site rule, written ahead of time for a layout many sites share. It is **data only**: CSS selectors, never code, so a recipe from a list or a recipe source cannot run anything in the page (`src/recipes/recipe.ts`).
+
+- `detect`: selectors that only the theme leaves (its folder in stylesheet links, its reader ids). The first recipe with any match is used.
+- `chapter`: `pages` (container), `heading`, `next`, `prev`. Selectors match the **first** element, since themes repeat the nav at top and bottom.
+- `series`: `chapters` (the series' own list) and `name`.
+
+Order of trust: the user's site rule, then a recipe, then heuristics. A recipe's page container counts only when it holds an image; then the page is a chapter (confidence at least 0.95). A recipe's chapter list makes a series page (at least 0.95) only when the page is not a chapter and the list is this series' own (when its links name a series, it is the page's; a learned selector can also match a sidebar of other series on another page), its chapters come from that list only and its name replaces the page title, which on these sites is often an SEO line. Recipe next/prev must be a real link to another page: themes keep a disabled `#/next/` button on the newest chapter. When a recipe finds nothing, heuristics run as before. Analysis adds the signal `recipe:<id>`.
+
+Built in (`src/recipes/themes.ts`): **Madara** (WordPress, the most common theme) and **MangaThemesia** (also sold as MangaReader / MangaStream). Selectors follow the themes' markup as used by community readers (D29). Fixtures: `recipe-madara-new-series`, `recipe-themesia-new-series`, `recipe-madara-one-strip` (all fail without recipes) and `recipe-themesia-last-chapter`.
+
+### 7.2 Learned recipes (protocol v8)
+
+When the heuristics alone are sure about a page (chapter at least 0.9, series list at least 0.8), `src/recipes/learn.ts` writes down stable selectors for what they found and `PAGE_ANALYZED` carries them as `learned`:
+- `pages`: the image container, only with at least two sure pages;
+- `next` / `prev`: a selector whose first match links to the same URL (themes repeat these buttons);
+- `chapters`: the deepest element holding every chapter link of a series page (not `body`, `html` or `main`).
+
+Only selectors built on ids or stable class names are kept (the picker's rules, §7, never `:nth-of-type`). Pages decided by a rule or recipe teach nothing: that is already written down.
+
+Each page counts once toward agreement (re-analyses of the same URL do not). The app keeps one recipe per host (`learned_recipes`, schema v9), only while **Developer → Learn recipes from pages** is on and never from private tabs. A recipe is used after **two** pages taught the same one; it goes back to the engine with `setRecipe` after every `READY`, ahead of the theme recipes (user rule → learned → themes → heuristics).
+
+**Self-repair:** when a site changes, its old selectors find nothing, the heuristics decide again, and sure pages start teaching a new recipe. Once two pages agree on it, it replaces the old one. A page that still agrees with the old recipe clears the newcomer. Nothing but selectors is stored: no copies of pages, no URLs beyond the host.
+
+### 7.3 Recipe files and recipe sources
+
+Recipes travel as a **recipe file**: JSON `{"novelforge_recipes": 1, "name": "…", "recipes": [{"hosts": ["site.example"], "pages": "…", "next": "…", "prev": "…", "chapters": "…"}]}` (`app/lib/data/recipes/recipe_file.dart`). Only hosts and the four selectors are read; anything else in the file is ignored, so a file can never carry code. At most 5000 recipes and 2 MB per file, selectors up to 512 characters.
+
+- **Share learned recipes** (Developer → Recipes) writes the recipes in use as one file.
+- **Recipe sources** (Developer → Recipe sources): the user adds the https address of a recipe file; a GitHub `…/blob/…` link is fetched from `raw.githubusercontent.com`. It is downloaded when added and when the user taps it, never in the background. A failed update keeps the last good copy. At most 20 sources.
+
+The app sends a host's recipe with `setRecipe`: what this phone learned (§7.2) wins over a source; between sources the first one added wins. Built-in theme recipes still come after either.
 
 ## 8. Developer overlay
 

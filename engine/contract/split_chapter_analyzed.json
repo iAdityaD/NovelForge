@@ -1,5 +1,5 @@
 {
-  "v": 6,
+  "v": 8,
   "type": "PAGE_ANALYZED",
   "tabNonce": "contract-nonce-0123456789",
   "payload": {
@@ -7,17 +7,20 @@
     "seq": 1,
     "kind": "chapter_images",
     "confidence": {
-      "chapter_images": 0.82,
+      "chapter_images": 0.88,
       "chapter_text": 0.07,
       "title_details": 0,
-      "listing": 0.01,
-      "other": 0.11
+      "listing": 0,
+      "other": 0.04
     },
     "signals": [
       "pages:2",
       "url:chapter",
       "nav",
       "title:chapter",
+      "chapter_links:6",
+      "series:1/max 6",
+      "url:chapter_of_links",
       "thumbnail_links:1"
     ],
     "extraction": {

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -27,6 +28,7 @@ import '../../engine_host/adblock/blocked_log.dart';
 import '../../engine_host/adblock/navigation_guard.dart';
 import '../../engine_host/adblock/site_domain.dart';
 import '../../engine_host/bridge/engine_models.dart';
+import '../../engine_host/dev_tools/page_capture.dart';
 import '../../engine_host/engine_results.dart';
 import '../../engine_host/page_analyzer.dart';
 import '../../engine_host/reader_offer.dart';
@@ -197,6 +199,8 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
         _showEngineDetails(tab);
       case PageAction.fixPage:
         _startPicker(tab);
+      case PageAction.savePageForTesting:
+        await _savePageForTesting(tab);
       case PageAction.recentReadLimit:
         await _setRecentReadLimit();
       case PageAction.blockedList:
@@ -234,6 +238,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
+            persist: false,
             behavior: SnackBarBehavior.floating,
             content: const Text('No chapter found on this page yet'),
             action: ref.read(siteRuleHooksProvider) == null
@@ -578,6 +583,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     if (!mounted || cleared.isEmpty) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
+        persist: false,
         content: const Text('Recently read cleared'),
         behavior: SnackBarBehavior.floating,
         action: SnackBarAction(
@@ -601,6 +607,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     if (!mounted || cleared.isEmpty) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
+        persist: false,
         content: const Text('Browsing history cleared'),
         behavior: SnackBarBehavior.floating,
         action: SnackBarAction(
@@ -730,6 +737,36 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     _showSnack('Added $host to shortcuts');
   }
 
+  /// Shares a copy of this page as an HTML file, to become an engine test
+  /// case (D27). Only on the user's request; nothing is uploaded.
+  Future<void> _savePageForTesting(BrowserTab tab) async {
+    final controller = _registry.controllerFor(tab.id);
+    if (controller == null) return;
+    final capture = await capturePage(
+      controller,
+      analysis: ref.read(engineResultsProvider)[tab.id]?.analysis,
+    );
+    if (!mounted) return;
+    if (capture == null) {
+      _showSnack('Could not copy this page');
+      return;
+    }
+    final name = capture.fileName(DateTime.now());
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [
+          XFile.fromData(
+            utf8.encode(capture.html),
+            mimeType: 'text/html',
+            name: name,
+          ),
+        ],
+        fileNameOverrides: [name],
+        subject: 'NovelForge page: ${displayHost(capture.url)}',
+      ),
+    );
+  }
+
   void _showSnack(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -758,6 +795,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
+              persist: false,
               content: Text('Opened in a new tab'),
               behavior: SnackBarBehavior.floating,
             ),

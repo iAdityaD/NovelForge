@@ -4,6 +4,9 @@ import 'package:flutter_riverpod/misc.dart';
 import 'package:novelforge/core/images/page_image_fetcher.dart';
 import 'package:novelforge/data/db/app_database.dart';
 import 'package:novelforge/data/db/database_provider.dart';
+import 'package:novelforge/data/recipes/recipe_download.dart';
+import 'package:novelforge/data/recipes/recipe_file.dart';
+import 'package:novelforge/data/repositories/recipe_source_repository.dart';
 import 'package:novelforge/engine_host/adblock/filter_download.dart';
 import 'package:novelforge/engine_host/bridge/engine_models.dart';
 import 'package:novelforge/engine_host/page_analyzer.dart';
@@ -22,7 +25,16 @@ List<Override> testOverrides({
   PageImageFetcher? fetcher,
   FilterDownloader? filterDownloader,
   PageAnalyzer? pageAnalyzer,
+  RecipeDownloader? recipeDownloader,
 }) => [
+  recipeSourceRepositoryProvider.overrideWith(
+    (ref) => RecipeSourceRepository(
+      ref.watch(appDatabaseProvider),
+      download:
+          recipeDownloader ??
+          (url) async => throw const RecipeFileException('No network in tests'),
+    ),
+  ),
   appDatabaseProvider.overrideWith((ref) {
     final db = database ?? createTestDatabase();
     ref.onDispose(db.close);

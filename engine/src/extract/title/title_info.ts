@@ -4,6 +4,7 @@
  */
 
 import type { TitleChapter, TitleInfo } from '../../model';
+import { ownSeriesKey, seriesKeyOf } from '../../classify/chapter_links';
 import { extractChapterLabel, parseChapterNumber, parseChapterNumberFromUrl } from '../meta/chapter_number';
 import { resolveImageSource } from '../images/resolve';
 import { hostOf, toAbsoluteUrl, withoutHash } from '../../util/url';
@@ -100,15 +101,47 @@ export function spacedText(element: Element): string {
 }
 
 /**
- * Chapter links on the page: same site, text or URL with a chapter number,
- * one per URL, newest (highest number) first.
+ * When most chapter links belong to one series (by URL, §2.1), drops the
+ * others: a sidebar of other series' latest chapters is not this series'
+ * list. Links whose URL names no series are kept.
  */
-export function findChapterLinks(document: Document, pageUrl: string): TitleChapter[] {
+function ownSeriesOnly(chapters: TitleChapter[]): TitleChapter[] {
+  const counts = new Map<string, number>();
+  for (const chapter of chapters) {
+    const key = seriesKeyOf(chapter.url);
+    if (key !== null) counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  let main: string | null = null;
+  let most = 0;
+  for (const [key, count] of counts) {
+    if (count > most) {
+      most = count;
+      main = key;
+    }
+  }
+  if (main === null || most < chapters.length / 2) return chapters;
+  const parentOf = (key: string): string => key.slice(0, key.lastIndexOf('/'));
+  return chapters.filter((chapter) => {
+    const key = seriesKeyOf(chapter.url);
+    if (key !== null) return key === main;
+    // A link to another series' own page next to this one ("Chapter 174"
+    // on a recommendation card) is not this series' chapter.
+    const asSeries = ownSeriesKey(chapter.url);
+    return asSeries === null || asSeries === main || parentOf(asSeries) !== parentOf(main);
+  });
+}
+
+/**
+ * Chapter links on the page (or inside [root], a recipe's chapter list):
+ * same site, text or URL with a chapter number, one per URL, newest
+ * (highest number) first.
+ */
+export function findChapterLinks(document: Document, pageUrl: string, root: ParentNode = document): TitleChapter[] {
   const host = hostOf(pageUrl);
   const page = withoutHash(pageUrl);
   const seen = new Set<string>();
   const chapters: TitleChapter[] = [];
-  document.querySelectorAll('a[href]').forEach((anchor) => {
+  root.querySelectorAll('a[href]').forEach((anchor) => {
     if (chapters.length >= MAX_TITLE_CHAPTERS * 2) return;
     const href = toAbsoluteUrl(anchor.getAttribute('href') ?? '', pageUrl);
     if (!href || hostOf(href) !== host) return;
@@ -122,7 +155,7 @@ export function findChapterLinks(document: Document, pageUrl: string): TitleChap
     seen.add(url);
     chapters.push({ url, label: label ?? `Chapter ${number}`, number });
   });
-  return sortChapters(chapters);
+  return sortChapters(ownSeriesOnly(chapters));
 }
 
 /** Newest (highest number) first; equal numbers keep their order. */
@@ -134,12 +167,17 @@ export function sortChapters(chapters: readonly TitleChapter[]): TitleChapter[] 
     .slice(0, MAX_TITLE_CHAPTERS);
 }
 
-export function extractTitleInfo(document: Document, pageUrl: string, titleName: string | undefined): TitleInfo | undefined {
+export function extractTitleInfo(
+  document: Document,
+  pageUrl: string,
+  titleName: string | undefined,
+  chapterRoot: ParentNode = document,
+): TitleInfo | undefined {
   const name = titleName ?? document.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
   if (name === '') return undefined;
   const coverUrl = findCover(document, pageUrl, name);
   const tags = findTags(document, pageUrl);
-  const chapters = findChapterLinks(document, pageUrl);
+  const chapters = findChapterLinks(document, pageUrl, chapterRoot);
   const pager = findChapterPager(document, pageUrl, new Set(chapters.map((chapter) => chapter.url)))?.pager;
   return {
     name,

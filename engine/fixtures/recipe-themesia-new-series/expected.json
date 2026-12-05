@@ -1,0 +1,11 @@
+{
+  "description": "MangaThemesia theme series page with 2 chapters and a 'Popular Today' grid of 10 other series' latest chapters. The theme recipe reads #chapterlist and the series name.",
+  "url": "https://mangasite.test/manga/lord-of-time/",
+  "kind": "title_details",
+  "title": {
+    "name": "Lord of Time",
+    "coverUrl": "https://cdn.mangasite.test/covers/lord.jpg",
+    "chapterCount": 2,
+    "newestChapter": "https://mangasite.test/lord-of-time-chapter-2/"
+  }
+}

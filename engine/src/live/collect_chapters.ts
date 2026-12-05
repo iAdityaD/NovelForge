@@ -46,7 +46,7 @@ export async function collectChapters(
   let complete = true;
   let shown = start;
   for (let guard = 0; guard < MAX_PAGER_PAGES; guard++) {
-    const found = findChapterPager(document, pageUrl(), new Set(current.map((c) => c.url)));
+    const found = findChapterPager(document, pageUrl(), new Set(current.map((c) => c.url)), { anyStart: true });
     if (!found) {
       complete = false;
       break;
@@ -77,7 +77,7 @@ export async function collectChapters(
   }
   // Put the list back where it was (best effort; the page is off screen).
   if (shown !== start) {
-    const found = findChapterPager(document, pageUrl(), new Set(current.map((c) => c.url)));
+    const found = findChapterPager(document, pageUrl(), new Set(current.map((c) => c.url)), { anyStart: true });
     const button = found?.buttons.get(start);
     if (button) press(button);
   }

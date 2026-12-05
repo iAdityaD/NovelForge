@@ -6,7 +6,7 @@ import {
   parseChapterNumber,
   parseChapterNumberFromUrl,
 } from '../../src/extract/meta/chapter_number';
-import { cleanTitle } from '../../src/extract/meta/metadata';
+import { cleanTitle, withoutSeoWords } from '../../src/extract/meta/metadata';
 
 describe('compareNatural', () => {
   it('sorts numbers by value, never alphabetically', () => {
@@ -66,5 +66,34 @@ describe('cleanTitle', () => {
     expect(cleanTitle('Solo Leveling Chapter 110 - MangaSite')).toBe('Solo Leveling');
     expect(cleanTitle('Ep. 12 - The Test | Hero Academy')).toBe('Hero Academy');
     expect(cleanTitle('MangaSite | Hero', 'MangaSite')).toBe('Hero');
+  });
+});
+
+describe('chapter numbers from real sites', () => {
+  it('reads rows that start with the number', async () => {
+    const { parseChapterNumber, extractChapterLabel } = await import('../../src/extract/meta/chapter_number');
+    // MangaHub: the URL holds an id, the row text the number.
+    expect(parseChapterNumber('# 390 - Page 390 04-30-2026')).toBe(390);
+    expect(extractChapterLabel('# 392.5 - Page 392.5')).toBe('Chapter 392.5');
+    // NovelFull: "C157 - 157 - Title".
+    expect(parseChapterNumber('C157 - 157 - 2 Mos')).toBe(157);
+    expect(parseChapterNumber('Chapter 12')).toBe(12);
+  });
+
+  it('does not read a repeated number in the URL as a decimal', async () => {
+    const { parseChapterNumberFromUrl } = await import('../../src/extract/meta/chapter_number');
+    expect(parseChapterNumberFromUrl('https://a.test/lord/chapter-157-157-2-mos.html')).toBe(157);
+    expect(parseChapterNumberFromUrl('https://a.test/x/chapter-10-5')).toBe(10.5);
+    expect(parseChapterNumberFromUrl('https://a.test/x/chapter-6492end-chapter-6492-finale.html')).toBe(6492);
+  });
+});
+
+describe('search-engine titles', () => {
+  it('drops the wording around the name, and only with its tail', () => {
+    expect(cleanTitle('Read Black Clover Manga Online for Free')).toBe('Black Clover');
+    expect(withoutSeoWords('Solo Leveling Manhwa Online Free')).toBe('Solo Leveling');
+    expect(withoutSeoWords('Lord of Time Novel Read Online')).toBe('Lord of Time');
+    expect(withoutSeoWords('Read or Die')).toBe('Read or Die');
+    expect(withoutSeoWords('Free')).toBe('Free');
   });
 });

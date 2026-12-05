@@ -1,5 +1,5 @@
 {
-  "v": 6,
+  "v": 8,
   "type": "PAGE_ANALYZED",
   "tabNonce": "contract-nonce-0123456789",
   "payload": {
@@ -7,15 +7,18 @@
     "seq": 1,
     "kind": "title_details",
     "confidence": {
-      "chapter_images": 0.02,
-      "chapter_text": 0.02,
-      "title_details": 0.7,
-      "listing": 0.05,
-      "other": 0.2
+      "chapter_images": 0,
+      "chapter_text": 0,
+      "title_details": 0.95,
+      "listing": 0.02,
+      "other": 0.03
     },
     "signals": [
-      "chapter_links:13",
-      "thumbnail_links:6"
+      "chapter_links:12",
+      "series:1/max 12",
+      "url:series_of_links",
+      "thumbnail_links:6",
+      "recipe:madara"
     ],
     "title": {
       "name": "Moon River",

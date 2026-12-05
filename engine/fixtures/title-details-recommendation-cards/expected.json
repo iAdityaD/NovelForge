@@ -1,0 +1,11 @@
+{
+  "description": "A series page whose chapter list sits next to recommendation cards that say 'Chapter 174' but link to another series' own page. Real-site case (MangaFire): those cards were listed as chapters.",
+  "url": "https://mangasite.test/title/ro8-hero",
+  "kind": "title_details",
+  "title": {
+    "name": "Hero",
+    "coverUrl": "https://cdn.mangasite.test/covers/hero.jpg",
+    "chapterCount": 20,
+    "newestChapter": "https://mangasite.test/title/ro8-hero/chapter/0020x"
+  }
+}

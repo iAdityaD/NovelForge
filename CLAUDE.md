@@ -32,7 +32,7 @@ docs/       plans and design docs
 7. **UI follows `docs/UI_UX.md`.** One screen, one job; contextual actions in bottom sheets; settings split into sub-screens; use the shared design system in `app/lib/ui/`, no one-off styles.
 8. **Performance budgets** in ARCHITECTURE.md are requirements. Decode images at display size, keep the engine bundle small, keep analysis off the main path.
 9. **Lightweight dependencies.** Before adding a package, check it is maintained and actually needed. Prefer the platform/SDK.
-10. **Privacy.** No analytics, no network calls except page loads and filter-list updates. The engine must never read form fields, passwords or cookies.
+10. **Privacy.** No analytics, no network calls except page loads, filter-list updates and recipe sources the user added (D31). The engine must never read form fields, passwords or cookies.
 11. **No circumvention.** Do not implement DRM, paywall, login or anti-bot bypasses.
 12. **Record decisions.** Significant choices get an entry in `docs/DECISIONS.md`.
 

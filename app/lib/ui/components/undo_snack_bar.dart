@@ -11,6 +11,7 @@ void showUndoSnackBar(
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
+        persist: false,
         content: Text(message),
         behavior: SnackBarBehavior.floating,
         action: SnackBarAction(label: 'Undo', onPressed: onUndo),

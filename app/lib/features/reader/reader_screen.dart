@@ -95,6 +95,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   Timer? _pendingTimer;
   Timer? _saveTimer;
 
+  /// Asks the page to load pages it has not created yet (v7) while the
+  /// reader is open, until none are pending or nothing more arrives.
+  Timer? _pendingPump;
+  int _pumpsWithoutProgress = 0;
+  int _lastPendingTotal = -1;
+
   /// Pages of a chapter split over several page URLs, while they load.
   ChapterPartPages? _parts;
   int _partsGeneration = 0;
@@ -134,12 +140,46 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     final analysis = ref.read(engineResultsProvider)[_tabId]?.analysis;
     final chapter = ReaderChapter.fromAnalysis(analysis);
     if (chapter != null) _showChapter(chapter, initial: true);
+    _pendingPump = Timer.periodic(pendingPumpInterval, (_) => _pumpPending());
+  }
+
+  /// How often the reader asks the page for the next pending page.
+  static const Duration pendingPumpInterval = Duration(milliseconds: 700);
+
+  /// Stops asking after this many asks with no new page.
+  static const int maxPumpsWithoutProgress = 15;
+
+  int get _pendingPages {
+    final analysis = ref.read(engineResultsProvider)[_tabId]?.analysis;
+    if (analysis == null || analysis.url != _chapter?.url) return 0;
+    return analysis.extraction?.pendingCount ?? 0;
+  }
+
+  void _pumpPending() {
+    final pending = _pendingPages;
+    if (pending == 0) {
+      _pumpsWithoutProgress = 0;
+      return;
+    }
+    final total = _pageCount * 10000 + pending;
+    if (total == _lastPendingTotal) {
+      if (++_pumpsWithoutProgress > maxPumpsWithoutProgress) return;
+    } else {
+      _pumpsWithoutProgress = 0;
+      _lastPendingTotal = total;
+    }
+    unawaited(
+      ref
+          .read(tabEnginesProvider)
+          .sendCommand(_tabId, EngineCommand.loadPending),
+    );
   }
 
   @override
   void dispose() {
     _saveNow();
     _pendingTimer?.cancel();
+    _pendingPump?.cancel();
     _saveTimer?.cancel();
     _autoNextTimer?.cancel();
     _ticker?.dispose();
@@ -946,6 +986,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     onNext: _chapterAction(chapter, next: true),
     onPrevious: _chapterAction(chapter, next: false),
     onBackToPage: _openOriginal,
+    loadingPages: _pendingPages,
   );
 
   Widget _strip(ReaderChapter chapter, ReaderBackground background) {

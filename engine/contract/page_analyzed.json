@@ -1,5 +1,5 @@
 {
-  "v": 6,
+  "v": 8,
   "type": "PAGE_ANALYZED",
   "tabNonce": "contract-nonce-0123456789",
   "payload": {
@@ -7,17 +7,20 @@
     "seq": 1,
     "kind": "chapter_images",
     "confidence": {
-      "chapter_images": 0.99,
+      "chapter_images": 1,
       "chapter_text": 0,
       "title_details": 0,
       "listing": 0,
-      "other": 0.01
+      "other": 0
     },
     "signals": [
       "pages:9",
       "url:chapter",
       "nav",
       "title:chapter",
+      "chapter_links:2",
+      "series:1/max 2",
+      "url:chapter_of_links",
       "thumbnail_links:1"
     ],
     "extraction": {
@@ -117,6 +120,11 @@
         "url": "https://mangasite.test/manga/hero",
         "confidence": 0.83
       }
+    },
+    "learned": {
+      "pages": "#reader",
+      "next": "a.next",
+      "prev": "a.prev"
     },
     "timingMs": 0
   }

@@ -107,6 +107,7 @@ export function toPageAnalyzedPayload(analysis: PageAnalysis, seq: number): Page
     ...(analysis.text ? { textParagraphs: analysis.text.paragraphCount } : {}),
     ...(analysis.title ? { title: toWireTitle(analysis.title) } : {}),
     ...(analysis.rule ? { rule: analysis.rule } : {}),
+    ...(analysis.learned ? { learned: { ...analysis.learned } } : {}),
     timingMs: analysis.timingMs,
   };
 }
@@ -122,6 +123,7 @@ export function fingerprintOf(analysis: PageAnalysis): string {
     analysis.kind,
     String(Math.round((analysis.confidence[analysis.kind] ?? 0) * 20)),
     analysis.rule ?? '',
+    learnedKey(analysis),
   ];
   if (extraction) {
     parts.push(
@@ -150,11 +152,17 @@ export function fingerprintOf(analysis: PageAnalysis): string {
   return parts.join('\u0000');
 }
 
+function learnedKey(analysis: PageAnalysis): string {
+  const learned = analysis.learned;
+  return learned ? [learned.pages, learned.next, learned.prev, learned.chapters].join('\u0001') : '';
+}
+
 /** Whether the change from [before] to [after] only touched the extraction. */
 export function onlyExtractionChanged(before: PageAnalysis, after: PageAnalysis): boolean {
   return (
     before.url === after.url &&
     before.kind === after.kind &&
+    learnedKey(before) === learnedKey(after) &&
     after.extraction !== undefined &&
     Math.round((before.confidence[before.kind] ?? 0) * 20) === Math.round((after.confidence[after.kind] ?? 0) * 20)
   );

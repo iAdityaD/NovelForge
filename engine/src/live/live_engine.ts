@@ -6,12 +6,16 @@
 
 import { findNavButton } from '../extract/nav/navigation';
 import { createPicker, PICKER_STEPS, type Picker, type PickerStep } from '../picker/picker';
+import { parseLearnedRecipe } from '../recipes/learn';
+import { recipeFromLearned, type Recipe } from '../recipes/recipe';
+import { THEME_RECIPES } from '../recipes/themes';
 import { matchOne, parseSiteRule, type SiteRule } from '../rules/site_rule';
 import type { Bridge } from '../bridge';
 import { createDevOverlay, OVERLAY_ATTRIBUTE, type DevOverlay } from '../devtools/overlay';
 import type { PageAnalysis } from '../model';
 import { clampString, ENGINE_COMMANDS, LIMITS, type EngineCommand, type EngineConfig } from '../protocol';
 import { collectChapters } from './collect_chapters';
+import { nextPendingElement } from './load_pending';
 import { fingerprintOf, onlyExtractionChanged, toPageAnalyzedPayload, toWireChapters, toWireExtraction } from './payload';
 import { createScheduler, type Clock } from './scheduler';
 
@@ -37,7 +41,12 @@ export interface LiveEngineDeps {
   readonly bridge: Bridge;
   readonly config: EngineConfig;
   readonly clock: Clock;
-  readonly analyze: (document: Document, url: string, rule: SiteRule | null) => PageAnalysis;
+  readonly analyze: (
+    document: Document,
+    url: string,
+    rule: SiteRule | null,
+    recipes: readonly Recipe[],
+  ) => PageAnalysis;
 }
 
 export interface LiveEngine {
@@ -61,6 +70,8 @@ export function startLiveEngine(deps: LiveEngineDeps): LiveEngine {
   let overlay: DevOverlay | null = null;
   let stopped = false;
   let rule: SiteRule | null = null;
+  /** The host's learned recipe first, then the themes (§7.2). */
+  let recipes: readonly Recipe[] = THEME_RECIPES;
   let picker: Picker | null = null;
   let collecting = false;
 
@@ -75,7 +86,7 @@ export function startLiveEngine(deps: LiveEngineDeps): LiveEngine {
     }
     let analysis: PageAnalysis;
     try {
-      analysis = analyze(document, url, rule);
+      analysis = analyze(document, url, rule, recipes);
     } catch (error) {
       bridge.send('ENGINE_ERROR', {
         message: String(error instanceof Error ? error.message : error).slice(0, 300),
@@ -199,6 +210,14 @@ export function startLiveEngine(deps: LiveEngineDeps): LiveEngine {
           target?.click();
         }
         break;
+      case 'setRecipe': {
+        const learned = parseLearnedRecipe(argument);
+        recipes = learned ? [recipeFromLearned(learned), ...THEME_RECIPES] : THEME_RECIPES;
+        lastFingerprint = null;
+        lastAnalysis = null;
+        scheduler.flush();
+        break;
+      }
       case 'setRule':
         rule = parseSiteRule(argument);
         // A new rule can change the page kind, so send a full analysis.
@@ -252,6 +271,9 @@ export function startLiveEngine(deps: LiveEngineDeps): LiveEngine {
           .finally(() => {
             collecting = false;
           });
+        break;
+      case 'loadPending':
+        nextPendingElement(document, lastAnalysis?.extraction)?.scrollIntoView({ block: 'center' });
         break;
     }
   };

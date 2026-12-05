@@ -1,6 +1,7 @@
 /** Normalized results of analysing a page (ARCHITECTURE.md, Normalized models). */
 
 import type { Pagination } from './extract/nav/pagination';
+import type { LearnedRecipe } from './recipes/learn';
 
 export type PageKind = 'chapter_images' | 'chapter_text' | 'title_details' | 'listing' | 'other';
 
@@ -102,5 +103,7 @@ export interface PageAnalysis {
   readonly title?: TitleInfo;
   /** A site rule was given: it matched ('applied') or not ('stale'). */
   readonly rule?: 'applied' | 'stale';
+  /** v8: stable selectors the heuristics were sure about (ENGINE.md §7.2). */
+  readonly learned?: LearnedRecipe;
   readonly timingMs: number;
 }

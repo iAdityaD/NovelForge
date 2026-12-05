@@ -85,3 +85,14 @@ describe('findTags', () => {
     expect(isTagLink('/manga/hero/chapter-1')).toBe(false);
   });
 });
+
+describe('series chapter list', () => {
+  it("keeps only the page's own series when a sidebar lists other series' chapters", () => {
+    const own = Array.from({ length: 10 }, (_, n) => `<a href="/chapter/clover_138/chapter-${n + 1}">#${n + 1} - Page ${n + 1}</a>`).join('');
+    const sidebar = '<a href="/chapter/one-piece_142/chapter-1201">One Piece #1201</a><a href="/chapter/emperor/chapter-944">#944</a>';
+    const document = documentOf(own + sidebar, 'https://site.test/manga/clover_138');
+    const chapters = findChapterLinks(document, 'https://site.test/manga/clover_138');
+    expect(chapters).toHaveLength(10);
+    expect(chapters[0]?.number).toBe(10);
+  });
+});

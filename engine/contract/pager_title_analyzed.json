@@ -1,5 +1,5 @@
 {
-  "v": 6,
+  "v": 8,
   "type": "PAGE_ANALYZED",
   "tabNonce": "contract-nonce-0123456789",
   "payload": {
@@ -7,14 +7,15 @@
     "seq": 1,
     "kind": "title_details",
     "confidence": {
-      "chapter_images": 0.02,
-      "chapter_text": 0.02,
-      "title_details": 0.73,
-      "listing": 0.01,
-      "other": 0.21
+      "chapter_images": 0.01,
+      "chapter_text": 0.01,
+      "title_details": 0.82,
+      "listing": 0.02,
+      "other": 0.13
     },
     "signals": [
       "chapter_links:13",
+      "series:1/max 13",
       "thumbnail_links:1"
     ],
     "title": {
@@ -91,6 +92,9 @@
         "count": 3,
         "current": 2
       }
+    },
+    "learned": {
+      "chapters": "#chapters"
     },
     "timingMs": 0
   }

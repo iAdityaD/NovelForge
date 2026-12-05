@@ -5,7 +5,7 @@
  * mirror in app/lib/engine_host/bridge/ and bump PROTOCOL_VERSION in both.
  */
 
-export const PROTOCOL_VERSION = 6;
+export const PROTOCOL_VERSION = 8;
 
 /** Name of the flutter_inappwebview JavaScript handler the engine posts to. */
 export const HANDLER_NAME = 'nf';
@@ -71,7 +71,18 @@ export type EngineCommand =
   | 'pickerGrow'
   | 'pickerShrink'
   | 'pickerStop'
-  | 'collectChapters';
+  | 'collectChapters'
+  /**
+   * v7: bring the next page that has no image yet near the screen, so a
+   * reader that only creates images when you get close loads it. Sent by
+   * the reader while the extraction has pending pages.
+   */
+  | 'loadPending'
+  /**
+   * v8: the host's learned recipe (argument: WireRecipe or null), tried
+   * before the built-in theme recipes; re-analyses (ENGINE.md §7.2).
+   */
+  | 'setRecipe';
 
 export const ENGINE_COMMANDS: readonly EngineCommand[] = [
   'analyze',
@@ -85,6 +96,8 @@ export const ENGINE_COMMANDS: readonly EngineCommand[] = [
   'pickerShrink',
   'pickerStop',
   'collectChapters',
+  'loadPending',
+  'setRecipe',
 ];
 
 /** A site rule as the app sends it (v5); every field is a CSS selector. */
@@ -92,6 +105,19 @@ export interface WireSiteRule {
   readonly content?: string;
   readonly next?: string;
   readonly prev?: string;
+}
+
+/**
+ * A learned recipe (v8): stable selectors for the pages' container, the
+ * next / previous links and a series' chapter list. Sent by the engine in
+ * PAGE_ANALYZED when the heuristics were sure, and back by the app with
+ * `setRecipe` once the host's pages agree.
+ */
+export interface WireRecipe {
+  readonly pages?: string;
+  readonly next?: string;
+  readonly prev?: string;
+  readonly chapters?: string;
 }
 
 /** Every chapter of a series gathered from its list pages (v6). */
@@ -211,6 +237,8 @@ export interface PageAnalyzedPayload {
   readonly title?: WireTitle;
   /** v5: the site rule matched ('applied') or no longer does ('stale'). */
   readonly rule?: 'applied' | 'stale';
+  /** v8: what this page taught about its host (ENGINE.md §7.2). */
+  readonly learned?: WireRecipe;
   readonly timingMs: number;
 }
 
