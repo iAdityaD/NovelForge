@@ -257,6 +257,25 @@ class LearnedRecipes extends Table {
   Set<Column<Object>> get primaryKey => {host};
 }
 
+/// Recipe files the user added by address (v10, ENGINE.md §7.3). The
+/// parsed recipes are kept as a recipe file ([recipes]) so they work
+/// offline until the next update.
+@DataClassName('RecipeSourceRow')
+class RecipeSources extends Table {
+  TextColumn get url => text()();
+  TextColumn get name => text().nullable()();
+  TextColumn get recipes => text().withDefault(const Constant(''))();
+  IntColumn get recipeCount => integer().withDefault(const Constant(0))();
+  DateTimeColumn get addedAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime().nullable()();
+
+  /// Why the last update failed, or null.
+  TextColumn get error => text().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {url};
+}
+
 @DriftDatabase(
   tables: [
     HistoryEntries,
@@ -275,6 +294,7 @@ class LearnedRecipes extends Table {
     SiteRules,
     Corrections,
     LearnedRecipes,
+    RecipeSources,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -284,7 +304,7 @@ class AppDatabase extends _$AppDatabase {
   factory AppDatabase.open() => AppDatabase(driftDatabase(name: 'novelforge'));
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -346,6 +366,7 @@ class AppDatabase extends _$AppDatabase {
         await migrator.createTable(corrections);
       }
       if (from < 9) await migrator.createTable(learnedRecipes);
+      if (from < 10) await migrator.createTable(recipeSources);
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');

@@ -5,6 +5,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../data/repositories/browser_settings_repository.dart';
 import '../data/repositories/learned_recipe_repository.dart';
+import '../data/repositories/recipe_source_repository.dart';
 import '../data/repositories/site_rule_repository.dart';
 import 'bridge/engine_message.dart';
 import 'bridge/engine_models.dart';
@@ -114,6 +115,7 @@ class TabEngines {
 TabEngines tabEngines(Ref ref) {
   final rules = ref.read(siteRuleRepositoryProvider);
   final recipes = ref.read(learnedRecipeRepositoryProvider);
+  final sources = ref.read(recipeSourceRepositoryProvider);
   late final TabEngines engines;
   engines = TabEngines(
     onMessage: (tabId, message) {
@@ -144,8 +146,10 @@ TabEngines tabEngines(Ref ref) {
     devOverlayEnabled: () => ref.read(devOverlayEnabledProvider),
     ruleFor: (url) async =>
         SiteRuleRepository.wireRule(await rules.ruleFor(url)),
+    // What this phone learned wins over a shared recipe file (§7.3).
     recipeFor: (url) async =>
-        LearnedRecipe.fromSaved(await recipes.activeFor(url))?.toWire(),
+        LearnedRecipe.fromSaved(await recipes.activeFor(url))?.toWire() ??
+        await sources.recipeFor(url),
   );
   // Keep the setting loaded so the first sure page can read it.
   ref.listen(learnRecipesProvider, (_, _) {});

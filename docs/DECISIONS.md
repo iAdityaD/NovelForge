@@ -170,3 +170,9 @@ The first two recipes cover the themes most scanlation sites use: Madara (about 
 ## D30 — Learn recipes from sure pages, repair by agreement (protocol v8, 2026-12-05)
 
 Sunny asked for recipes that build and fix themselves from the sites they visit, by saving pages in the background and deleting them after. Instead the engine learns from the live page while it is open: when its heuristics are sure, it sends stable selectors (`learned`), and the app keeps them per host once two pages agree. When a site changes, the same rule (two agreeing pages) replaces the old recipe. This needs no page copies, no crawling and no background work, and stays on the phone. It is a developer option, off by default, and private tabs never teach. A learned recipe helps exactly where heuristics are unsure on later pages of the same site (a one-strip chapter, a series with three chapters next to a busy sidebar).
+
+## D31 — Recipe files and opt-in recipe sources (2026-12-05)
+
+Sunny asked whether recipes could come from the community on GitHub. Recipes travel as a small JSON file of hosts and CSS selectors, which the app cleans on reading (anything that is not a host or one of four selectors is dropped), so a shared file cannot run code. A phone can share what it learned as such a file; the user can put it on GitHub and add its address as a recipe source on any phone.
+
+This adds a third kind of network call to the privacy rule (CLAUDE.md rule 10): a recipe source the user added, fetched only when added or when the user taps Update, with no cookies and nothing about the user. There is no built-in source and no background download. What a phone learned itself wins over a source. Community Mihon/Kotatsu extensions are compiled code and cannot be read as recipes; converting their theme lists (nyora-data-driven) into a recipe file is possible later, as a file the user adds.

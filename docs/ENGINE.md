@@ -211,6 +211,15 @@ The app keeps one recipe per host (`learned_recipes`, schema v9), only while **D
 
 **Self-repair:** when a site changes, its old selectors find nothing, the heuristics decide again, and sure pages start teaching a new recipe. Once two pages agree on it, it replaces the old one. A page that still agrees with the old recipe clears the newcomer. Nothing but selectors is stored: no copies of pages, no URLs beyond the host.
 
+### 7.3 Recipe files and recipe sources
+
+Recipes travel as a **recipe file**: JSON `{"novelforge_recipes": 1, "name": "…", "recipes": [{"hosts": ["site.example"], "pages": "…", "next": "…", "prev": "…", "chapters": "…"}]}` (`app/lib/data/recipes/recipe_file.dart`). Only hosts and the four selectors are read; anything else in the file is ignored, so a file can never carry code. At most 5000 recipes and 2 MB per file, selectors up to 512 characters.
+
+- **Share learned recipes** (Developer → Recipes) writes the recipes in use as one file.
+- **Recipe sources** (Developer → Recipe sources): the user adds the https address of a recipe file; a GitHub `…/blob/…` link is fetched from `raw.githubusercontent.com`. It is downloaded when added and when the user taps it, never in the background. A failed update keeps the last good copy. At most 20 sources.
+
+The app sends a host's recipe with `setRecipe`: what this phone learned (§7.2) wins over a source; between sources the first one added wins. Built-in theme recipes still come after either.
+
 ## 8. Developer overlay
 
 Toggle in More → Developer (`src/devtools/`). Drawn inside a closed shadow root that never takes pointer events and that the observers ignore. It shows:

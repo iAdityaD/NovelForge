@@ -1,11 +1,16 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
 
+import '../../core/format/relative_time.dart';
 import '../../data/db/app_database.dart';
+import '../../data/recipes/recipe_file.dart';
 import '../../data/repositories/browser_settings_repository.dart';
 import '../../data/repositories/learned_recipe_repository.dart';
+import '../../data/repositories/recipe_source_repository.dart';
 import '../../engine_host/bridge/engine_models.dart';
 import '../../engine_host/dev_tools/dev_overlay_setting.dart';
 import '../../ui/components/grouped_card.dart';
@@ -17,6 +22,45 @@ import '../../ui/theme/tokens.dart';
 /// Developer tools for checking what the engine sees on a page.
 class DeveloperScreen extends ConsumerWidget {
   const DeveloperScreen({super.key});
+
+  /// Shares the recipes in use as a recipe file (§7.3), for another phone
+  /// or a recipe source on GitHub.
+  static Future<void> _shareLearned(List<LearnedRecipeRow> rows) async {
+    final recipes = {
+      for (final row in rows)
+        if (LearnedRecipe.fromSaved(row.active) case final recipe?)
+          row.host: recipe.toWire(),
+    };
+    const name = 'novelforge-recipes.json';
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [
+          XFile.fromData(
+            utf8.encode(
+              writeRecipeFile(recipes, name: 'Learned by NovelForge'),
+            ),
+            mimeType: 'application/json',
+            name: name,
+          ),
+        ],
+        fileNameOverrides: const [name],
+        subject: 'NovelForge recipes',
+      ),
+    );
+  }
+
+  static Future<void> _addSource(BuildContext context, WidgetRef ref) async {
+    final address = await showDialog<String>(
+      context: context,
+      builder: (context) => const _AddSourceDialog(),
+    );
+    if (address == null || address.trim().isEmpty || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final error = await ref.read(recipeSourceRepositoryProvider).add(address);
+    messenger.showSnackBar(
+      SnackBar(content: Text(error ?? 'Recipe source added')),
+    );
+  }
 
   static const _legend = [
     (Color(0xFF1FA89A), 'Page', 'Kept as a chapter page, with its number'),
@@ -33,6 +77,9 @@ class DeveloperScreen extends ConsumerWidget {
     final learning = ref.watch(learnRecipesProvider).value ?? false;
     final learned =
         ref.watch(learnedRecipesProvider).value ?? const <LearnedRecipeRow>[];
+    final sources =
+        ref.watch(recipeSourcesProvider).value ?? const <RecipeSourceRow>[];
+    final shareable = learned.where((row) => row.active != null).toList();
 
     return Scaffold(
       appBar: AppBar(title: const Text('Developer')),
@@ -93,6 +140,20 @@ class DeveloperScreen extends ConsumerWidget {
                 ),
               ),
               for (final row in learned) _LearnedRow(row: row),
+              if (shareable.isNotEmpty)
+                ListTile(
+                  leading: const TintedIcon(
+                    Icons.ios_share_rounded,
+                    tint: IconTint.secondary,
+                  ),
+                  title: const Text('Share learned recipes'),
+                  subtitle: Text(
+                    '${shareable.length} '
+                    '${shareable.length == 1 ? 'site' : 'sites'} as one file. '
+                    'Put it on GitHub to use it as a recipe source.',
+                  ),
+                  onTap: () => unawaited(_shareLearned(shareable)),
+                ),
               if (learned.isNotEmpty)
                 ListTile(
                   leading: const TintedIcon(
@@ -104,6 +165,24 @@ class DeveloperScreen extends ConsumerWidget {
                     ref.read(learnedRecipeRepositoryProvider).clear(),
                   ),
                 ),
+            ],
+          ),
+          const SectionHeader('Recipe sources'),
+          GroupedCard(
+            children: [
+              for (final source in sources) _SourceRow(source: source),
+              ListTile(
+                leading: const TintedIcon(
+                  Icons.add_link_rounded,
+                  tint: IconTint.primary,
+                ),
+                title: const Text('Add a recipe source'),
+                subtitle: const Text(
+                  'The address of a recipe file, like one on GitHub. It is '
+                  'downloaded only now and when you tap it to update.',
+                ),
+                onTap: () => unawaited(_addSource(context, ref)),
+              ),
             ],
           ),
           const SectionHeader('Overlay colours'),
@@ -177,6 +256,92 @@ class _LearnedRow extends ConsumerWidget {
           ref.read(learnedRecipeRepositoryProvider).remove(row.host),
         ),
       ),
+    );
+  }
+}
+
+/// One recipe source: its name, how many recipes, and when it was updated.
+/// Tap to update, ✕ to remove.
+class _SourceRow extends ConsumerWidget {
+  const _SourceRow({required this.source});
+
+  final RecipeSourceRow source;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final repository = ref.read(recipeSourceRepositoryProvider);
+    final updated = source.updatedAt;
+    final status = [
+      '${source.recipeCount} ${source.recipeCount == 1 ? 'recipe' : 'recipes'}',
+      if (updated != null) 'updated ${relativeTime(updated, DateTime.now())}',
+      if (source.error != null) 'last update failed: ${source.error}',
+    ].join(' · ');
+    return ListTile(
+      contentPadding: const EdgeInsetsDirectional.only(
+        start: Spacing.xl,
+        end: Spacing.sm,
+      ),
+      leading: const TintedIcon(Icons.cloud_download_outlined),
+      title: Text(
+        source.name ?? Uri.parse(source.url).host,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      subtitle: Text(status),
+      onTap: () async {
+        final messenger = ScaffoldMessenger.of(context);
+        final error = await repository.update(source.url);
+        messenger.showSnackBar(
+          SnackBar(content: Text(error ?? 'Recipe source updated')),
+        );
+      },
+      trailing: IconButton(
+        tooltip: 'Remove recipe source',
+        icon: const Icon(Icons.close_rounded),
+        onPressed: () => unawaited(repository.remove(source.url)),
+      ),
+    );
+  }
+}
+
+class _AddSourceDialog extends StatefulWidget {
+  const _AddSourceDialog();
+
+  @override
+  State<_AddSourceDialog> createState() => _AddSourceDialogState();
+}
+
+class _AddSourceDialogState extends State<_AddSourceDialog> {
+  final _text = TextEditingController();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Add a recipe source'),
+      content: TextField(
+        controller: _text,
+        autofocus: true,
+        keyboardType: TextInputType.url,
+        decoration: const InputDecoration(
+          hintText: 'https://github.com/…/recipes.json',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _text.text),
+          child: const Text('Add'),
+        ),
+      ],
     );
   }
 }

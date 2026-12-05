@@ -153,6 +153,7 @@ ChapterExtraction {
 | `shortcuts` | url (unique; tools use `novelforge:`), title, position, created_at |
 | `site_icons` | host, png (≤ 64 KB, from the WebView's favicon callback), updated_at |
 | `learned_recipes` | host (key, without `www.`), active (JSON selectors in use), candidate (JSON, a newer recipe), candidate_hits, confirmations, updated_at; at most 500 hosts (schema v9, ENGINE §7.2) |
+| `recipe_sources` | url (key), name?, recipes (the downloaded recipe file, cleaned), recipe_count, added_at, updated_at?, error? (schema v10, ENGINE §7.3) |
 | `session_tabs` | id, url, title, position, desktop_mode, is_active (restore session; private tabs are never stored) |
 
 The basic library (M4.5, D18) has one source per title. The canonical title / source entry model from the original spec arrives in v2. `reading_progress` is keyed by canonical chapter URL so it can be migrated later.
