@@ -11,6 +11,7 @@ import '../../../data/repositories/library_repository.dart';
 import '../../../data/repositories/shortcut_repository.dart';
 import '../../../data/repositories/site_rule_repository.dart';
 import '../../../engine_host/adblock/blocked_log.dart';
+import '../../../engine_host/dev_tools/dev_overlay_setting.dart';
 import '../../../ui/components/section_header.dart';
 import '../../../ui/components/sheet_header.dart';
 import '../../../ui/components/tinted_icon.dart';
@@ -31,6 +32,7 @@ enum PageAction {
   menu,
   engineDetails,
   fixPage,
+  savePageForTesting,
   addToLibrary,
   addShortcut,
   openInLibrary,
@@ -203,6 +205,18 @@ class _PageSheet extends ConsumerWidget {
             );
           },
         ),
+        if (ref.watch(devOverlayEnabledProvider) && tab.url.startsWith('http'))
+          ListTile(
+            leading: const TintedIcon(
+              Icons.save_alt_rounded,
+              tint: IconTint.neutral,
+            ),
+            title: const Text('Save page for testing'),
+            subtitle: const Text(
+              'Share this page as a file so the engine can be tested on it',
+            ),
+            onTap: () => pop(PageAction.savePageForTesting),
+          ),
         if (libraryName != null && libraryName!.isNotEmpty)
           Builder(
             builder: (context) {

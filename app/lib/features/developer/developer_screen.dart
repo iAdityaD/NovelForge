@@ -46,6 +46,18 @@ class DeveloperScreen extends ConsumerWidget {
                     .read(devOverlayEnabledProvider.notifier)
                     .set(enabled: enabled),
               ),
+              const ListTile(
+                leading: TintedIcon(
+                  Icons.save_alt_rounded,
+                  tint: IconTint.neutral,
+                ),
+                title: Text('Save page for testing'),
+                subtitle: Text(
+                  'While the overlay is on, the page menu can share a copy '
+                  'of the page as a file. Scroll to the end of a chapter '
+                  'first so every image has loaded.',
+                ),
+              ),
             ],
           ),
           const SectionHeader('Overlay colours'),
