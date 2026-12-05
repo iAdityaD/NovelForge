@@ -14,8 +14,9 @@ export interface FixtureExpectation {
   readonly mustDrop?: readonly string[];
   /** URLs that must be kept but marked uncertain. */
   readonly uncertain?: readonly string[];
-  readonly next?: string;
-  readonly prev?: string;
+  /** null: the page is the newest chapter, so no next link and no next button. */
+  readonly next?: string | null;
+  readonly prev?: string | null;
   readonly chapterList?: string;
   readonly titleName?: string;
   readonly chapterLabel?: string;
@@ -88,8 +89,10 @@ export function checkAnalysis(analysis: PageAnalysis, expected: FixtureExpectati
     expect(page?.uncertain, `uncertain ${url}`).toBe(true);
   }
   const nav = extraction?.nav;
-  if (expected.next !== undefined) expect(nav?.next?.url, 'next').toBe(expected.next);
-  if (expected.prev !== undefined) expect(nav?.prev?.url, 'prev').toBe(expected.prev);
+  if (expected.next !== undefined) expect(nav?.next?.url ?? null, 'next').toBe(expected.next);
+  if (expected.prev !== undefined) expect(nav?.prev?.url ?? null, 'prev').toBe(expected.prev);
+  if (expected.next === null) expect(nav?.nextClick ?? false, 'no next button').toBe(false);
+  if (expected.prev === null) expect(nav?.prevClick ?? false, 'no prev button').toBe(false);
   if (expected.chapterList !== undefined) expect(nav?.chapterList?.url, 'chapter list').toBe(expected.chapterList);
   if (expected.titleName !== undefined) expect(extraction?.titleName, 'title').toBe(expected.titleName);
   if (expected.chapterLabel !== undefined) expect(extraction?.chapterLabel, 'chapter label').toBe(expected.chapterLabel);

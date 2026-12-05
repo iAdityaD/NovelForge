@@ -4,14 +4,16 @@ import type { ChapterExtraction, ChapterNavigation, NavLink, PageAnalysis, Title
 import { chapterLinkStats } from './classify/chapter_links';
 import { describeSignals, scoreKinds, toConfidences, topKind, type PageFeatures } from './classify/classifier';
 import { extractImages } from './extract/images/extract_images';
-import { parseChapterNumber } from './extract/meta/chapter_number';
+import { extractChapterLabel, parseChapterNumber } from './extract/meta/chapter_number';
 import { readMetadata } from './extract/meta/metadata';
 import { collectPageLinks, findNavigation } from './extract/nav/navigation';
 import { findPagination } from './extract/nav/pagination';
 import { extractText, findMainTextBlock, statsOf } from './extract/text/text_extraction';
 import { extractTitleInfo } from './extract/title/title_info';
+import { detectRecipe, readRecipe, type Recipe, type RecipeMatch } from './recipes/recipe';
+import { THEME_RECIPES } from './recipes/themes';
 import { matchOne, type SiteRule } from './rules/site_rule';
-import { toAbsoluteUrl, withoutQuery } from './util/url';
+import { toAbsoluteUrl, withoutHash, withoutQuery } from './util/url';
 
 const URL_CHAPTER = /(?:chapter|chap|[/_-]ch[-_.]?\d|episode|[/_-]ep[-_.]?\d|\/read\/|viewer|\/c\d+)/i;
 
@@ -34,6 +36,24 @@ function ruleNav(element: Element | null, pageUrl: string): { link?: NavLink; cl
 }
 
 /**
+ * Next / previous from a recipe: only a real link to another page. Themes
+ * keep the button when there is no next chapter, pointing at "#" or
+ * marked disabled.
+ */
+function recipeNav(element: Element | null, pageUrl: string): { link?: NavLink } {
+  const anchor = element?.closest('a[href]');
+  if (!anchor || /\bdisabled\b/i.test(anchor.className)) return {};
+  const href = toAbsoluteUrl(anchor.getAttribute('href') ?? '', pageUrl);
+  if (!href || !/^https?:/i.test(href) || withoutHash(href) === withoutHash(pageUrl)) return {};
+  return { link: { url: href, confidence: 0.95 } };
+}
+
+/** Chapter links inside a recipe's chapter list, counted like the page's. */
+function countLinksIn(root: Element | null): number {
+  return root === null ? 0 : root.querySelectorAll('a[href]').length;
+}
+
+/**
  * Full analysis of [document]. [now] is injectable for tests. A site
  * [rule] (ENGINE.md §7) is tried first; when its content selector does
  * not match, heuristics run and the analysis says the rule is stale.
@@ -43,12 +63,20 @@ export function analyzePage(
   pageUrl: string,
   now: () => number = () => Date.now(),
   rule: SiteRule | null = null,
+  recipes: readonly Recipe[] = THEME_RECIPES,
 ): PageAnalysis {
   const started = now();
-  const ruleContent = matchOne(document, rule?.content);
+  // The user's own rule wins over a recipe (ENGINE.md §7.1).
+  const recipe = detectRecipe(document, recipes);
+  const recipeMatch: RecipeMatch | null = recipe ? readRecipe(document, recipe) : null;
+  const userContent = matchOne(document, rule?.content);
+  const recipePages = userContent === null && recipeMatch?.pages?.querySelector('img, picture, [data-src]') ? recipeMatch.pages : null;
+  const ruleContent = userContent ?? recipePages;
   const images = extractImages(document, pageUrl, ruleContent);
-  const ruleNext = ruleNav(matchOne(document, rule?.next), pageUrl);
-  const rulePrev = ruleNav(matchOne(document, rule?.prev), pageUrl);
+  const userNext = ruleNav(matchOne(document, rule?.next), pageUrl);
+  const userPrev = ruleNav(matchOne(document, rule?.prev), pageUrl);
+  const ruleNext = userNext.link || userNext.click ? userNext : recipeNav(recipeMatch?.next ?? null, pageUrl);
+  const rulePrev = userPrev.link || userPrev.click ? userPrev : recipeNav(recipeMatch?.prev ?? null, pageUrl);
   const { next: foundNext, prev: foundPrev, nextClick, prevClick, ...otherNav } = findNavigation(document, pageUrl);
   const pick = (
     fromRule: { link?: NavLink; click?: true },
@@ -66,9 +94,9 @@ export function analyzePage(
   const ruleState: 'applied' | 'stale' | undefined =
     rule === null
       ? undefined
-      : (rule.content === undefined || ruleContent !== null) &&
-          (rule.next === undefined || ruleNext.link !== undefined || ruleNext.click !== undefined) &&
-          (rule.prev === undefined || rulePrev.link !== undefined || rulePrev.click !== undefined)
+      : (rule.content === undefined || userContent !== null) &&
+          (rule.next === undefined || userNext.link !== undefined || userNext.click !== undefined) &&
+          (rule.prev === undefined || userPrev.link !== undefined || userPrev.click !== undefined)
         ? 'applied'
         : 'stale';
   const pagination = findPagination(collectPageLinks(document, document.baseURI || pageUrl), pageUrl, {
@@ -111,20 +139,31 @@ export function analyzePage(
     jsonLdTypes: metadata.jsonLdTypes,
   };
 
-  // The user said where the pages are: trust it.
+  // The user (or a recipe) said where the pages are: trust it.
   const ruled = ruleContent !== null && images.pages.length > 0;
+  // A recipe's chapter list with links in it makes a series page.
+  const seriesList = !ruled && recipeMatch?.chapters && countLinksIn(recipeMatch.chapters) > 0 ? recipeMatch.chapters : null;
+  const scored = toConfidences(scoreKinds(features));
   const confidence = ruled
-    ? { ...toConfidences(scoreKinds(features)), chapter_images: 0.99 }
-    : toConfidences(scoreKinds(features));
-  const kind = ruled ? 'chapter_images' : topKind(confidence);
+    ? { ...scored, chapter_images: userContent !== null ? 0.99 : Math.max(scored.chapter_images, 0.95) }
+    : seriesList
+      ? { ...scored, title_details: Math.max(scored.title_details, 0.95) }
+      : scored;
+  const kind = ruled ? 'chapter_images' : seriesList ? 'title_details' : topKind(confidence);
+  const signals = describeSignals(features);
+  if (recipeMatch) signals.push(`recipe:${recipeMatch.id}`);
+  const recipeHeading = recipePages && recipeMatch?.heading ? recipeMatch.heading : null;
+  const chapterLabel = (recipeHeading ? extractChapterLabel(recipeHeading) : null) ?? metadata.chapterLabel;
+  const chapterNumber =
+    (recipeHeading ? parseChapterNumber(recipeHeading) : null) ?? metadata.chapterNumber;
 
   let extraction: ChapterExtraction | undefined;
   if (kind === 'chapter_images' || images.pages.length >= 2) {
     const unsupported = images.canvasCount >= 2 && images.pages.length < 2;
     extraction = {
       ...(metadata.titleName ? { titleName: metadata.titleName } : {}),
-      ...(metadata.chapterLabel ? { chapterLabel: metadata.chapterLabel } : {}),
-      ...(metadata.chapterNumber !== undefined ? { chapterNumber: metadata.chapterNumber } : {}),
+      ...(chapterLabel ? { chapterLabel } : {}),
+      ...(chapterNumber !== undefined && chapterNumber !== null ? { chapterNumber } : {}),
       pages: images.pages,
       dropped: images.dropped,
       pendingCount: images.pendingCount,
@@ -135,7 +174,15 @@ export function analyzePage(
     };
   }
   const text = kind === 'chapter_text' ? extractText(document) : null;
-  const titleInfo = kind === 'title_details' ? extractTitleInfo(document, pageUrl, metadata.titleName) : undefined;
+  const titleInfo =
+    kind === 'title_details'
+      ? extractTitleInfo(
+          document,
+          pageUrl,
+          (seriesList ? recipeMatch?.name : null) ?? metadata.titleName,
+          seriesList ?? document,
+        )
+      : undefined;
   const listPages = pagination?.urls.filter((_, index) => index + 1 !== pagination.current).slice(0, 100);
   // Page URLs beat buttons: the app can load those without pressing.
   const title =
@@ -147,7 +194,7 @@ export function analyzePage(
     url: pageUrl,
     kind,
     confidence,
-    signals: describeSignals(features),
+    signals,
     ...(extraction ? { extraction } : {}),
     ...(text ? { text } : {}),
     ...(title ? { title } : {}),

@@ -160,3 +160,9 @@ Sunny asked for the reference app's top header ("when a popup or redirect ad com
 ## D28 — Official sites and imported links in the Shortcuts editor (2026-12-05)
 
 Sunny wanted both a ready list and their own list. The editor now offers a built-in list of official, licensed sites (Webtoon, Manga Plus, Viz, K Manga, Tapas, Tappytoon, Lezhin, Webnovel, J-Novel Club) and an **Import links** box that takes any pasted text, keeps http(s) links and bare domains, reduces each to its site root and adds one shortcut per new host. Nothing is added without a tap, visited sites are still never offered (D26), and no list is downloaded. The list lives in `features/browser/state/site_lists.dart`.
+
+## D29 — Recipes are data, starting with two shared themes (2026-12-05)
+
+Sunny asked for per-site plugins. Other readers use compiled code per site (Mihon, Kotatsu) or in-page scripts (MangaOnlineViewer, Venera). NovelForge keeps recipes as CSS selectors only: they can be learned, repaired, shared and downloaded without ever running someone else's code in the page, and they plug into the same path as Fix this page (user rule first, then recipe, then heuristics).
+
+The first two recipes cover the themes most scanlation sites use: Madara (about 546 sites in the nyora-data-driven catalogue) and MangaThemesia (about 260). Their selectors were taken from the themes' markup as read by keiyoushi's lib-multisrc and MangaOnlineViewer (MIT). Recipes never read cookies or call site APIs, unlike some of MangaOnlineViewer's. No protocol change: recipes are bundled in the engine for now. Learning recipes from pages the user opens and recipe sources come next and will add them to the protocol.

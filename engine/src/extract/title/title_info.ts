@@ -127,15 +127,16 @@ function ownSeriesOnly(chapters: TitleChapter[]): TitleChapter[] {
 }
 
 /**
- * Chapter links on the page: same site, text or URL with a chapter number,
- * one per URL, newest (highest number) first.
+ * Chapter links on the page (or inside [root], a recipe's chapter list):
+ * same site, text or URL with a chapter number, one per URL, newest
+ * (highest number) first.
  */
-export function findChapterLinks(document: Document, pageUrl: string): TitleChapter[] {
+export function findChapterLinks(document: Document, pageUrl: string, root: ParentNode = document): TitleChapter[] {
   const host = hostOf(pageUrl);
   const page = withoutHash(pageUrl);
   const seen = new Set<string>();
   const chapters: TitleChapter[] = [];
-  document.querySelectorAll('a[href]').forEach((anchor) => {
+  root.querySelectorAll('a[href]').forEach((anchor) => {
     if (chapters.length >= MAX_TITLE_CHAPTERS * 2) return;
     const href = toAbsoluteUrl(anchor.getAttribute('href') ?? '', pageUrl);
     if (!href || hostOf(href) !== host) return;
@@ -161,12 +162,17 @@ export function sortChapters(chapters: readonly TitleChapter[]): TitleChapter[] 
     .slice(0, MAX_TITLE_CHAPTERS);
 }
 
-export function extractTitleInfo(document: Document, pageUrl: string, titleName: string | undefined): TitleInfo | undefined {
+export function extractTitleInfo(
+  document: Document,
+  pageUrl: string,
+  titleName: string | undefined,
+  chapterRoot: ParentNode = document,
+): TitleInfo | undefined {
   const name = titleName ?? document.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
   if (name === '') return undefined;
   const coverUrl = findCover(document, pageUrl, name);
   const tags = findTags(document, pageUrl);
-  const chapters = findChapterLinks(document, pageUrl);
+  const chapters = findChapterLinks(document, pageUrl, chapterRoot);
   const pager = findChapterPager(document, pageUrl, new Set(chapters.map((chapter) => chapter.url)))?.pager;
   return {
     name,

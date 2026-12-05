@@ -705,6 +705,129 @@ def _():
     }
 
 
+MADARA_HEAD = f'<link rel="stylesheet" href="{SITE}/wp-content/themes/madara/style.css">'
+THEMESIA_HEAD = f'<link rel="stylesheet" href="{SITE}/wp-content/themes/mangareader/style.css">'
+
+
+def latest_sidebar(count, path="manga"):
+    """A "Popular" block: other series, each with its latest chapter link."""
+    return "\n".join(
+        f'<div class="popular-item"><a href="{SITE}/{path}/series-{i}/"><img src="{CDN}/covers/s{i}.jpg" width="75" height="106" alt="Series {i}"></a>'
+        f'<h5><a href="{SITE}/{path}/series-{i}/">Series {i}</a></h5>'
+        f'<span class="chapter"><a href="{SITE}/{path}/series-{i}/chapter-{100 + i}/">Chapter {100 + i}</a></span></div>'
+        for i in range(1, count + 1)
+    )
+
+
+@fixture(
+    "recipe-madara-new-series",
+    "Madara theme series page with only 3 chapters next to a 'Popular' sidebar of 12 other series' latest "
+    "chapters; the page title is an SEO line. The theme recipe reads the series' own list and name.",
+)
+def _():
+    chapters = "\n".join(
+        f'<li class="wp-manga-chapter"><a href="{SITE}/manga/moon-river/chapter-{n}/">Chapter {n}</a> <span class="chapter-release-date">2 days ago</span></li>'
+        for n in range(3, 0, -1)
+    )
+    body = f"""{chrome_top()}<div class="profile-manga"><div class="post-title"><h1>Moon River</h1></div>
+<div class="summary_image"><img src="{CDN}/covers/moon-river.webp" width="193" height="278" alt="Moon River"></div></div>
+<div id="manga-chapters-holder" data-id="77"><div class="listing-chapters_wrap"><ul class="main version-chap">{chapters}</ul></div></div>
+<div class="c-sidebar"><h4>Popular</h4>{latest_sidebar(12)}</div>{chrome_bottom()}"""
+    return doc("Read Moon River Manga Online for Free - MangaSite", body, MADARA_HEAD), {
+        "url": f"{SITE}/manga/moon-river/",
+        "kind": "title_details",
+        "title": {
+            "name": "Moon River",
+            "coverUrl": f"{CDN}/covers/moon-river.webp",
+            "chapterCount": 3,
+            "newestChapter": f"{SITE}/manga/moon-river/chapter-3/",
+        },
+    }
+
+
+@fixture(
+    "recipe-themesia-new-series",
+    "MangaThemesia theme series page with 2 chapters and a 'Popular Today' grid of 10 other series' latest "
+    "chapters. The theme recipe reads #chapterlist and the series name.",
+)
+def _():
+    chapters = "\n".join(
+        f'<li data-num="{n}"><div class="chbox"><div class="eph-num"><a href="{SITE}/lord-of-time-chapter-{n}/">'
+        f'<span class="chapternum">Chapter {n}</span><span class="chapterdate">December 4, 2026</span></a></div></div></li>'
+        for n in range(2, 0, -1)
+    )
+    popular = "\n".join(
+        f'<div class="bsx"><a href="{SITE}/manga/series-{i}/"><img src="{CDN}/covers/s{i}.jpg" width="150" height="210" alt="Series {i}"></a>'
+        f'<div class="adds"><a href="{SITE}/series-{i}-chapter-{200 + i}/"><div class="epxs">Chapter {200 + i}</div></a></div></div>'
+        for i in range(1, 11)
+    )
+    body = f"""{chrome_top()}<div class="ts-breadcrumb"><ol><li><a href="{SITE}/"><span>Home</span></a></li><li><span>Lord of Time</span></li></ol></div>
+<div class="bigcontent"><div class="thumb"><img src="{CDN}/covers/lord.jpg" width="200" height="285" alt="Lord of Time"></div>
+<h1 class="entry-title">Lord of Time</h1></div>
+<div class="bxcl epcheck"><div class="eplister" id="chapterlist"><ul class="clstyle">{chapters}</ul></div></div>
+<div class="listupd"><h2>Popular Today</h2>{popular}</div>{chrome_bottom()}"""
+    return doc("Lord of Time - MangaSite", body, THEMESIA_HEAD), {
+        "url": f"{SITE}/manga/lord-of-time/",
+        "kind": "title_details",
+        "title": {
+            "name": "Lord of Time",
+            "coverUrl": f"{CDN}/covers/lord.jpg",
+            "chapterCount": 2,
+            "newestChapter": f"{SITE}/lord-of-time-chapter-2/",
+        },
+    }
+
+
+@fixture(
+    "recipe-madara-one-strip",
+    "Madara theme chapter that is one long strip, next to a 'Related' grid of 6 big covers. "
+    "The theme recipe reads .reading-content, #chapter-heading and the theme's Prev/Next buttons.",
+)
+def _():
+    strip = f"{SITE}/wp-content/uploads/WP-manga/data/manga_77/ch5/01.jpg"
+    related = "\n".join(
+        f'<div class="related-reading-wrap"><a href="{SITE}/manga/series-{i}/"><img src="{CDN}/covers/s{i}.jpg" width="400" height="560" alt="Series {i}"></a></div>'
+        for i in range(1, 7)
+    )
+    nav = f"""<div class="nav-links"><div class="nav-previous"><a href="{SITE}/manga/moon-river/chapter-4/" class="btn prev_page">Prev</a></div>
+<div class="nav-next"><a href="{SITE}/manga/moon-river/chapter-6/" class="btn next_page">Next</a></div></div>"""
+    body = f"""{chrome_top()}<h1 id="chapter-heading">Moon River - Chapter 5</h1>{nav}
+<div class="reading-content"><div class="page-break no-gaps"><img id="image-0" src="{strip}" class="wp-manga-chapter-img" width="800" height="9000"></div></div>
+{nav}<div class="related-manga">{related}</div>{chrome_bottom()}"""
+    return doc("Moon River - Chapter 5 - MangaSite", body, MADARA_HEAD), {
+        "url": f"{SITE}/manga/moon-river/chapter-5/",
+        "kind": "chapter_images",
+        "pages": [strip],
+        "next": f"{SITE}/manga/moon-river/chapter-6/",
+        "prev": f"{SITE}/manga/moon-river/chapter-4/",
+        "chapterLabel": "Chapter 5",
+        "chapterNumber": 5,
+    }
+
+
+@fixture(
+    "recipe-themesia-last-chapter",
+    "MangaThemesia theme chapter that is the newest: the Next button stays, pointing at '#/next/' and marked "
+    "disabled. It must not be taken as a next chapter.",
+)
+def _():
+    p = page_urls(5, prefix=f"{CDN}/uploads/2026/12/lord-2")
+    tags = "".join(f'<img src="{u}" width="800" height="1200" class="ts-main-image">' for u in p)
+    body = f"""{chrome_top()}<div class="headpost"><h1 class="entry-title">Lord of Time Chapter 2</h1></div>
+<div class="nextprev"><a class="ch-prev-btn" rel="prev" href="{SITE}/lord-of-time-chapter-1/">Prev</a> <a class="ch-next-btn disabled" rel="next" href="#/next/">Next</a></div>
+<div id="readerarea">{tags}</div>
+<div class="nextprev"><a class="ch-prev-btn" rel="prev" href="{SITE}/lord-of-time-chapter-1/">Prev</a> <a class="ch-next-btn disabled" rel="next" href="#/next/">Next</a></div>{chrome_bottom()}"""
+    return doc("Lord of Time Chapter 2 - MangaSite", body, THEMESIA_HEAD), {
+        "url": f"{SITE}/lord-of-time-chapter-2/",
+        "kind": "chapter_images",
+        "pages": p,
+        "prev": f"{SITE}/lord-of-time-chapter-1/",
+        "next": None,
+        "chapterLabel": "Chapter 2",
+        "chapterNumber": 2,
+    }
+
+
 def main():
     for name, (description, builder) in FIXTURES.items():
         html, expected = builder()

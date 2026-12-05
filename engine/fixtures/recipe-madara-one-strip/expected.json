@@ -1,0 +1,12 @@
+{
+  "description": "Madara theme chapter that is one long strip, next to a 'Related' grid of 6 big covers. The theme recipe reads .reading-content, #chapter-heading and the theme's Prev/Next buttons.",
+  "url": "https://mangasite.test/manga/moon-river/chapter-5/",
+  "kind": "chapter_images",
+  "pages": [
+    "https://mangasite.test/wp-content/uploads/WP-manga/data/manga_77/ch5/01.jpg"
+  ],
+  "next": "https://mangasite.test/manga/moon-river/chapter-6/",
+  "prev": "https://mangasite.test/manga/moon-river/chapter-4/",
+  "chapterLabel": "Chapter 5",
+  "chapterNumber": 5
+}

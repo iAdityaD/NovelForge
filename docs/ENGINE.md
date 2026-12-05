@@ -186,6 +186,18 @@ As built (protocol v5, D24):
 - `src/rules/site_rule.ts`: a selector counts only when it matches exactly one element. With a matching content selector the page's images come from that element only and the page is a chapter (confidence 0.99); rule next/prev win over the heuristics (a link, or a click on the element). Analysis reports `rule: applied` or `stale`; the app shows stale rules in Site rules.
 - Rules are keyed by host without `www.` (path patterns: later, if a site needs them).
 
+### 7.1 Recipes (built-in themes, step 6)
+
+A recipe is the same idea as a site rule, written ahead of time for a layout many sites share. It is **data only**: CSS selectors, never code, so a recipe from a list or a recipe source cannot run anything in the page (`src/recipes/recipe.ts`).
+
+- `detect`: selectors that only the theme leaves (its folder in stylesheet links, its reader ids). The first recipe with any match is used.
+- `chapter`: `pages` (container), `heading`, `next`, `prev`. Selectors match the **first** element, since themes repeat the nav at top and bottom.
+- `series`: `chapters` (the series' own list) and `name`.
+
+Order of trust: the user's site rule, then a recipe, then heuristics. A recipe's page container counts only when it holds an image; then the page is a chapter (confidence at least 0.95). A recipe's chapter list with links makes a series page (at least 0.95), its chapters come from that list only and its name replaces the page title, which on these sites is often an SEO line. Recipe next/prev must be a real link to another page: themes keep a disabled `#/next/` button on the newest chapter. When a recipe finds nothing, heuristics run as before. Analysis adds the signal `recipe:<id>`.
+
+Built in (`src/recipes/themes.ts`): **Madara** (WordPress, the most common theme) and **MangaThemesia** (also sold as MangaReader / MangaStream). Selectors follow the themes' markup as used by community readers (D29). Fixtures: `recipe-madara-new-series`, `recipe-themesia-new-series`, `recipe-madara-one-strip` (all fail without recipes) and `recipe-themesia-last-chapter`.
+
 ## 8. Developer overlay
 
 Toggle in More → Developer (`src/devtools/`). Drawn inside a closed shadow root that never takes pointer events and that the observers ignore. It shows:
