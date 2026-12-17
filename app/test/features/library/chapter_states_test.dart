@@ -34,6 +34,7 @@ LibraryTitle title({
   host: 'site.test',
   titleUrl: titleUrl,
   status: 'reading',
+  trackUpdates: true,
   addedAt: DateTime(2026),
   updatedAt: DateTime(2026),
   lastChapterUrl: lastUrl,

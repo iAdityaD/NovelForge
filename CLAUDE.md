@@ -9,7 +9,7 @@ Read this first, then the doc relevant to your task:
 
 ## What we are building
 
-An Android-first browser with a website engine that turns manga/manhwa chapter pages on arbitrary sites into a clean, ordered page list for a native reader. v1 = browser + engine + minimal reader + a basic library (M4.5). Updates, downloads, sync and the full library model are **out of scope for v1** — do not build them unless asked.
+An Android-first browser with a website engine that turns manga/manhwa chapter pages on arbitrary sites into a clean, ordered page list for a native reader. v1 = browser + engine + minimal reader + a basic library (M4.5). Downloads, sync and the full library model are **out of scope for v1** — do not build them unless asked. Sunny asked for update tracking, fetching whole chapter lists and migration (D32); a web preview of the same app ships first, the APK last.
 
 ## Repository layout (target)
 
@@ -59,6 +59,10 @@ cd app && flutter pub get
 cd app && dart run build_runner build
 cd app && flutter analyze && flutter test
 cd app && flutter build apk --release
+
+# web preview (D32, docs/DEPLOY.md)
+./scripts/fetch_web_assets.sh            # sqlite3.wasm + drift worker into app/web/
+cd app && flutter build web --release --no-web-resources-cdn
 ```
 
 ## Definition of done (any task)

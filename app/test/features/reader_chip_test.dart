@@ -22,6 +22,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    // The app opens on Library; start in Browse.
+    await tester.tap(find.text('Browse'));
+    await tester.pumpAndSettle();
 
     const url = 'https://read.test/hero/chapter-12';
     final tabs = container.read(tabsControllerProvider.notifier);

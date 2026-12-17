@@ -18,6 +18,9 @@ Future<ProviderContainer> pumpApp(WidgetTester tester) async {
     ),
   );
   await tester.pumpAndSettle();
+  // The app opens on Library; these tests start in Browse.
+  await tester.tap(find.text('Browse'));
+  await tester.pumpAndSettle();
   return container;
 }
 
@@ -93,7 +96,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Menu'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('History'));
+    await tester.tap(find.text('History').last);
     await tester.pumpAndSettle();
     expect(find.text('Today'), findsOneWidget);
     await tester.tap(find.text('Chapter 7'));

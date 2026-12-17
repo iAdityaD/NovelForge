@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -43,7 +45,12 @@ class _HomeMenu extends ConsumerWidget {
     final router = GoRouter.of(context);
     void open(String route) {
       Navigator.pop(context);
-      router.push(route);
+      // History is a destination of the app shell: switch to it.
+      if (route == AppRoutes.history) {
+        router.go(route);
+      } else {
+        unawaited(router.push(route));
+      }
     }
 
     return SafeArea(

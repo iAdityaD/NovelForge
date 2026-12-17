@@ -85,6 +85,23 @@ List<LibraryChapterInput> mergeChapterInputs(
   return [for (final (chapter, _) in numbered) chapter, ...unnumbered];
 }
 
+/// A chapter found after its title was added (Updates screen).
+class LibraryUpdate {
+  const LibraryUpdate({required this.title, required this.chapter});
+
+  final LibraryTitle title;
+  final LibraryChapter chapter;
+
+  /// Not read yet: numbered past the last chapter read, or nothing read.
+  bool get isUnread {
+    final read = title.lastChapterNumber;
+    final number = chapter.number;
+    if (title.lastChapterUrl == chapter.url) return false;
+    if (read == null || number == null) return title.lastChapterUrl == null;
+    return number > read;
+  }
+}
+
 /// What the reader knows about the chapter being read.
 typedef ChapterReading = ({
   String host,
@@ -355,6 +372,13 @@ class LibraryRepository {
       ),
     );
     if (chapters.isEmpty) return;
+    // Keep when each chapter was first found; chapters new since the last
+    // look are updates, unless this is the first list stored.
+    final before = await (_db.select(
+      _db.libraryChapters,
+    )..where((row) => row.titleId.equals(titleId))).get();
+    final foundBefore = {for (final row in before) row.url: row.foundAt};
+    final now = _clock();
     await (_db.delete(
       _db.libraryChapters,
     )..where((row) => row.titleId.equals(titleId))).go();
@@ -367,6 +391,13 @@ class LibraryRepository {
             label: chapters[i].label,
             number: Value(chapters[i].number),
             position: i,
+            foundAt: Value(
+              foundBefore.containsKey(chapters[i].url)
+                  ? foundBefore[chapters[i].url]
+                  : before.isEmpty
+                  ? null
+                  : now,
+            ),
           ),
       ], mode: InsertMode.insertOrReplace),
     );
@@ -518,6 +549,46 @@ class LibraryRepository {
     return tags.values.toList()..sort();
   }
 
+  /// Every library title, for Library's All tab and sorting.
+  Stream<List<LibraryTitle>> watchAll() => (_db.select(
+    _db.libraryTitles,
+  )..orderBy([(row) => OrderingTerm.asc(row.name)])).watch();
+
+  Future<void> setTrackUpdates(int id, bool track) =>
+      (_db.update(_db.libraryTitles)..where((row) => row.id.equals(id))).write(
+        LibraryTitlesCompanion(trackUpdates: Value(track)),
+      );
+
+  /// Chapters found after their title was added, newest first, for the
+  /// Updates screen. Only titles that track updates.
+  Stream<List<LibraryUpdate>> watchUpdates({int limit = 300}) {
+    final query =
+        _db.select(_db.libraryChapters).join([
+            innerJoin(
+              _db.libraryTitles,
+              _db.libraryTitles.id.equalsExp(_db.libraryChapters.titleId),
+            ),
+          ])
+          ..where(
+            _db.libraryChapters.foundAt.isNotNull() &
+                _db.libraryTitles.trackUpdates.equals(true),
+          )
+          ..orderBy([
+            OrderingTerm.desc(_db.libraryChapters.foundAt),
+            OrderingTerm.asc(_db.libraryChapters.position),
+          ])
+          ..limit(limit);
+    return query.watch().map(
+      (rows) => [
+        for (final row in rows)
+          LibraryUpdate(
+            title: row.readTable(_db.libraryTitles),
+            chapter: row.readTable(_db.libraryChapters),
+          ),
+      ],
+    );
+  }
+
   Stream<List<LibraryChapter>> watchChapters(int titleId) =>
       (_db.select(_db.libraryChapters)
             ..where((row) => row.titleId.equals(titleId))
@@ -550,6 +621,16 @@ final libraryEntryProvider = StreamProvider.autoDispose
       (ref, key) =>
           ref.watch(libraryRepositoryProvider).watchTitle(key.host, key.name),
     );
+
+/// Every library title.
+final libraryAllProvider = StreamProvider.autoDispose<List<LibraryTitle>>(
+  (ref) => ref.watch(libraryRepositoryProvider).watchAll(),
+);
+
+/// New chapters of tracked titles, newest first.
+final libraryUpdatesProvider = StreamProvider.autoDispose<List<LibraryUpdate>>(
+  (ref) => ref.watch(libraryRepositoryProvider).watchUpdates(),
+);
 
 /// A title's chapter list, newest first.
 final libraryChaptersProvider = StreamProvider.autoDispose

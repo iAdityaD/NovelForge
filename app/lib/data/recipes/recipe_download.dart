@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import 'recipe_file.dart';
 
 /// Recipe files larger than this are refused.
@@ -13,6 +15,9 @@ typedef RecipeDownloader = Future<String> Function(Uri url);
 /// Fetches a recipe file the user added, sending no cookies and nothing
 /// about the user. Throws [RecipeFileException] with a short reason.
 Future<String> downloadRecipeFile(Uri url) async {
+  if (kIsWeb) {
+    throw const RecipeFileException('Recipe sources update in the Android app');
+  }
   final client = HttpClient()
     ..connectionTimeout = const Duration(seconds: 20)
     ..userAgent = 'NovelForge';
