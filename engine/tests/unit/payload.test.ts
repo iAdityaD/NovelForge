@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ChapterExtraction, PageAnalysis } from '../../src/model';
-import { fingerprintOf, onlyExtractionChanged, toPageAnalyzedPayload, toWireExtraction } from '../../src/live/payload';
+import { fingerprintOf, onlyExtractionChanged, toPageAnalyzedPayload, toWireExtraction, toWireText } from '../../src/live/payload';
 import { LIMITS } from '../../src/protocol';
 
 const confidence = { chapter_images: 0.9, chapter_text: 0.02, title_details: 0.03, listing: 0.03, other: 0.02 };
@@ -90,5 +90,53 @@ describe('fingerprintOf', () => {
     const a = analysis({ kind: 'listing' });
     const b = analysis();
     expect(onlyExtractionChanged(a, b)).toBe(false);
+  });
+});
+
+function textAnalysis(overrides: Partial<PageAnalysis>): PageAnalysis {
+  const { extraction: _omitted, ...rest } = analysis({ kind: 'chapter_text', ...overrides });
+  return rest;
+}
+
+describe('toWireText (v9)', () => {
+  const text = {
+    html: '<p>It was a quiet night.</p>',
+    paragraphCount: 1,
+    titleName: 'Sword Path',
+    chapterLabel: 'Chapter 40',
+    chapterNumber: 40,
+    nav: {
+      next: { url: 'https://read.test/novel/41', confidence: 0.9 },
+      prev: { url: 'https://read.test/novel/39', confidence: 0.9 },
+    },
+  };
+
+  it('sends the chapter text with its name and neighbours', () => {
+    const payload = toPageAnalyzedPayload(textAnalysis({ text }), 1);
+    expect(payload.textParagraphs).toBe(1);
+    expect(payload.text).toEqual({
+      html: '<p>It was a quiet night.</p>',
+      paragraphs: 1,
+      titleName: 'Sword Path',
+      chapterLabel: 'Chapter 40',
+      chapterNumber: 40,
+      next: 'https://read.test/novel/41',
+      prev: 'https://read.test/novel/39',
+    });
+  });
+
+  it('leaves out text over the limit instead of cutting it', () => {
+    const long = { ...text, html: `<p>${'a'.repeat(LIMITS.maxTextHtmlLength)}</p>` };
+    const wire = toWireText(long);
+    expect(wire.html).toBeUndefined();
+    expect(wire.tooLong).toBe(true);
+  });
+
+  it('resends when the text changes', () => {
+    const before = fingerprintOf(textAnalysis({ text }));
+    const after = fingerprintOf(
+      textAnalysis({ text: { ...text, html: `${text.html}<p>More.</p>` } }),
+    );
+    expect(after).not.toBe(before);
   });
 });

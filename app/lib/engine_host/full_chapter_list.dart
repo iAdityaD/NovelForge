@@ -1,6 +1,6 @@
-import '../../../data/repositories/library_repository.dart';
-import '../../../engine_host/bridge/engine_models.dart';
-import '../../../engine_host/page_analyzer.dart';
+import '../data/repositories/library_repository.dart';
+import 'bridge/engine_models.dart';
+import 'page_analyzer.dart';
 
 /// A series' chapter list gathered from every page of a paginated list.
 typedef FullChapterList = ({List<LibraryChapterInput> chapters, bool complete});

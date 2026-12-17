@@ -13,6 +13,7 @@ import '../features/library/migrate_screen.dart';
 import '../features/library/title_screen.dart';
 import '../features/more/more_screen.dart';
 import '../features/reader/reader_screen.dart';
+import '../features/reader/text_reader_screen.dart';
 import '../features/settings/about_screen.dart';
 import '../features/settings/ad_blocker_screen.dart';
 import '../features/settings/appearance_screen.dart';
@@ -112,6 +113,10 @@ GoRouter appRouter(Ref ref) {
       above(AppRoutes.appearance, (_) => const AppearanceScreen()),
       above(AppRoutes.updateSettings, (_) => const UpdateSettingsScreen()),
       above(AppRoutes.about, (_) => const AboutScreen()),
+      above(
+        AppRoutes.textReader,
+        (state) => TextReaderScreen(request: state.extra! as ReaderRequest),
+      ),
       above(
         AppRoutes.reader,
         (state) => ReaderScreen(request: state.extra! as ReaderRequest),

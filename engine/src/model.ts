@@ -70,6 +70,11 @@ export interface TextExtraction {
   /** Sanitized HTML: only p, h1-h4, em, strong, br, img, blockquote, hr. */
   readonly html: string;
   readonly paragraphCount: number;
+  /** Where the series and chapter are, for reader mode (v9). */
+  readonly titleName?: string;
+  readonly chapterLabel?: string;
+  readonly chapterNumber?: number;
+  readonly nav?: ChapterNavigation;
 }
 
 export interface TitleChapter {

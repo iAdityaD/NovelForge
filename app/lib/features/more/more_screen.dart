@@ -81,7 +81,7 @@ class MoreScreen extends ConsumerWidget {
                 row(
                   Icons.notifications_active_outlined,
                   'Updates',
-                  'How often to check, Wi-Fi, notifications',
+                  'Check on start, how often, which series',
                   AppRoutes.updateSettings,
                 ),
               ],

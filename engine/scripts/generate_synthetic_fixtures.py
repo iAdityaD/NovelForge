@@ -367,6 +367,8 @@ def _():
         "url": f"{SITE}/novel/sword-path/chapter-40",
         "kind": "chapter_text",
         "minParagraphs": 20,
+        "textNext": f"{SITE}/novel/sword-path/chapter-41",
+        "textPrev": f"{SITE}/novel/sword-path/chapter-39",
     }
 
 
