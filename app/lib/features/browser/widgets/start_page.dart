@@ -4,8 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/format/relative_time.dart';
-import '../../../core/library/library_status.dart';
-import '../../../core/navigation/library_hooks.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../data/db/app_database.dart';
 import '../../../data/repositories/reading_progress_repository.dart';
@@ -60,16 +58,12 @@ class StartPage extends ConsumerWidget {
           child: _Entrance(
             child: isPrivate
                 ? const _PrivateIntro()
-                : _HomeTabs(
-                    hooks: ref.watch(libraryHooksProvider),
-                    home: _HomeContent(
-                      onSiteTap: onSiteTap,
-                      onReadingTap: onReadingTap,
-                      onEditShortcuts: onEditShortcuts,
-                    ),
-                    onOpen: (url, {openReader = false}) => openReader
-                        ? onReadingTap?.call(url)
-                        : onSiteTap?.call(url),
+                // The library has its own destination in the app shell
+                // (D32); the browser's home keeps sites and recent reads.
+                : _HomeContent(
+                    onSiteTap: onSiteTap,
+                    onReadingTap: onReadingTap,
+                    onEditShortcuts: onEditShortcuts,
                   ),
           ),
         ),
@@ -180,53 +174,7 @@ class _HomeTopBar extends StatelessWidget {
   }
 }
 
-/// Home · Reading · Paused · Plan · Completed, swipeable (UI_UX.md, Home).
-class _HomeTabs extends StatelessWidget {
-  const _HomeTabs({
-    required this.hooks,
-    required this.home,
-    required this.onOpen,
-  });
-
-  final LibraryHooks? hooks;
-  final Widget home;
-  final OpenLibraryUrl onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final hooks = this.hooks;
-    if (hooks == null) return home;
-    return DefaultTabController(
-      length: LibraryStatus.values.length + 1,
-      child: Column(
-        children: [
-          TabBar(
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            dividerColor: Colors.transparent,
-            indicatorSize: TabBarIndicatorSize.label,
-            padding: const EdgeInsets.symmetric(horizontal: Spacing.sm),
-            tabs: [
-              const Tab(text: 'Home'),
-              for (final status in LibraryStatus.values)
-                Tab(text: status.tabLabel),
-            ],
-          ),
-          Expanded(
-            child: TabBarView(
-              children: [
-                home,
-                for (final status in LibraryStatus.values)
-                  hooks.shelf(status, onOpen),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
+/// The browser home: shortcuts and recently read series (UI_UX.md, Home).
 class _HomeContent extends ConsumerWidget {
   const _HomeContent({
     required this.onSiteTap,
@@ -323,7 +271,7 @@ class _HomeContent extends ConsumerWidget {
           'Recently read',
           trailing: IconButton(
             tooltip: 'History',
-            onPressed: () => context.push(AppRoutes.history),
+            onPressed: () => context.go(AppRoutes.history),
             icon: const Icon(Icons.history_rounded),
           ),
         ),

@@ -11,10 +11,11 @@ import '../../../data/db/app_database.dart';
 import '../../../data/repositories/library_repository.dart';
 import '../../../data/repositories/reading_progress_repository.dart';
 import '../../../ui/components/section_header.dart';
+import '../../../ui/components/title_cover.dart';
 import '../../../ui/theme/tokens.dart';
 import '../state/chapter_states.dart';
+import 'chapter_row.dart';
 import 'library_entry_sheet.dart';
-import 'title_cover.dart';
 
 /// A library title: cover, site, last read, status, Continue, the series
 /// page and the chapter list with read / started / next states
@@ -259,7 +260,7 @@ class _TitleSheet extends ConsumerWidget {
         else ...[
           SectionHeader('${chapters.length} chapters'),
           for (final chapter in chapters)
-            _ChapterRow(
+            ChapterRow(
               chapter: chapter,
               state: states[chapter.url] ?? ChapterState.unread,
               progress: progress[chapter.url],
@@ -290,72 +291,4 @@ String? _detailsLine(LibraryTitle title) {
     ...decodeTags(title.tags),
   ];
   return parts.isEmpty ? null : parts.join(' · ');
-}
-
-class _ChapterRow extends StatelessWidget {
-  const _ChapterRow({
-    required this.chapter,
-    required this.state,
-    required this.progress,
-    required this.onTap,
-  });
-
-  final LibraryChapter chapter;
-  final ChapterState state;
-  final ReadingProgressEntry? progress;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final progress = this.progress;
-    final (Widget? trailing, Color? labelColor) = switch (state) {
-      ChapterState.read => (
-        Icon(Icons.check_circle_rounded, color: colors.outline, size: 20),
-        colors.onSurfaceVariant,
-      ),
-      ChapterState.started => (
-        Text(
-          progress == null
-              ? 'Started'
-              : 'Page ${progress.pageIndex + 1}/${progress.pageCount}',
-          style: theme.textTheme.labelMedium?.copyWith(color: colors.tertiary),
-        ),
-        null,
-      ),
-      ChapterState.next => (
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: colors.primaryContainer,
-            borderRadius: BorderRadius.circular(Radii.pill),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: Spacing.md,
-              vertical: Spacing.xs,
-            ),
-            child: Text(
-              'Next',
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: colors.onPrimaryContainer,
-              ),
-            ),
-          ),
-        ),
-        colors.primary,
-      ),
-      ChapterState.unread => (null, null),
-    };
-    return ListTile(
-      dense: true,
-      contentPadding: const EdgeInsets.symmetric(horizontal: Spacing.xl),
-      title: Text(
-        chapter.label,
-        style: theme.textTheme.bodyLarge?.copyWith(color: labelColor),
-      ),
-      trailing: trailing,
-      onTap: onTap,
-    );
-  }
 }

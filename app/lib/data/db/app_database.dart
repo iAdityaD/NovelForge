@@ -172,6 +172,9 @@ class LibraryTitles extends Table {
   DateTimeColumn get startedOn => dateTime().nullable()();
   TextColumn get tags => text().withDefault(const Constant(''))();
   TextColumn get readThroughUrl => text().nullable()();
+
+  /// Whether new chapters of this title show in Updates (v11).
+  BoolColumn get trackUpdates => boolean().withDefault(const Constant(true))();
 }
 
 /// Chapters listed on a library title's series page, newest first.
@@ -183,6 +186,11 @@ class LibraryChapters extends Table {
   TextColumn get label => text()();
   RealColumn get number => real().nullable()();
   IntColumn get position => integer()();
+
+  /// When a later look at the series page first listed this chapter (v11).
+  /// Null for chapters that were there when the title was added, so adding
+  /// a long series does not fill Updates.
+  DateTimeColumn get foundAt => dateTime().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {titleId, url};
@@ -301,10 +309,20 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   /// Opens the on-device database file.
-  factory AppDatabase.open() => AppDatabase(driftDatabase(name: 'novelforge'));
+  factory AppDatabase.open() => AppDatabase(
+    driftDatabase(
+      name: 'novelforge',
+      // The web build keeps the database in the browser (OPFS or
+      // IndexedDB) through SQLite compiled to WebAssembly (D32).
+      web: DriftWebOptions(
+        sqlite3Wasm: Uri.parse('sqlite3.wasm'),
+        driftWorker: Uri.parse('drift_worker.js'),
+      ),
+    ),
+  );
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -367,6 +385,10 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 9) await migrator.createTable(learnedRecipes);
       if (from < 10) await migrator.createTable(recipeSources);
+      if (from < 11 && from >= 5) {
+        await migrator.addColumn(libraryTitles, libraryTitles.trackUpdates);
+        await migrator.addColumn(libraryChapters, libraryChapters.foundAt);
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');

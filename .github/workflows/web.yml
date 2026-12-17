@@ -1,0 +1,102 @@
+name: Web
+
+# Builds the web preview of the app (DECISIONS.md D32) and publishes it to
+# GitHub Pages and Firebase Hosting on every push to main. Pull requests
+# only build, plus a Firebase preview channel when the secret is set.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build web app
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+      - run: flutter pub get
+      - run: dart run build_runner build
+      - run: ../scripts/fetch_web_assets.sh
+      # GitHub Pages serves the site under /NovelForge/, Firebase at the root.
+      # --no-web-resources-cdn bundles the renderer so the app calls no
+      # Google CDN (privacy rule 10).
+      - name: Build for GitHub Pages
+        run: |
+          flutter build web --release --no-web-resources-cdn \
+            --base-href "/${{ github.event.repository.name }}/" \
+            --output build/web-pages
+      - name: Build for Firebase Hosting
+        run: flutter build web --release --no-web-resources-cdn --output build/web
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: app/build/web-pages
+      - uses: actions/upload-artifact@v5
+        with:
+          name: web-firebase
+          path: app/build/web
+          if-no-files-found: error
+
+  pages:
+    name: Deploy to GitHub Pages
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
+
+  firebase:
+    name: Deploy to Firebase Hosting
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    # Needs the FIREBASE_SERVICE_ACCOUNT secret and the FIREBASE_PROJECT_ID
+    # variable (see docs/DEPLOY.md). Forks and unconfigured repos skip it.
+    env:
+      HAS_FIREBASE: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' && vars.FIREBASE_PROJECT_ID != '' }}
+    permissions:
+      contents: read
+      checks: write
+      pull-requests: write
+    steps:
+      - if: env.HAS_FIREBASE != 'true'
+        run: echo "::notice::Firebase is not set up yet; skipping (docs/DEPLOY.md)"
+      - if: env.HAS_FIREBASE == 'true'
+        uses: actions/checkout@v5
+      - if: env.HAS_FIREBASE == 'true'
+        uses: actions/download-artifact@v5
+        with:
+          name: web-firebase
+          path: app/build/web
+      - if: env.HAS_FIREBASE == 'true'
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: ${{ vars.FIREBASE_PROJECT_ID }}
+          # main goes live; a pull request gets a 7-day preview link.
+          channelId: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.number) || 'live' }}
+          expires: 7d

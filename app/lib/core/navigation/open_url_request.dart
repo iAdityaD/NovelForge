@@ -8,15 +8,19 @@ class OpenUrlRequest {
     this.url, {
     this.inNewTab = false,
     this.isPrivate = false,
+    this.openReader = false,
   });
 
   final String url;
   final bool inNewTab;
   final bool isPrivate;
+
+  /// Open the reader as soon as the engine finds the chapter's pages.
+  final bool openReader;
 }
 
-/// Mailbox for [OpenUrlRequest]s. History and Bookmarks post here and switch
-/// to the Browse tab; the browser consumes the request.
+/// Mailbox for [OpenUrlRequest]s. Library, Updates, History and Bookmarks
+/// post here and switch to the Browse tab; the browser consumes the request.
 @Riverpod(keepAlive: true)
 class OpenUrlRequests extends _$OpenUrlRequests {
   @override

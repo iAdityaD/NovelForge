@@ -7,8 +7,8 @@ import '../../../core/navigation/library_hooks.dart';
 import '../../../data/db/app_database.dart';
 import '../../../data/repositories/library_repository.dart';
 import '../../../ui/components/empty_state.dart';
+import '../../../ui/components/title_cover.dart';
 import '../../../ui/theme/tokens.dart';
-import 'title_cover.dart';
 import 'title_sheet.dart';
 
 /// A home tab: covers of the titles with [status], the last chapter read

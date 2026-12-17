@@ -13,6 +13,7 @@ analyzer:
     - android/**
     - "**/*.g.dart"
     - "**/*.freezed.dart"
+    - web/**
 
 linter:
   rules:

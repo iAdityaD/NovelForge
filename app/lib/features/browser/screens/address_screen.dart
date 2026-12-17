@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -182,7 +183,15 @@ class _AddressScreenState extends ConsumerState<AddressScreen>
   }
 
   Future<void> _readClipboard() async {
-    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    // Browsers ask for permission to read the clipboard; the web build
+    // does not offer the copied link rather than prompt on every search.
+    if (kIsWeb) return;
+    final ClipboardData? data;
+    try {
+      data = await Clipboard.getData(Clipboard.kTextPlain);
+    } on PlatformException {
+      return;
+    }
     final text = data?.text?.trim() ?? '';
     if (!mounted || !isRecordableUrl(text) || text == widget.initialText) {
       return;

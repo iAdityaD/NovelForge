@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -58,6 +60,9 @@ Future<Uint8List> fetchPageImage(
   if (url.scheme != 'https' && url.scheme != 'http') {
     throw const PageImageException('Not a web address');
   }
+  // The web build cannot send a site's referer; it shows covers and pages
+  // through the browser's own image loading instead (D32).
+  if (kIsWeb) throw const PageImageException('Not available on the web');
   final cookies = await CookieManager.instance().getCookies(
     url: WebUri.uri(url),
   );

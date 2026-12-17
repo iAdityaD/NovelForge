@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -56,6 +57,8 @@ import 'widgets/reader_chip.dart';
 import 'widgets/shortcuts_editor.dart';
 import 'widgets/start_page.dart';
 import 'widgets/tab_web_view.dart';
+import 'widgets/web_frame/web_frame.dart';
+import 'widgets/web_page_notice.dart';
 
 /// The browser: the active tab's page under the browsing header (UI_UX.md,
 /// Browser). Only the active tab's WebView widget is built; the others stay
@@ -68,6 +71,9 @@ class BrowserScreen extends ConsumerStatefulWidget {
 }
 
 class _BrowserScreenState extends ConsumerState<BrowserScreen> {
+  /// The web build's notice over pages, once the user hid it.
+  bool _webNoticeClosed = false;
+
   bool _barVisible = true;
 
   /// Page whose Reader chip the user swiped away.
@@ -112,6 +118,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     } else {
       _load(active, request.url);
     }
+    if (request.openReader) _readerWhenReadyUrl = request.url;
   }
 
   void _load(BrowserTab tab, String url) {
@@ -898,6 +905,29 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
         onTabsTap: () => _openTabSwitcher(tab),
         onMenuTap: _openHomeMenu,
         onEditShortcuts: () => showShortcutsEditor(context),
+      );
+    } else if (kIsWeb) {
+      // The web build shows pages in a frame (D32).
+      page = Stack(
+        children: [
+          Positioned.fill(
+            child: WebFrame(
+              key: ValueKey(tab.id),
+              url: tab.url,
+              onLoaded: () => _tabs.onLoadStopped(tab.id),
+            ),
+          ),
+          if (!_webNoticeClosed)
+            Positioned(
+              left: Spacing.md,
+              right: Spacing.md,
+              bottom: Spacing.md,
+              child: WebPageNotice(
+                url: tab.url,
+                onClose: () => setState(() => _webNoticeClosed = true),
+              ),
+            ),
+        ],
       );
     } else if (webViewsEnabled) {
       page = TabWebView(

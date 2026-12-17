@@ -9,8 +9,8 @@ import '../../../data/db/app_database.dart';
 import '../../../data/repositories/library_repository.dart';
 import '../../../ui/components/option_chips.dart';
 import '../../../ui/components/site_avatar.dart';
+import '../../../ui/components/title_cover.dart';
 import '../../../ui/theme/tokens.dart';
-import 'title_cover.dart';
 
 /// What happened in the entry sheet.
 typedef LibraryEntryResult = ({int titleId, bool migrated});

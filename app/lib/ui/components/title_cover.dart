@@ -1,11 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/images/chapter_page_image.dart';
-import '../../../core/images/page_image_fetcher.dart';
-import '../../../data/db/app_database.dart';
-import '../../../ui/components/site_avatar.dart';
-import '../../../ui/theme/tokens.dart';
+import '../../core/images/chapter_page_image.dart';
+import '../../core/images/page_image_fetcher.dart';
+import '../../data/db/app_database.dart';
+import '../theme/tokens.dart';
+import 'site_avatar.dart';
 
 /// A title's cover, loaded with the site's session like reader pages, or a
 /// tinted tile with the title's initials until a series page gave one.
@@ -96,13 +96,22 @@ class _Monogram extends StatelessWidget {
           colors: [top, bottom],
         ),
       ),
-      child: Center(
-        child: Text(
-          words.isEmpty ? '?' : words,
-          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-            color: dark ? Colors.white.withValues(alpha: 0.9) : Colors.black54,
-            fontFamily: 'Sora',
-            fontWeight: FontWeight.w700,
+      // Scales with the cover, so small thumbnails keep the initials on
+      // one line.
+      child: FractionallySizedBox(
+        widthFactor: 0.6,
+        heightFactor: 0.4,
+        child: FittedBox(
+          child: Text(
+            words.isEmpty ? '?' : words,
+            maxLines: 1,
+            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+              color: dark
+                  ? Colors.white.withValues(alpha: 0.9)
+                  : Colors.black54,
+              fontFamily: 'Sora',
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
       ),

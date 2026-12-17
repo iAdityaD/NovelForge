@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'filter_download.g.dart';
@@ -50,6 +52,10 @@ Future<FilterDownload> downloadFilterList(
   String? etag,
   String? lastModified,
 }) async {
+  // Browsers block reading other sites' files; lists update in the app.
+  if (kIsWeb) {
+    throw const FilterDownloadException('Lists update in the Android app');
+  }
   final client = HttpClient()
     ..connectionTimeout = const Duration(seconds: 20)
     ..userAgent = 'NovelForge';

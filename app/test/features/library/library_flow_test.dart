@@ -23,6 +23,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    // The app opens on Library; start in Browse.
+    await tester.tap(find.text('Browse'));
+    await tester.pumpAndSettle();
 
     Future<void> letDatabaseFinish() async {
       for (var i = 0; i < 5; i++) {

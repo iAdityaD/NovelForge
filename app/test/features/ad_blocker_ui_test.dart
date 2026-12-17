@@ -23,6 +23,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Browse'));
+    await tester.pumpAndSettle();
 
     Future<void> letDatabaseFinish({bool settle = true}) async {
       for (var i = 0; i < 5; i++) {

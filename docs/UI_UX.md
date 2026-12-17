@@ -16,18 +16,39 @@
 
 ## Navigation map
 
-No bottom tab bar (DECISIONS.md D15). The browser is the root; its **home page** (a new tab) carries a search pill, the tab count and a **menu** button. The menu sheet opens every other screen on top of the browser, so tabs stay alive underneath. On web pages a **top browsing header** replaces the bottom bar (D16); its ⋮ page menu has a **Menu** row that opens the same menu.
+Five destinations (DECISIONS.md D32): **Library · Updates · Browse · History · More**. Phones show a bottom navigation bar; from 600 dp a side rail (labels beside the icons from 1200 dp). Each destination keeps its own back stack; tapping the open destination again goes back to its first screen. While a web page fills Browse on a phone, the bar steps aside and the page's top header (D16) takes over; its home button brings the bar back. Settings, the reader, bookmarks and the developer screen open above the shell.
 
 ```
-Browser (root)
+Library
+├── Tabs: All · Reading · Paused · Plan · Completed · Dropped (with counts)
+├── Search · View sheet (sort: last read, new chapters, name, added;
+│   layout: covers, small covers, list; only with new chapters)
+└── Title screen: cover, site, progress · Continue · Folder · Tracking ·
+    Migrate · Website · Fetch all chapters · chapter list (All/Unread/Read,
+    newest or oldest first, new chapters marked) · ⋮ Edit, Remove
+    └── Migrate: how it works · search the web · your sites
+Updates
+├── Summary (new chapters, tracked series, Check now → tracked series sheet)
+├── New chapters grouped by day; tap reads, cover opens the title
+└── ⚙ → Update settings
+Browse — the browser below
+History — Reading · Browsing
+More
+├── Library and updates: Updates
+├── Browsing: Browser · Ad-blocker and redirects · Bookmarks · Site rules
+└── App: Appearance · Developer · About
+```
+
+The browser inside Browse:
+
+```
+Browse (destination)
 ├── Home page (new tab)
 │   ├── Search pill · tab count · menu button
 │   ├── Shortcuts grid (user-added sites and tools, + tile) → Shortcuts editor sheet
 │   │   └── On your home (remove badges, hold and drag to reorder) · Tools ·
 │   │       Add a site (typed address only; visited sites are never offered, D26)
-│   ├── Recently read (series only; continue in the reader; History button)
-│   ├── Status tabs: Home · Reading · Paused · Plan · Completed   [M4.5]
-│   └── Library cover grid with last chapter          [M4.5]
+│   └── Recently read (series only; continue in the reader; History button)
 ├── Web page with top header: back · forward (only when possible) ·
 │   │   address pill with reader toggle · reload/stop · ⋮ page menu · home
 │   ├── Address pill → Search screen, swipeable tabs: All · History · Bookmarks · Sites
@@ -101,8 +122,8 @@ The site icons on shortcuts are the favicons the WebView already loaded while br
 ### Recently read (home)
 - Only series: chapters opened in the reader, or chapter pages of a named series the engine is sure about (opened in a normal tab). Plain pages, home pages and listings are only in History (the History button on the section header). Up to the limit set in the page menu (5, 10, 20 or 50; default 10), one row per title: site icon, title, "Chapter · page N of M · time ago", a thin progress bar and a play icon. Tapping loads the chapter and opens the reader as soon as its pages are found. "Clear recently read" in the page menu, with Undo. Private tabs record nothing.
 
-### Library (home tabs)
-- The home page has swipeable tabs without borders: **Home**, **Reading**, **Paused**, **Plan**, **Completed**, **Dropped**. Each status tab is a cover grid with the last chapter and time under each cover and a thin progress bar; empty tabs say how titles get there.
+### Library (destination)
+- Library has swipeable tabs without borders: **All**, **Reading**, **Paused**, **Plan**, **Completed**, **Dropped**. Each status tab is a cover grid with the last chapter and time under each cover and a thin progress bar; empty tabs say how titles get there.
 - **Series bar**: on a series page a floating bar has **Add to library** (then the folder name, which opens the title sheet) and **Read first** (oldest chapter) or **Continue Episode N** (from the library or reading progress on the site). The reader has an add button too. Reading done before adding still counts.
 - **Add to library sheet**: cover, name and site; **Migrate** (move a library title from another site here, keeping folder, score, tags and progress by chapter number); Folder (Reading, Paused, Plan, Completed, Dropped); Translated language (None, English, Japanese, Korean, Other ▾); Progress (None, Mark all read, Read up to… ▾); Started (None, Today, Yesterday, Select date); Score (None, 1–10); Tags (from the page's genre links, removable, plus Add tag with suggestions); a sticky "Add to Reading" button. The title sheet's tune button opens the same sheet to edit.
 - **Title sheet** (bottom sheet): cover, name, site, last read ("Episode 110 · page 1 of 42 · just now"), status menu, **Continue** (resume the started chapter, else the next one), **Chapters** (opens the series page), the stored chapter list with read / next / page badges (one row per chapter number when the site lists two uploads), and Remove with Undo.
