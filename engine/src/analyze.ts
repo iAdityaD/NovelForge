@@ -192,7 +192,17 @@ export function analyzePage(
       ...(unsupported ? { unsupportedReason: 'canvas' as const } : {}),
     };
   }
-  const text = kind === 'chapter_text' ? extractText(document) : null;
+  const textBody = kind === 'chapter_text' ? extractText(document) : null;
+  // Reader mode for text needs the chapter's name and its neighbours (v9).
+  const text = textBody
+    ? {
+        ...textBody,
+        ...(metadata.titleName ? { titleName: metadata.titleName } : {}),
+        ...(chapterLabel ? { chapterLabel } : {}),
+        ...(chapterNumber !== undefined && chapterNumber !== null ? { chapterNumber } : {}),
+        nav,
+      }
+    : null;
   const titleInfo =
     kind === 'title_details'
       ? extractTitleInfo(

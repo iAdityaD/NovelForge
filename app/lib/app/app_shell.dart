@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/demo/web_samples.dart';
 import '../data/repositories/library_repository.dart';
+import '../engine_host/library_update_checker.dart';
 import '../features/browser/state/tabs_controller.dart';
 import '../ui/components/brand_mark.dart';
 import '../ui/theme/tokens.dart';
@@ -83,6 +84,9 @@ class AppShell extends ConsumerWidget {
     // The web preview starts with sample titles so every screen has
     // something to show (D32).
     if (kIsWeb) ref.watch(webSamplesProvider);
+    // The app checks tracked series for new chapters on start when the
+    // last check is older than the chosen interval.
+    if (!kIsWeb) ref.watch(startupUpdateCheckProvider);
     final unread = ref.watch(
       libraryUpdatesProvider.select(
         (updates) =>

@@ -1,12 +1,13 @@
 /** Turns analyses into bridge payloads within the protocol limits. */
 
-import type { ChapterExtraction, NavLink, PageAnalysis, TitleChapter, TitleInfo } from '../model';
+import type { ChapterExtraction, NavLink, PageAnalysis, TextExtraction, TitleChapter, TitleInfo } from '../model';
 import {
   clampString,
   LIMITS,
   type PageAnalyzedPayload,
   type WireExtraction,
   type WireNavLink,
+  type WireText,
   type WireTitle,
   type WireTitleChapter,
 } from '../protocol';
@@ -96,6 +97,22 @@ export function toWireChapters(chapters: readonly TitleChapter[]): WireTitleChap
     }));
 }
 
+/** A text chapter for the wire (v9). */
+export function toWireText(text: TextExtraction): WireText {
+  const fits = text.html.length <= LIMITS.maxTextHtmlLength;
+  const next = text.nav?.next?.url;
+  const prev = text.nav?.prev?.url;
+  return {
+    ...(fits ? { html: text.html } : { tooLong: true as const }),
+    paragraphs: text.paragraphCount,
+    ...(text.titleName ? { titleName: clampString(text.titleName) } : {}),
+    ...(text.chapterLabel ? { chapterLabel: clampString(text.chapterLabel) } : {}),
+    ...(text.chapterNumber !== undefined ? { chapterNumber: text.chapterNumber } : {}),
+    ...(next && fitsUrl(next) ? { next } : {}),
+    ...(prev && fitsUrl(prev) ? { prev } : {}),
+  };
+}
+
 export function toPageAnalyzedPayload(analysis: PageAnalysis, seq: number): PageAnalyzedPayload {
   return {
     url: clampString(analysis.url, LIMITS.maxUrlLength),
@@ -104,7 +121,7 @@ export function toPageAnalyzedPayload(analysis: PageAnalysis, seq: number): Page
     confidence: { ...analysis.confidence },
     signals: analysis.signals.slice(0, LIMITS.maxSignals).map((signal) => clampString(signal)),
     ...(analysis.extraction ? { extraction: toWireExtraction(analysis.extraction) } : {}),
-    ...(analysis.text ? { textParagraphs: analysis.text.paragraphCount } : {}),
+    ...(analysis.text ? { textParagraphs: analysis.text.paragraphCount, text: toWireText(analysis.text) } : {}),
     ...(analysis.title ? { title: toWireTitle(analysis.title) } : {}),
     ...(analysis.rule ? { rule: analysis.rule } : {}),
     ...(analysis.learned ? { learned: { ...analysis.learned } } : {}),
@@ -138,7 +155,14 @@ export function fingerprintOf(analysis: PageAnalysis): string {
       extraction.chapterLabel ?? '',
     );
   }
-  if (analysis.text) parts.push(String(analysis.text.paragraphCount));
+  if (analysis.text) {
+    parts.push(
+      String(analysis.text.paragraphCount),
+      String(analysis.text.html.length),
+      analysis.text.nav?.next?.url ?? '',
+      analysis.text.nav?.prev?.url ?? '',
+    );
+  }
   if (analysis.title) {
     parts.push(
       analysis.title.name,

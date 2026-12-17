@@ -1,0 +1,38 @@
+{
+  "v": 9,
+  "type": "PAGE_ANALYZED",
+  "tabNonce": "contract-nonce-0123456789",
+  "payload": {
+    "url": "https://mangasite.test/novel/sword-path/chapter-40",
+    "seq": 1,
+    "kind": "chapter_text",
+    "confidence": {
+      "chapter_images": 0,
+      "chapter_text": 1,
+      "title_details": 0,
+      "listing": 0,
+      "other": 0
+    },
+    "signals": [
+      "url:chapter",
+      "nav",
+      "title:chapter",
+      "text:4238",
+      "chapter_links:2",
+      "series:1/max 2",
+      "url:chapter_of_links",
+      "thumbnail_links:1"
+    ],
+    "textParagraphs": 24,
+    "text": {
+      "html": "<p>Paragraph 1. The rain had not stopped for three days, and Lin Wei was beginning to think the old sect master had lied about everything, the scrolls, the mountain, the promise.</p> <p>Paragraph 2. The rain had not stopped for three days, and Lin Wei was beginning to think the old sect master had lied about everything, the scrolls, the mountain, the promise.</p> <p>Paragraph 3. The rain had not stopped for three days, and Lin Wei was beginning to think the old sect master had lied about everything, the scrolls, the mountain, the promise.</p> <p>Paragraph 4. The rain had not stopped for three days, and Lin Wei was beginning to think the old sect master had lied about everything, the scrolls, the mountain, the promise.</p> <p>Paragraph 5. The rain had not stopped for three days, and Lin Wei was beginning to think the old sect master had lied about everything, the scrolls, the mountain, the promise.</p> <p>Paragraph 6. The rain had not stopped for three days, and Lin Wei was beginning to think the old sect master had lied about everything, the scrolls, the mountain, the promise.</p> <p>Paragraph 7. The rain had not stopped for three days, and Lin Wei was beginning to think the old sect master had lied about everything, the scrolls, the mountain, the promise.</p> <p>Paragraph 8. The rain had not stopped for three days, and Lin Wei was beginning to think the old sect master had lied about everything, the scrolls, the mountain, the promise.</p> <p>Paragraph 9. The rain had not stopped for three days, and Lin Wei was beginning to think the old sect master had lied about everything, the scrolls, the mountain, the promise.</p> <p>Paragraph 10. The rain had not stopped for three days, and Lin Wei was beginning to think the old sect master had lied about everything, the scrolls, the mountain, the promise.</p> <p>Paragraph 11. The rain had not stopped for three days, and Lin Wei was beginning to think the old sect master had lied about everything, the scrolls, the mountain, the promise.</p> <p>Paragraph 12. The rain had not stopped for three days, and Lin Wei was beginning to think the old sect master had lied about everything, the scrolls, the mountain, the promise.</p> <p>Paragraph 13. The rain had not stopped for three days, and Lin Wei was beginning to think the old sect master had lied about everything, the scrolls, the mountain, the promise.</p> <p>Paragraph 14. The rain had not stopped for three days, and Lin Wei was beginning to think the old sect master had lied about everything, the scrolls, the mountain, the promise.</p> <p>Paragraph 15. The rain had not stopped for three days, and Lin Wei was beginning to think the old sect master had lied about everything, the scrolls, the mountain, the promise.</p> <p>Paragraph 16. The rain had not stopped for three days, and Lin Wei was beginning to think the old sect master had lied about everything, the scrolls, the mountain, the promise.</p> <p>Paragraph 17. The rain had not stopped for three days, and Lin Wei was beginning to think the old sect master had lied about everything, the scrolls, the mountain, the promise.</p> <p>Paragraph 18. The rain had not stopped for three days, and Lin Wei was beginning to think the old sect master had lied about everything, the scrolls, the mountain, the promise.</p> <p>Paragraph 19. The rain had not stopped for three days, and Lin Wei was beginning to think the old sect master had lied about everything, the scrolls, the mountain, the promise.</p> <p>Paragraph 20. The rain had not stopped for three days, and Lin Wei was beginning to think the old sect master had lied about everything, the scrolls, the mountain, the promise.</p> <p>Paragraph 21. The rain had not stopped for three days, and Lin Wei was beginning to think the old sect master had lied about everything, the scrolls, the mountain, the promise.</p> <p>Paragraph 22. The rain had not stopped for three days, and Lin Wei was beginning to think the old sect master had lied about everything, the scrolls, the mountain, the promise.</p> <p>Paragraph 23. The rain had not stopped for three days, and Lin Wei was beginning to think the old sect master had lied about everything, the scrolls, the mountain, the promise.</p> <p>Paragraph 24. The rain had not stopped for three days, and Lin Wei was beginning to think the old sect master had lied about everything, the scrolls, the mountain, the promise.</p>",
+      "paragraphs": 24,
+      "titleName": "Sword Path",
+      "chapterLabel": "Chapter 40",
+      "chapterNumber": 40,
+      "next": "https://mangasite.test/novel/sword-path/chapter-41",
+      "prev": "https://mangasite.test/novel/sword-path/chapter-39"
+    },
+    "timingMs": 0
+  }
+}

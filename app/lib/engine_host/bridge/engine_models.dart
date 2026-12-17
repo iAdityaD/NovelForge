@@ -126,6 +126,24 @@ abstract class TitleChapterLink with _$TitleChapterLink {
   }) = _TitleChapterLink;
 }
 
+/// A text chapter for reader mode (protocol v9). [html] is sanitized by
+/// the engine to p, h1-h4, em, strong, br, img, blockquote and hr; the app
+/// parses it into its own widgets and never renders it as HTML. Null with
+/// [tooLong] when the chapter is over the size limit.
+@freezed
+abstract class TextChapter with _$TextChapter {
+  const factory TextChapter({
+    String? html,
+    @Default(false) bool tooLong,
+    required int paragraphs,
+    String? titleName,
+    String? chapterLabel,
+    double? chapterNumber,
+    String? next,
+    String? prev,
+  }) = _TextChapter;
+}
+
 /// What a title (series) page says about the series (protocol v3).
 @freezed
 abstract class TitleInfo with _$TitleInfo {
@@ -166,6 +184,9 @@ abstract class PageAnalysis with _$PageAnalysis {
     @Default(<String>[]) List<String> signals,
     ChapterExtraction? extraction,
     int? textParagraphs,
+
+    /// v9: only on text chapters.
+    TextChapter? text,
 
     /// Only on title pages.
     TitleInfo? title,

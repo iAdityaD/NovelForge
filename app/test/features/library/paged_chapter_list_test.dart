@@ -6,7 +6,7 @@ import 'package:novelforge/data/repositories/library_repository.dart';
 import 'package:novelforge/engine_host/bridge/engine_message.dart';
 import 'package:novelforge/engine_host/bridge/engine_models.dart';
 import 'package:novelforge/engine_host/engine_results.dart';
-import 'package:novelforge/features/browser/state/full_chapter_list.dart';
+import 'package:novelforge/engine_host/full_chapter_list.dart';
 import 'package:novelforge/features/browser/state/tabs_controller.dart';
 
 import '../../helpers.dart';
