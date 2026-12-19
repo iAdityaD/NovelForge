@@ -4,21 +4,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../db/app_database.dart';
 import '../db/database_provider.dart';
 
-/// Choices for checking library titles for new chapters (More → Updates).
+/// Choices for checking library titles for new chapters (More → Updates),
+/// and when the last check ran.
 typedef UpdateSettings = ({
   bool automatic,
   int intervalHours,
-  bool wifiOnly,
-  bool notify,
   bool skipFinished,
+  DateTime? lastCheck,
 });
 
 const UpdateSettings defaultUpdateSettings = (
   automatic: true,
   intervalHours: 12,
-  wifiOnly: true,
-  notify: true,
   skipFinished: true,
+  lastCheck: null,
 );
 
 /// Stored as key/value text in `app_settings`.
@@ -47,12 +46,11 @@ class UpdateSettingsRepository {
           intervalHours: intervals.contains(hours)
               ? hours!
               : defaultUpdateSettings.intervalHours,
-          wifiOnly: flag('wifi_only', defaultUpdateSettings.wifiOnly),
-          notify: flag('notify', defaultUpdateSettings.notify),
           skipFinished: flag(
             'skip_finished',
             defaultUpdateSettings.skipFinished,
           ),
+          lastCheck: DateTime.tryParse(values['${_prefix}last_check'] ?? ''),
         );
       });
 
@@ -65,11 +63,10 @@ class UpdateSettingsRepository {
   Future<void> setAutomatic({required bool enabled}) =>
       _set('automatic', '$enabled');
   Future<void> setInterval(int hours) => _set('interval', '$hours');
-  Future<void> setWifiOnly({required bool enabled}) =>
-      _set('wifi_only', '$enabled');
-  Future<void> setNotify({required bool enabled}) => _set('notify', '$enabled');
   Future<void> setSkipFinished({required bool enabled}) =>
       _set('skip_finished', '$enabled');
+  Future<void> setLastCheck(DateTime at) =>
+      _set('last_check', at.toIso8601String());
 }
 
 final updateSettingsRepositoryProvider = Provider<UpdateSettingsRepository>(

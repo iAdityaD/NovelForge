@@ -97,7 +97,7 @@ jobs:
   release:
     name: Publish APK (GitHub Release)
     # Every merge to main gets its own release with the signed APK attached
-    # (DECISIONS.md D33). Pull requests only build the APK as an artifact.
+    # (DECISIONS.md D34). Pull requests only build the APK as an artifact.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: app
     runs-on: ubuntu-latest

@@ -40,8 +40,8 @@ class UpdateSettingsScreen extends ConsumerWidget {
                 child: Padding(
                   padding: const EdgeInsets.all(Spacing.lg),
                   child: Text(
-                    'Automatic checks run in the Android app. On the web, '
-                    'opening a series page checks it.',
+                    'Checks run in the Android app. On the web, opening a '
+                    'series page there checks it.',
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: theme.colorScheme.onSecondaryContainer,
                     ),
@@ -56,7 +56,8 @@ class UpdateSettingsScreen extends ConsumerWidget {
                 secondary: const TintedIcon(Icons.update_rounded),
                 title: const Text('Check automatically'),
                 subtitle: const Text(
-                  'Look at tracked series pages for new chapters',
+                  'When NovelForge opens, look at tracked series pages for '
+                  'new chapters',
                 ),
                 value: settings.automatic,
                 onChanged: (value) =>
@@ -93,15 +94,6 @@ class UpdateSettingsScreen extends ConsumerWidget {
                   if (chosen != null) unawaited(store.setInterval(chosen));
                 },
               ),
-              SwitchListTile(
-                secondary: const TintedIcon(Icons.wifi_rounded),
-                title: const Text('Only on Wi-Fi'),
-                subtitle: const Text('Save mobile data'),
-                value: settings.wifiOnly,
-                onChanged: settings.automatic
-                    ? (value) => unawaited(store.setWifiOnly(enabled: value))
-                    : null,
-              ),
             ],
           ),
           const SectionHeader('What to check'),
@@ -117,22 +109,6 @@ class UpdateSettingsScreen extends ConsumerWidget {
                 value: settings.skipFinished,
                 onChanged: (value) =>
                     unawaited(store.setSkipFinished(enabled: value)),
-              ),
-            ],
-          ),
-          const SectionHeader('Notifications'),
-          GroupedCard(
-            children: [
-              SwitchListTile(
-                secondary: const TintedIcon(
-                  Icons.notifications_outlined,
-                  tint: IconTint.tertiary,
-                ),
-                title: const Text('New chapter notifications'),
-                subtitle: const Text('One notification per check'),
-                value: settings.notify,
-                onChanged: (value) =>
-                    unawaited(store.setNotify(enabled: value)),
               ),
             ],
           ),

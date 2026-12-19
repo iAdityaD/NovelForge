@@ -336,6 +336,26 @@ PickerResult _pickerResult(Map<String, Object?> payload) {
   );
 }
 
+TextChapter _text(Object? value) {
+  final map = _map(value);
+  final html = map['html'];
+  final number = map['chapterNumber'];
+  final next = map['next'];
+  final prev = map['prev'];
+  return TextChapter(
+    html: html == null
+        ? null
+        : _string(html, max: EngineLimits.maxTextHtmlLength),
+    tooLong: map['tooLong'] == true,
+    paragraphs: _int(map['paragraphs'], max: 100000),
+    titleName: _optionalString(map['titleName']),
+    chapterLabel: _optionalString(map['chapterLabel']),
+    chapterNumber: number == null ? null : _number(number, max: 100000),
+    next: next == null ? null : _webUrl(next),
+    prev: prev == null ? null : _webUrl(prev),
+  );
+}
+
 PageAnalysis _analysis(Map<String, Object?> payload) {
   final kind = PageKind.fromWire(payload['kind']);
   if (kind == null) throw const _Invalid();
@@ -348,6 +368,7 @@ PageAnalysis _analysis(Map<String, Object?> payload) {
   }
   final extraction = payload['extraction'];
   final paragraphs = payload['textParagraphs'];
+  final text = payload['text'];
   final title = payload['title'];
   final url = _webUrl(payload['url']);
   return PageAnalysis(
@@ -361,6 +382,7 @@ PageAnalysis _analysis(Map<String, Object?> payload) {
     ],
     extraction: extraction == null ? null : _extraction(extraction, url),
     textParagraphs: paragraphs == null ? null : _int(paragraphs),
+    text: text == null || kind != PageKind.chapterText ? null : _text(text),
     title: title == null ? null : _title(title, url),
     rule: _ruleState(payload['rule']),
     learned: _learned(payload['learned']),

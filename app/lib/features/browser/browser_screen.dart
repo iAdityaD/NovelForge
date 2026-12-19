@@ -31,6 +31,7 @@ import '../../engine_host/adblock/site_domain.dart';
 import '../../engine_host/bridge/engine_models.dart';
 import '../../engine_host/dev_tools/page_capture.dart';
 import '../../engine_host/engine_results.dart';
+import '../../engine_host/full_chapter_list.dart';
 import '../../engine_host/page_analyzer.dart';
 import '../../engine_host/reader_offer.dart';
 import '../../ui/theme/app_theme.dart';
@@ -39,7 +40,6 @@ import 'screens/address_screen.dart';
 import 'screens/tab_switcher_screen.dart';
 import 'state/browser_tab.dart';
 import 'state/desktop_mode.dart';
-import 'state/full_chapter_list.dart';
 import 'state/series_action.dart';
 import 'state/site_data.dart';
 import 'state/tabs_controller.dart';
@@ -265,9 +265,13 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     }
   }
 
-  /// The reader shows image chapters; text chapters get the sheet for now.
-  static bool _readerCanShow(ReaderOffer offer) =>
-      offer.kind == PageKind.chapterImages && offer.pageCount > 0;
+  /// Image chapters open in the reader, text chapters in reader mode
+  /// (D33) once the engine sent their text.
+  static bool _readerCanShow(ReaderOffer offer) => switch (offer.kind) {
+    PageKind.chapterImages => offer.pageCount > 0,
+    PageKind.chapterText => offer.analysis.text?.html != null,
+    _ => false,
+  };
 
   /// "Fix this page" / "Report an issue" (UI_UX.md, Element picker).
   void _startPicker(BrowserTab tab) {
@@ -297,8 +301,11 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
   Future<void> _pushReader(BrowserTab tab) async {
     if (_readerOpen || !mounted) return;
     _readerOpen = true;
+    final isText =
+        ref.read(engineResultsProvider)[tab.id]?.analysis?.kind ==
+        PageKind.chapterText;
     await context.push<void>(
-      AppRoutes.reader,
+      isText ? AppRoutes.textReader : AppRoutes.reader,
       extra: ReaderRequest(
         tabId: tab.id,
         isPrivate: tab.isPrivate,

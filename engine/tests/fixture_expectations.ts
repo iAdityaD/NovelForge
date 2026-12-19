@@ -24,6 +24,9 @@ export interface FixtureExpectation {
   readonly pendingCount?: number;
   readonly unsupported?: 'canvas';
   readonly minParagraphs?: number;
+  /** v9: the text chapter's next/previous links for reader mode. */
+  readonly textNext?: string;
+  readonly textPrev?: string;
   /** The page has next / previous chapter buttons but no links. */
   readonly nextClick?: boolean;
   readonly prevClick?: boolean;
@@ -128,5 +131,14 @@ export function checkAnalysis(analysis: PageAnalysis, expected: FixtureExpectati
   }
   if (expected.minParagraphs !== undefined) {
     expect(analysis.text?.paragraphCount ?? 0, 'paragraphs').toBeGreaterThanOrEqual(expected.minParagraphs);
+    // Reader mode (v9) gets the text itself, sanitized.
+    expect(analysis.text?.html ?? '', 'text html').toContain('<p>');
+    expect(analysis.text?.html ?? '', 'no scripts').not.toContain('<script');
+  }
+  if (expected.textNext !== undefined) {
+    expect(analysis.text?.nav?.next?.url, 'text next').toBe(expected.textNext);
+  }
+  if (expected.textPrev !== undefined) {
+    expect(analysis.text?.nav?.prev?.url, 'text prev').toBe(expected.textPrev);
   }
 }

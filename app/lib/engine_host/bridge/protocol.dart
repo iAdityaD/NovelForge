@@ -4,7 +4,7 @@
 /// with it and bump [protocolVersion] in both places together.
 library;
 
-const int protocolVersion = 8;
+const int protocolVersion = 9;
 
 /// Name of the JavaScript handler the engine posts to.
 const String engineHandlerName = 'nf';
@@ -26,6 +26,9 @@ abstract final class EngineLimits {
   static const int maxTitleTags = 20;
   static const int maxTagLength = 40;
   static const int maxSelectorLength = 512;
+
+  /// v9: sanitized chapter text for reader mode, in characters.
+  static const int maxTextHtmlLength = 600000;
 }
 
 /// Message types the engine can send.

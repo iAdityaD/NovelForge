@@ -5,7 +5,7 @@
 | Android APK | [Releases](https://github.com/iAdityaD/NovelForge/releases), newest always at `https://github.com/iAdityaD/NovelForge/releases/latest/download/NovelForge.apk` | `.github/workflows/ci.yml` | Every merge to `main` (pull requests: APK as a workflow artifact only) |
 | Web preview | `https://iadityad.github.io/NovelForge/` | `.github/workflows/web.yml` | Every merge to `main` |
 
-## Android APK (DECISIONS.md D33)
+## Android APK (DECISIONS.md D34)
 
 After the engine and app checks pass on `main`, CI builds a release APK,
 signs it with the project key (D23) and publishes it as a GitHub Release
