@@ -61,7 +61,6 @@ void main() {
   });
 
   for (final route in [
-    AppRoutes.history,
     AppRoutes.bookmarks,
     AppRoutes.adBlocker,
     AppRoutes.siteRules,

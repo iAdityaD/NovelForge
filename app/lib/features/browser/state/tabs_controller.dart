@@ -3,9 +3,7 @@ import 'dart:math';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import '../../../core/url/address_input.dart';
 import '../../../data/db/app_database.dart';
-import '../../../data/repositories/history_repository.dart';
 import '../../../data/repositories/tab_session_repository.dart';
 import 'browser_tab.dart';
 
@@ -26,7 +24,6 @@ class TabsController extends _$TabsController {
     return const TabsState();
   }
 
-  HistoryRepository get _history => ref.read(historyRepositoryProvider);
   TabSessionRepository get _session => ref.read(tabSessionRepositoryProvider);
 
   /// Restores saved tabs once per app run. Opens a start page if none.
@@ -202,9 +199,6 @@ class TabsController extends _$TabsController {
     final tab = _find(id);
     if (tab == null || tab.title == title) return;
     _update(id, (tab) => tab.copyWith(title: title));
-    if (!tab.isPrivate && isRecordableUrl(tab.url)) {
-      unawaited(_history.updateTitle(url: tab.url, title: title));
-    }
     _scheduleSave();
   }
 
@@ -227,9 +221,7 @@ class TabsController extends _$TabsController {
         canGoForward: canGoForward,
       ),
     );
-    if (!tab.isPrivate && isRecordableUrl(url)) {
-      unawaited(_history.recordVisit(url: url, title: title));
-    }
+    // No browsing history is kept (D35).
     _scheduleSave();
   }
 

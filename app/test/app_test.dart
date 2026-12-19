@@ -31,13 +31,15 @@ Future<void> openBrowse(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('opens on Library with the five destinations', (tester) async {
+  testWidgets('opens on Library with the four destinations', (tester) async {
     await pumpApp(tester);
 
     expect(find.byType(NavigationBar), findsOneWidget);
-    for (final label in ['Library', 'Updates', 'Browse', 'History', 'More']) {
+    for (final label in ['Library', 'Updates', 'Browse', 'More']) {
       expect(find.text(label), findsWidgets);
     }
+    // No browsing history is kept (D35).
+    expect(find.text('History'), findsNothing);
     expect(find.text('Your library is empty'), findsOneWidget);
   });
 
@@ -54,20 +56,15 @@ void main() {
     expect(find.byTooltip('Menu'), findsOneWidget);
   });
 
-  testWidgets('the browser menu switches to History', (tester) async {
+  testWidgets('the browser menu has tools and no History', (tester) async {
     await pumpApp(tester);
     await openBrowse(tester);
     await tester.tap(find.byTooltip('Menu'));
     await tester.pumpAndSettle();
     expect(find.text('Theme'), findsOneWidget);
     expect(find.text('Site rules'), findsOneWidget);
-
-    await tester.tap(find.text('History').last);
-    await tester.pumpAndSettle();
-    expect(find.text('Browsing'), findsOneWidget);
-
-    await openBrowse(tester);
-    expect(find.text('Shortcuts'), findsOneWidget);
+    expect(find.text('Bookmarks'), findsOneWidget);
+    expect(find.text('History'), findsNothing);
   });
 
   testWidgets('More opens each settings screen above the shell', (

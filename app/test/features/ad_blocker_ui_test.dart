@@ -72,6 +72,8 @@ void main() {
       scrollable: sheetList,
     );
     expect(find.text('1 request · 1 redirect'), findsOneWidget);
+    await tester.ensureVisible(find.text('Blocked on this page'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Blocked on this page'));
     await tester.pumpAndSettle();
 

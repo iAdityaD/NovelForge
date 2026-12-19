@@ -12,7 +12,6 @@ import '../../../ui/components/shortcut_tile.dart';
 import '../../../ui/theme/tokens.dart';
 import '../state/home_tools.dart';
 import '../state/site_lists.dart';
-import '../state/visited_sites.dart';
 import 'shortcut_icon.dart';
 
 /// Full-height sheet to add, remove and reorder home shortcuts. Shortcuts

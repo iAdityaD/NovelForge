@@ -278,7 +278,7 @@ void main() {
           await scrollSheetTo('Clear cache and site data');
         }, close: popTop);
 
-        // A chapter: auto reader mode opens the reader.
+        // A chapter page the engine recognised.
         container.read(engineResultsProvider.notifier)
           ..onMessage(
             first,
@@ -321,34 +321,9 @@ void main() {
               ),
             ),
           );
-        await step('09_reader', () => settle(10));
-        await step('10_reader_settings', () async {
-          await tester.tap(find.byTooltip('Reader settings'));
-          await settle(8);
-        }, close: popTop);
-        await step('11_reader_settings_default', () async {
-          await tester.tap(find.byTooltip('Reader settings'));
-          await settle(6);
-          await tester.tap(
-            find
-                .descendant(
-                  of: find.byType(SegmentedButton<bool>),
-                  matching: find.text('Default'),
-                )
-                .first,
-          );
-          await settle();
-        }, close: popTop);
-        await step('12_reader_chip', () async {
-          await tester.tap(find.byTooltip('Close reader').last);
-          await settle(8);
-        });
-        await step('13_chapter_sheet', () async {
-          await tester.tap(find.byTooltip('Page options'));
-          await settle();
-          await tester.tap(find.byTooltip('What the engine found'));
-          await settle();
-        }, close: popTop);
+        // Reader mode is gone (D35): a chapter page stays a web page, with
+        // "Add to library" in the header.
+        await step('09_chapter_page', () => settle(4));
         await step(
           '14_fix_this_page',
           () async {
@@ -425,7 +400,6 @@ void main() {
         }, close: popTop);
 
         for (final (screenName, route) in [
-          ('19_history', AppRoutes.history),
           ('20_bookmarks', AppRoutes.bookmarks),
           ('21_developer', AppRoutes.developer),
           ('22_ad_blocker', AppRoutes.adBlocker),

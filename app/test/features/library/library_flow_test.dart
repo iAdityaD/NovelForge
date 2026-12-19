@@ -12,8 +12,8 @@ import 'package:novelforge/features/browser/state/tabs_controller.dart';
 import '../../helpers.dart';
 
 void main() {
-  testWidgets('a series page adds the title to Reading, and its sheet moves '
-      'it between shelves', (tester) async {
+  testWidgets('the header adds a series page by hand, opening a chapter '
+      'marks it read, and its sheet moves it between shelves', (tester) async {
     final container = ProviderContainer(overrides: testOverrides());
     addTearDown(container.dispose);
     await tester.pumpWidget(
@@ -73,8 +73,14 @@ void main() {
       );
     await letDatabaseFinish();
 
-    expect(find.text('Read first'), findsOneWidget);
-    await tester.tap(find.text('Add to library'));
+    // Nothing opens or floats on its own (D35): the header button adds it.
+    expect(find.text('Read first'), findsNothing);
+    await tester.tap(find.byTooltip('Add to library'));
+    await tester.pumpAndSettle();
+    expect(find.text('Add this comic to your library'), findsOneWidget);
+    // The engine was sure of the name, so it is filled in.
+    expect(find.widgetWithText(TextField, 'Moon River'), findsOneWidget);
+    await tester.tap(find.text('Next'));
     await letDatabaseFinish();
 
     // The add sheet: folder, score, a tag, then save.
@@ -111,11 +117,8 @@ void main() {
     expect(planned.single.score, 8);
     expect(decodeTags(planned.single.tags), ['Slow burn']);
 
-    // The bar now opens the title sheet with the chapter list.
-    ScaffoldMessenger.of(tester.element(find.text(LibraryStatus.plan.label)))
-        .hideCurrentSnackBar();
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(LibraryStatus.plan.label));
+    // The header button now opens the title sheet with the chapter list.
+    await tester.tap(find.byTooltip('In your library'));
     await letDatabaseFinish();
     expect(find.text('2 chapters'), findsOneWidget);
     expect(find.text('Not started'), findsOneWidget);
@@ -132,5 +135,17 @@ void main() {
           .first,
     );
     expect(completed!.single.name, 'Moon River');
+
+    // Opening a chapter of a library comic marks it read.
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+    tabs
+      ..navigate(id, 'https://read.test/series/moon-river/chapter-1')
+      ..onLoadStopped(id);
+    await letDatabaseFinish();
+    final title = await tester.runAsync(
+      () => library.watchById(completed.single.id).first,
+    );
+    expect(title!.lastChapterLabel, 'Chapter 1');
   });
 }

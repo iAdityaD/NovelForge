@@ -67,3 +67,20 @@ bool isRecordableUrl(String url) {
       (uri.scheme == 'http' || uri.scheme == 'https') &&
       uri.host.isNotEmpty;
 }
+
+/// A readable site name from its host: `mangasite.com` → "Mangasite",
+/// `my-comics.net` → "My Comics".
+String siteNameFromHost(String host) {
+  final parts = host
+      .toLowerCase()
+      .split('.')
+      .where((part) => part.isNotEmpty && part != 'www' && part != 'm')
+      .toList();
+  if (parts.isEmpty) return host;
+  final name = parts.length >= 2 ? parts[parts.length - 2] : parts.first;
+  return name
+      .split(RegExp('[-_]+'))
+      .where((word) => word.isNotEmpty)
+      .map((word) => word[0].toUpperCase() + word.substring(1))
+      .join(' ');
+}

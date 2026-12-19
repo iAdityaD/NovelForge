@@ -25,9 +25,7 @@ Future<ProviderContainer> pumpApp(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('Menu → Browser sets the search engine and auto reader mode', (
-    tester,
-  ) async {
+  testWidgets('Menu → Browser sets the search engine', (tester) async {
     final container = await pumpApp(tester);
     await tester.tap(find.byTooltip('Menu'));
     await tester.pumpAndSettle();
@@ -42,9 +40,7 @@ void main() {
     expect(find.text('Google'), findsOneWidget);
     expect(container.read(searchEngineProvider).value, SearchEngine.google);
 
-    await tester.tap(find.text('Auto reader mode'));
-    await tester.pumpAndSettle();
-    expect(container.read(autoReaderProvider).value, isFalse);
+    expect(find.text('Auto reader mode'), findsNothing);
 
     // Typing words in the address screen now searches with Google.
     await tester.pageBack();

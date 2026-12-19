@@ -1,6 +1,8 @@
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
+import '../../core/library/library_status.dart';
+
 part 'app_database.g.dart';
 
 /// Browsing history (ARCHITECTURE.md, data model).
@@ -37,7 +39,7 @@ class SessionTabs extends Table {
 }
 
 /// Sites (and app tools) the user pinned to the home page, in their order.
-/// Tool shortcuts use a `novelforge:` URL such as `novelforge:history`.
+/// Tool shortcuts use a `novelforge:` URL such as `novelforge:bookmarks`.
 @DataClassName('Shortcut')
 class Shortcuts extends Table {
   IntColumn get id => integer().autoIncrement()();
@@ -322,7 +324,28 @@ class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
+
+  /// The app keeps no browsing history and tracks reading only for titles
+  /// the user added to the library (D35). Deletes visited pages, the
+  /// History shortcut, and
+  /// reading progress of series that are not in the library.
+  Future<void> forgetBrowsing() => transaction(() async {
+    await delete(historyEntries).go();
+    await (delete(
+      shortcuts,
+    )..where((row) => row.url.equals('novelforge:history'))).go();
+    final keys = {
+      for (final title in await select(libraryTitles).get()) title.titleKey,
+    };
+    final progress = await select(readingProgress).get();
+    for (final row in progress) {
+      if (keys.contains(libraryTitleKey(row.host, row.titleName))) continue;
+      await (delete(
+        readingProgress,
+      )..where((entry) => entry.chapterUrl.equals(row.chapterUrl))).go();
+    }
+  });
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -389,6 +412,7 @@ class AppDatabase extends _$AppDatabase {
         await migrator.addColumn(libraryTitles, libraryTitles.trackUpdates);
         await migrator.addColumn(libraryChapters, libraryChapters.foundAt);
       }
+      if (from < 12) await forgetBrowsing();
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');

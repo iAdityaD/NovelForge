@@ -4,12 +4,6 @@ import '../../../core/navigation/routes.dart';
 
 /// App screens that can sit on the home page next to sites.
 enum HomeTool {
-  history(
-    'novelforge:history',
-    'History',
-    Icons.history_rounded,
-    AppRoutes.history,
-  ),
   bookmarks(
     'novelforge:bookmarks',
     'Bookmarks',

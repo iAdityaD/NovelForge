@@ -69,7 +69,7 @@ void main() {
     expect(urls(), hasLength(3));
   });
 
-  test('visits are recorded for normal tabs only', () async {
+  test('visits are not recorded, even for normal tabs (D35)', () async {
     final normal = tabs().openTab(url: 'https://a.test/');
     final private = tabs().openTab(url: 'https://p.test/', isPrivate: true);
     tabs().onVisited(
@@ -92,7 +92,7 @@ void main() {
         .read(historyRepositoryProvider)
         .watch()
         .first;
-    expect(history.map((entry) => entry.url), ['https://a.test/ch-1']);
+    expect(history, isEmpty);
     final tab = container.read(tabsControllerProvider).tabs.first;
     expect(tab.canGoBack, isTrue);
     expect(tab.title, 'Ch 1');

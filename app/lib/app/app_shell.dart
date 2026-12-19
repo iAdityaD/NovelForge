@@ -37,13 +37,7 @@ const _destinations = [
     'Browse',
     Icons.travel_explore_outlined,
     Icons.travel_explore_rounded,
-    'Browse sites with the ad-blocker and reader mode',
-  ),
-  _Destination(
-    'History',
-    Icons.history_outlined,
-    Icons.history_rounded,
-    'What you read and visited',
+    'Browse sites with the ad-blocker',
   ),
   _Destination(
     'More',

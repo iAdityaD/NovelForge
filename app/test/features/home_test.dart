@@ -3,11 +3,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novelforge/app/app.dart';
 import 'package:novelforge/core/format/relative_time.dart';
+import 'package:novelforge/core/url/address_input.dart';
 import 'package:novelforge/data/repositories/history_repository.dart';
 import 'package:novelforge/data/repositories/reading_progress_repository.dart';
 import 'package:novelforge/data/repositories/shortcut_repository.dart';
 import 'package:novelforge/features/browser/state/tabs_controller.dart';
-import 'package:novelforge/features/browser/state/visited_sites.dart';
 
 import '../helpers.dart';
 

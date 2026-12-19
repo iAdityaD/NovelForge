@@ -2,18 +2,14 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import '../core/navigation/reader_request.dart';
 import '../core/navigation/routes.dart';
 import '../features/bookmarks/bookmarks_screen.dart';
 import '../features/browser/browser_screen.dart';
 import '../features/developer/developer_screen.dart';
-import '../features/history/history_screen.dart';
 import '../features/library/library_screen.dart';
 import '../features/library/migrate_screen.dart';
 import '../features/library/title_screen.dart';
 import '../features/more/more_screen.dart';
-import '../features/reader/reader_screen.dart';
-import '../features/reader/text_reader_screen.dart';
 import '../features/settings/about_screen.dart';
 import '../features/settings/ad_blocker_screen.dart';
 import '../features/settings/appearance_screen.dart';
@@ -28,8 +24,8 @@ part 'router.g.dart';
 
 final _rootKey = GlobalKey<NavigatorState>(debugLabel: 'root');
 
-/// Five destinations in the app shell, each with its own back stack
-/// (DECISIONS.md D32). Settings, the reader and other deeper screens open
+/// Four destinations in the app shell, each with its own back stack
+/// (DECISIONS.md D32, D35). Settings and other deeper screens open
 /// above the shell on the root navigator.
 @Riverpod(keepAlive: true)
 GoRouter appRouter(Ref ref) {
@@ -89,14 +85,6 @@ GoRouter appRouter(Ref ref) {
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: AppRoutes.history,
-                builder: (context, state) => const HistoryScreen(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
                 path: AppRoutes.more,
                 builder: (context, state) => const MoreScreen(),
               ),
@@ -113,14 +101,6 @@ GoRouter appRouter(Ref ref) {
       above(AppRoutes.appearance, (_) => const AppearanceScreen()),
       above(AppRoutes.updateSettings, (_) => const UpdateSettingsScreen()),
       above(AppRoutes.about, (_) => const AboutScreen()),
-      above(
-        AppRoutes.textReader,
-        (state) => TextReaderScreen(request: state.extra! as ReaderRequest),
-      ),
-      above(
-        AppRoutes.reader,
-        (state) => ReaderScreen(request: state.extra! as ReaderRequest),
-      ),
     ],
   );
   ref.onDispose(router.dispose);

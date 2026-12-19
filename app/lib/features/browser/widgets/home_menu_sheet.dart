@@ -45,12 +45,7 @@ class _HomeMenu extends ConsumerWidget {
     final router = GoRouter.of(context);
     void open(String route) {
       Navigator.pop(context);
-      // History is a destination of the app shell: switch to it.
-      if (route == AppRoutes.history) {
-        router.go(route);
-      } else {
-        unawaited(router.push(route));
-      }
+      unawaited(router.push(route));
     }
 
     return SafeArea(

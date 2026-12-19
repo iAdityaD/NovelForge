@@ -37,9 +37,9 @@ Future<void> showTitleSheet(
       builder: (context, scrollController) => _TitleSheet(
         titleId: titleId,
         scrollController: scrollController,
-        onOpen: (url, {openReader = false}) {
+        onOpen: (url) {
           Navigator.pop(sheetContext);
-          onOpen(url, openReader: openReader);
+          onOpen(url);
         },
         messenger: ScaffoldMessenger.maybeOf(context),
       ),
@@ -217,12 +217,7 @@ class _TitleSheet extends ConsumerWidget {
             children: [
               Expanded(
                 child: FilledButton.icon(
-                  onPressed: target == null
-                      ? null
-                      : () => onOpen(
-                          target.url,
-                          openReader: target.url != titleUrl,
-                        ),
+                  onPressed: target == null ? null : () => onOpen(target.url),
                   icon: const Icon(Icons.play_arrow_rounded),
                   label: Text(
                     target?.label ?? 'Nothing to continue',
@@ -264,7 +259,7 @@ class _TitleSheet extends ConsumerWidget {
               chapter: chapter,
               state: states[chapter.url] ?? ChapterState.unread,
               progress: progress[chapter.url],
-              onTap: () => onOpen(chapter.url, openReader: true),
+              onTap: () => onOpen(chapter.url),
             ),
         ],
         const SizedBox(height: Spacing.md),

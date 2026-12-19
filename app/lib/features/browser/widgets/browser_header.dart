@@ -4,27 +4,18 @@ import '../../../core/url/address_input.dart';
 import '../../../ui/theme/tokens.dart';
 import '../state/browser_tab.dart';
 
-/// Whether the reader toggle in the address pill has something to open.
-enum ReaderToggle {
-  /// The engine found nothing to read on this page (yet).
-  unavailable,
-
-  /// Chapter pages or text were found; tapping opens reader mode.
-  available,
-}
-
 /// Top browsing header on web pages: back, forward, the address pill with
-/// the reader toggle, reload, page menu and home, with a thin progress line
+/// the "Add to library" button (D35), reload, page menu and home, with a thin progress line
 /// underneath (UI_UX.md, Browser). Always reachable when a popup or a
 /// redirect takes over the page.
 class BrowserHeader extends StatelessWidget {
   const BrowserHeader({
     required this.tab,
-    required this.reader,
+    required this.inLibrary,
     required this.onBack,
     required this.onForward,
     required this.onAddressTap,
-    required this.onReaderTap,
+    required this.onLibraryTap,
     required this.onReload,
     required this.onMenuTap,
     required this.onHome,
@@ -32,11 +23,15 @@ class BrowserHeader extends StatelessWidget {
   });
 
   final BrowserTab tab;
-  final ReaderToggle reader;
+
+  /// Whether this page is a comic saved in the library.
+  final bool inLibrary;
   final VoidCallback onBack;
   final VoidCallback onForward;
   final VoidCallback onAddressTap;
-  final VoidCallback onReaderTap;
+
+  /// Saves this page as a comic, or opens the saved one.
+  final VoidCallback onLibraryTap;
 
   /// Reloads, or stops while loading.
   final VoidCallback onReload;
@@ -82,9 +77,9 @@ class BrowserHeader extends StatelessWidget {
                 Expanded(
                   child: _AddressPill(
                     tab: tab,
-                    reader: reader,
+                    inLibrary: inLibrary,
                     onTap: onAddressTap,
-                    onReaderTap: onReaderTap,
+                    onLibraryTap: onLibraryTap,
                   ),
                 ),
                 const SizedBox(width: Spacing.xxs),
@@ -146,15 +141,15 @@ class _HeaderButton extends StatelessWidget {
 class _AddressPill extends StatelessWidget {
   const _AddressPill({
     required this.tab,
-    required this.reader,
+    required this.inLibrary,
     required this.onTap,
-    required this.onReaderTap,
+    required this.onLibraryTap,
   });
 
   final BrowserTab tab;
-  final ReaderToggle reader;
+  final bool inLibrary;
   final VoidCallback onTap;
-  final VoidCallback onReaderTap;
+  final VoidCallback onLibraryTap;
 
   @override
   Widget build(BuildContext context) {
@@ -167,7 +162,6 @@ class _AddressPill extends StatelessWidget {
         : isSecure
         ? Icons.lock_outline_rounded
         : Icons.public_rounded;
-    final available = reader == ReaderToggle.available;
 
     return Material(
       color: colors.surfaceContainerHigh,
@@ -212,39 +206,39 @@ class _AddressPill extends StatelessWidget {
               ),
             ),
             // A 48 × 48 tap target (accessibility) around a small tinted
-            // pill that shows whether the engine found something.
-            IconButton(
-              tooltip: available
-                  ? 'Reader mode'
-                  : 'Reader mode (nothing found yet)',
-              onPressed: onReaderTap,
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints.tightFor(
-                width: Sizes.minTouchTarget,
-                height: Sizes.minTouchTarget,
-              ),
-              icon: AnimatedContainer(
-                duration: Motion.of(context, Motion.medium),
-                curve: Motion.standard,
-                width: 38,
-                height: 34,
-                decoration: ShapeDecoration(
-                  shape: const StadiumBorder(),
-                  color: available
-                      ? colors.primaryContainer
-                      : Colors.transparent,
+            // pill that shows whether this page is in the library. Private
+            // tabs save nothing, so they have no button.
+            if (!tab.isPrivate)
+              IconButton(
+                tooltip: inLibrary ? 'In your library' : 'Add to library',
+                onPressed: onLibraryTap,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: Sizes.minTouchTarget,
+                  height: Sizes.minTouchTarget,
                 ),
-                child: Icon(
-                  available
-                      ? Icons.chrome_reader_mode_rounded
-                      : Icons.chrome_reader_mode_outlined,
-                  size: 20,
-                  color: available
-                      ? colors.onPrimaryContainer
-                      : colors.onSurfaceVariant.withValues(alpha: 0.7),
+                icon: AnimatedContainer(
+                  duration: Motion.of(context, Motion.medium),
+                  curve: Motion.standard,
+                  width: 38,
+                  height: 34,
+                  decoration: ShapeDecoration(
+                    shape: const StadiumBorder(),
+                    color: inLibrary
+                        ? colors.primaryContainer
+                        : Colors.transparent,
+                  ),
+                  child: Icon(
+                    inLibrary
+                        ? Icons.library_add_check_rounded
+                        : Icons.library_add_outlined,
+                    size: 20,
+                    color: inLibrary
+                        ? colors.onPrimaryContainer
+                        : colors.onSurfaceVariant,
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       ),

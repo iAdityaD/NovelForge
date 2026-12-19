@@ -4,6 +4,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../core/library/library_draft.dart';
 import '../../core/library/library_status.dart';
+import '../../core/library/visit_match.dart';
 import '../db/app_database.dart';
 import '../db/database_provider.dart';
 
@@ -308,6 +309,154 @@ class LibraryRepository {
             ? Value(reading.titleUrl)
             : const Value.absent(),
         // Starting a planned title moves it to Reading.
+        status: status == LibraryStatus.plan
+            ? Value(LibraryStatus.reading.wireName)
+            : const Value.absent(),
+        updatedAt: Value(now),
+      ),
+    );
+  }
+
+  /// The library comic [url] belongs to, live: its title page, one of its
+  /// stored chapters, or a page under its address (see [isUnderTitle]).
+  Stream<LibraryTitle?> watchOwner(String url) {
+    final uri = Uri.tryParse(url);
+    if (uri == null || uri.host.isEmpty) return Stream.value(null);
+    final bare = uri.host.startsWith('www.') ? uri.host.substring(4) : uri.host;
+    final target = comparableUrl(url);
+    return (_db.select(_db.libraryTitles)
+          ..where((row) => row.host.equals(bare) | row.host.equals(uri.host)))
+        .watch()
+        .asyncMap((titles) async {
+          for (final title in titles) {
+            final titleUrl = title.titleUrl;
+            if (titleUrl != null &&
+                (comparableUrl(titleUrl) == target ||
+                    isUnderTitle(url, titleUrl))) {
+              return title;
+            }
+          }
+          for (final title in titles) {
+            final chapters = await (_db.select(
+              _db.libraryChapters,
+            )..where((row) => row.titleId.equals(title.id))).get();
+            if (chapters.any((row) => comparableUrl(row.url) == target)) {
+              return title;
+            }
+          }
+          return null;
+        });
+  }
+
+  /// Called when a page finishes loading in a normal tab. When [url] is a
+  /// chapter of a comic in the library (one of its stored chapters, or a
+  /// page under the comic's own address), marks it read and makes it the
+  /// title's last chapter. Returns the title, or null for every other page:
+  /// nothing about pages outside the library is stored (D35).
+  Future<LibraryTitle?> recordVisit({
+    required String url,
+    String pageTitle = '',
+  }) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null || uri.host.isEmpty) return null;
+    if (uri.scheme != 'https' && uri.scheme != 'http') return null;
+    final bare = uri.host.startsWith('www.') ? uri.host.substring(4) : uri.host;
+    final target = comparableUrl(url);
+    final titles = await (_db.select(
+      _db.libraryTitles,
+    )..where((row) => row.host.equals(bare) | row.host.equals(uri.host))).get();
+    for (final title in titles) {
+      final titleUrl = title.titleUrl;
+      if (titleUrl != null && comparableUrl(titleUrl) == target) continue;
+      final chapters =
+          await (_db.select(_db.libraryChapters)
+                ..where((row) => row.titleId.equals(title.id))
+                ..orderBy([(row) => OrderingTerm.asc(row.position)]))
+              .get();
+      var chapter = chapters
+          .where((row) => comparableUrl(row.url) == target)
+          .firstOrNull;
+      if (chapter == null) {
+        if (titleUrl == null || !isUnderTitle(url, titleUrl)) continue;
+        chapter = await _addVisitedChapter(title.id, chapters, url, pageTitle);
+      }
+      await _markRead(title, chapter);
+      return title;
+    }
+    return null;
+  }
+
+  /// Adds a chapter page the stored list did not have, in number order.
+  /// It is not an update (found_at stays empty): the user found it.
+  Future<LibraryChapter> _addVisitedChapter(
+    int titleId,
+    List<LibraryChapter> stored,
+    String url,
+    String pageTitle,
+  ) => _db.transaction(() async {
+    final added = (
+      url: url,
+      label: chapterLabelFor(url, pageTitle),
+      number: chapterNumberIn(pageTitle) ?? chapterNumberIn(url),
+    );
+    final merged = mergeChapterInputs([
+      [
+        for (final row in stored)
+          (url: row.url, label: row.label, number: row.number),
+      ],
+      [added],
+    ]);
+    final foundAt = {for (final row in stored) row.url: row.foundAt};
+    await (_db.delete(
+      _db.libraryChapters,
+    )..where((row) => row.titleId.equals(titleId))).go();
+    await _db.batch(
+      (batch) => batch.insertAll(_db.libraryChapters, [
+        for (var i = 0; i < merged.length; i++)
+          LibraryChaptersCompanion.insert(
+            titleId: titleId,
+            url: merged[i].url,
+            label: merged[i].label,
+            number: Value(merged[i].number),
+            position: i,
+            foundAt: Value(foundAt[merged[i].url]),
+          ),
+      ], mode: InsertMode.insertOrReplace),
+    );
+    return (_db.select(_db.libraryChapters)
+          ..where((row) => row.titleId.equals(titleId) & row.url.equals(url)))
+        .getSingle();
+  });
+
+  /// Opening a chapter counts as reading it: one finished page, so the
+  /// title's "Continue" goes to the chapter after it.
+  Future<void> _markRead(LibraryTitle title, LibraryChapter chapter) async {
+    final now = _clock();
+    await _db
+        .into(_db.readingProgress)
+        .insertOnConflictUpdate(
+          ReadingProgressCompanion.insert(
+            chapterUrl: chapter.url,
+            host: title.host,
+            titleName: Value(title.name),
+            chapterLabel: Value(chapter.label),
+            pageIndex: 0,
+            pageCount: 1,
+            updatedAt: now,
+          ),
+        );
+    final status = LibraryStatus.fromWire(title.status);
+    await (_db.update(
+      _db.libraryTitles,
+    )..where((row) => row.id.equals(title.id))).write(
+      LibraryTitlesCompanion(
+        lastChapterUrl: Value(chapter.url),
+        lastChapterLabel: Value(chapter.label),
+        lastChapterNumber: Value(chapter.number),
+        lastReadAt: Value(now),
+        lastPageIndex: const Value(0),
+        lastPageCount: const Value(1),
+        nextChapterUrl: const Value(null),
         status: status == LibraryStatus.plan
             ? Value(LibraryStatus.reading.wireName)
             : const Value.absent(),
@@ -636,4 +785,10 @@ final libraryUpdatesProvider = StreamProvider.autoDispose<List<LibraryUpdate>>(
 final libraryChaptersProvider = StreamProvider.autoDispose
     .family<List<LibraryChapter>, int>(
       (ref, id) => ref.watch(libraryRepositoryProvider).watchChapters(id),
+    );
+
+/// The library comic a page belongs to, for the browser header (D35).
+final libraryOwnerProvider = StreamProvider.autoDispose
+    .family<LibraryTitle?, String>(
+      (ref, url) => ref.watch(libraryRepositoryProvider).watchOwner(url),
     );

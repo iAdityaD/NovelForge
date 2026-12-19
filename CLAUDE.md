@@ -9,7 +9,7 @@ Read this first, then the doc relevant to your task:
 
 ## What we are building
 
-An Android-first browser with a website engine that turns manga/manhwa chapter pages on arbitrary sites into a clean, ordered page list for a native reader. v1 = browser + engine + minimal reader + a basic library (M4.5). Downloads, sync and the full library model are **out of scope for v1** — do not build them unless asked. Sunny asked for update tracking, fetching whole chapter lists and migration (D32); a web preview of the same app ships first, the APK last.
+An Android-first browser with a website engine that turns manga/manhwa chapter pages on arbitrary sites into a clean, ordered page list for a native reader. v1 = browser + engine + a basic library (M4.5). Reader mode and browsing history were removed (D35): comics are added to the library by hand from the header, and only their chapters are tracked. Downloads, sync and the full library model are **out of scope for v1** — do not build them unless asked. Sunny asked for update tracking, fetching whole chapter lists and migration (D32); a web preview of the same app ships first, the APK last.
 
 ## Repository layout (target)
 
