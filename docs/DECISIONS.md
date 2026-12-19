@@ -196,3 +196,13 @@ Sunny reads mostly online in reader mode and does not need downloads, so this ro
 ## D34 — An APK release on every merge, no Firebase (2026-12-17)
 
 Sunny gave up on Firebase Hosting and asked for an APK built on every merge. The Firebase job, `firebase.json` and its setup steps are gone; the web preview stays on GitHub Pages only. CI already built a signed APK on `main` but kept it as a workflow artifact, which needs a GitHub login to download and expires after 90 days. Now a `release` job publishes each merge's APK as a GitHub Release (`build-<run number>`, marked Latest, release notes from the merged pull requests) under a fixed file name, so `releases/latest/download/NovelForge.apk` always points at the newest build and can be opened straight on a phone. Only the 10 newest build releases are kept. Runs on `main` are grouped by commit instead of by branch, so a quick second merge no longer cancels the first one's build. Signing is unchanged (D23).
+
+## D36 — Know the layout, fetch the whole list (2026-12-19)
+
+Sunny asked for a look at 14 reader and downloader projects (Mihon forks, Suwayomi, Aidoku, Suwatte, manga-downloader and others) to find what the idea lacks. The full write-up is the "NovelForge rethink" doc in the project thread. The finding: none of them guesses what a page is from its images, and none reads only the chapter links drawn on screen. They match the page against known layouts (manga-downloader reaches 606 sites with 53 selector layouts tried in order plus ~50 handlers), and they read the complete list from where the site keeps it (Madara's `ajax/chapters`, WeebCentral's `/full-chapter-list`, `?page=N`).
+
+- **Engine:** a series layout bank with a generic run-of-links fallback (ENGINE.md §6.2). It replaces image-based guessing for home pages and is not wired into the bridge yet.
+- **Full-list requests** would relax D26 ("no hidden API calls"): the request is the one the site's own list script or "show all" button makes, from the series page's own tab and origin, with no login, paywall or bot-check bypass (rule 11). This waits for Sunny's choice before the app makes such requests.
+- **Licences:** manga-downloader is AGPL and Aidoku, Suwatte, OpenManga and copymanga are GPL, so only facts (class names, list addresses) are taken, never code.
+- **Optional later:** a link to a Suwayomi server on Sunny's PC, which runs the ~1,000 keiyoushi parsers, as Aidoku does with its built-in Suwayomi source.
+
