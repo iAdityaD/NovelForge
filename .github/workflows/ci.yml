@@ -5,8 +5,10 @@ on:
     branches: [main]
   pull_request:
 
+# A new push to a pull request cancels its older run. Every merge to main
+# runs on its own (grouped by commit), so each one gets its own APK release.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: true
 
 permissions:
@@ -91,3 +93,36 @@ jobs:
           name: novelforge-apk
           path: app/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
+
+  release:
+    name: Publish APK (GitHub Release)
+    # Every merge to main gets its own release with the signed APK attached
+    # (DECISIONS.md D34). Pull requests only build the APK as an artifact.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: app
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: build-${{ github.run_number }}
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: novelforge-apk
+      # A fixed file name keeps one stable link to the newest APK:
+      # https://github.com/<owner>/<repo>/releases/latest/download/NovelForge.apk
+      - run: mv app-release.apk NovelForge.apk
+      - name: Create release
+        run: |
+          gh release create "$TAG" NovelForge.apk \
+            --target "$GITHUB_SHA" \
+            --title "NovelForge build ${{ github.run_number }}" \
+            --generate-notes \
+            --latest
+      - name: Keep the 10 newest builds
+        run: |
+          gh release list --limit 100 --json tagName --jq '.[].tagName' \
+            | grep '^build-' | sort -t- -k2 -n -r | tail -n +11 \
+            | while read -r old; do gh release delete "$old" --yes --cleanup-tag; done
