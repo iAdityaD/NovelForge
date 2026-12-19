@@ -6,26 +6,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/url/address_input.dart';
-import '../../../data/db/app_database.dart';
 import '../../../data/repositories/bookmark_repository.dart';
-import '../../../data/repositories/history_repository.dart';
 import '../../../data/repositories/library_repository.dart';
 import '../../../data/repositories/site_icon_repository.dart';
 import '../../../ui/components/empty_state.dart';
 import '../../../ui/components/site_icon.dart';
 import '../../../ui/theme/tokens.dart';
-import '../state/visited_sites.dart';
 
 /// Where a suggestion comes from.
-enum SuggestionSource { history, bookmark, site, library }
+enum SuggestionSource { bookmark, library }
 
-/// Filter tabs of the search screen.
+/// Filter tabs of the search screen. No browsing history is kept (D35), so
+/// suggestions come only from what the user saved.
 enum SearchFilter {
   all('All'),
-  history('History'),
   bookmarks('Bookmarks'),
-  library('Library'),
-  sites('Sites');
+  library('Library');
 
   const SearchFilter(this.label);
 
@@ -49,88 +45,52 @@ class AddressSuggestion {
 
 /// Suggestions for [query] under [filter], without duplicate URLs.
 ///
-/// "All" lists bookmarks first, then history; with an empty query it shows
-/// recent history only. "Sites" comes from [sites] (one row per host).
+/// "All" lists bookmarks first, then library titles; with an empty query
+/// it shows nothing.
 Future<List<AddressSuggestion>> loadAddressSuggestions(
   BookmarkRepository bookmarks,
-  HistoryRepository history,
   String query, {
   SearchFilter filter = SearchFilter.all,
-  List<VisitedSite> sites = const [],
   LibraryRepository? library,
 }) async {
   final trimmed = query.trim().toLowerCase();
+  Future<List<AddressSuggestion>> fromBookmarks() async => [
+    for (final bookmark in await bookmarks.search(trimmed, limit: 40))
+      AddressSuggestion(
+        url: bookmark.url,
+        title: bookmark.title,
+        source: SuggestionSource.bookmark,
+      ),
+  ];
+  Future<List<AddressSuggestion>> fromLibrary() async => library == null
+      ? const []
+      : [
+          for (final title in await library.search(trimmed))
+            AddressSuggestion(
+              url:
+                  title.lastChapterUrl ??
+                  title.titleUrl ??
+                  'https://${title.host}/',
+              title: title.name,
+              source: SuggestionSource.library,
+            ),
+        ];
   switch (filter) {
     case SearchFilter.all:
-      final bookmarkMatches = trimmed.isEmpty
-          ? Future.value(const <Bookmark>[])
-          : bookmarks.search(trimmed);
-      final historyMatches = history.search(trimmed);
+      if (trimmed.isEmpty) return const [];
       final seen = <String>{};
       return [
-        for (final bookmark in await bookmarkMatches)
-          if (seen.add(bookmark.url))
-            AddressSuggestion(
-              url: bookmark.url,
-              title: bookmark.title,
-              source: SuggestionSource.bookmark,
-            ),
-        for (final entry in await historyMatches)
-          if (seen.add(entry.url))
-            AddressSuggestion(
-              url: entry.url,
-              title: entry.title,
-              source: SuggestionSource.history,
-            ),
-      ];
-    case SearchFilter.history:
-      return [
-        for (final entry in await history.search(trimmed, limit: 40))
-          AddressSuggestion(
-            url: entry.url,
-            title: entry.title,
-            source: SuggestionSource.history,
-          ),
+        for (final suggestion in [
+          ...await fromBookmarks(),
+          ...await fromLibrary(),
+        ])
+          if (seen.add(suggestion.url)) suggestion,
       ];
     case SearchFilter.bookmarks:
-      return [
-        for (final bookmark in await bookmarks.search(trimmed, limit: 40))
-          AddressSuggestion(
-            url: bookmark.url,
-            title: bookmark.title,
-            source: SuggestionSource.bookmark,
-          ),
-      ];
+      return fromBookmarks();
     case SearchFilter.library:
-      if (library == null) return const [];
-      return [
-        for (final title in await library.search(trimmed))
-          AddressSuggestion(
-            url:
-                title.lastChapterUrl ??
-                title.titleUrl ??
-                'https://${title.host}/',
-            title: title.name,
-            source: SuggestionSource.library,
-          ),
-      ];
-    case SearchFilter.sites:
-      return siteSuggestions(sites, trimmed);
+      return fromLibrary();
   }
-}
-
-/// Sites from history whose host contains [query].
-List<AddressSuggestion> siteSuggestions(List<VisitedSite> sites, String query) {
-  final trimmed = query.trim().toLowerCase();
-  return [
-    for (final site in sites)
-      if (trimmed.isEmpty || site.host.contains(trimmed))
-        AddressSuggestion(
-          url: site.url,
-          title: siteNameFromHost(site.host),
-          source: SuggestionSource.site,
-        ),
-  ];
 }
 
 /// Full-screen search with filter tabs, opened by tapping the address pill.
@@ -203,20 +163,12 @@ class _AddressScreenState extends ConsumerState<AddressScreen>
   Future<void> _refresh() async {
     final generation = ++_queryGeneration;
     final bookmarks = ref.read(bookmarkRepositoryProvider);
-    final history = ref.read(historyRepositoryProvider);
-    // Sites come from a live provider watched in build.
-    const filters = [
-      SearchFilter.all,
-      SearchFilter.history,
-      SearchFilter.bookmarks,
-      SearchFilter.library,
-    ];
+    const filters = SearchFilter.values;
     final library = ref.read(libraryRepositoryProvider);
     final lists = await Future.wait([
       for (final filter in filters)
         loadAddressSuggestions(
           bookmarks,
-          history,
           _query,
           filter: filter,
           library: library,
@@ -251,7 +203,6 @@ class _AddressScreenState extends ConsumerState<AddressScreen>
     final query = _query.trim();
     final clipboardUrl = _clipboardUrl;
     final icons = ref.watch(siteIconsProvider).value ?? const {};
-    final sites = ref.watch(visitedSitesProvider).value ?? const [];
 
     return Scaffold(
       appBar: AppBar(
@@ -304,9 +255,7 @@ class _AddressScreenState extends ConsumerState<AddressScreen>
             _buildList(
               context,
               filter,
-              filter == SearchFilter.sites
-                  ? siteSuggestions(sites, query)
-                  : _suggestions[filter] ?? const [],
+              _suggestions[filter] ?? const [],
               query,
               clipboardUrl,
               icons,
@@ -384,13 +333,12 @@ class _AddressScreenState extends ConsumerState<AddressScreen>
             padding: const EdgeInsets.only(top: Spacing.xxxl),
             child: EmptyState(
               icon: switch (filter) {
-                SearchFilter.bookmarks => Icons.bookmark_outline_rounded,
-                SearchFilter.sites => Icons.public_rounded,
-                _ => Icons.history_rounded,
+                SearchFilter.library => Icons.collections_bookmark_outlined,
+                _ => Icons.bookmark_outline_rounded,
               },
               title: query.isEmpty ? 'Nothing here yet' : 'No matches',
               message: query.isEmpty
-                  ? 'Pages you visit and save show up here.'
+                  ? 'Pages and comics you save show up here.'
                   : 'Try another word, or switch to All to search the web.',
             ),
           ),

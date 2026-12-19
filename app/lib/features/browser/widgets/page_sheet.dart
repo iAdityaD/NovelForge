@@ -7,7 +7,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/url/address_input.dart';
 import '../../../data/repositories/bookmark_repository.dart';
 import '../../../data/repositories/browser_settings_repository.dart';
-import '../../../data/repositories/library_repository.dart';
 import '../../../data/repositories/shortcut_repository.dart';
 import '../../../data/repositories/site_rule_repository.dart';
 import '../../../engine_host/adblock/blocked_log.dart';
@@ -24,22 +23,17 @@ enum PageAction {
   reload,
   stop,
   share,
-  readerMode,
   openExternal,
   tabs,
   newTab,
   newPrivateTab,
   menu,
-  engineDetails,
   fixPage,
   savePageForTesting,
-  addToLibrary,
   addShortcut,
-  openInLibrary,
   recentReadLimit,
   blockedList,
   adBlockSettings,
-  clearHistory,
   clearRecentlyRead,
   clearSiteData,
 }
@@ -51,9 +45,7 @@ Future<PageAction?> showPageSheet(
   BuildContext context,
   BrowserTab tab, {
   required int tabCount,
-  required String? readerSummary,
   required ValueChanged<bool> onDesktopModeChanged,
-  String? libraryName,
 }) {
   return showModalBottomSheet<PageAction>(
     context: context,
@@ -67,8 +59,6 @@ Future<PageAction?> showPageSheet(
       builder: (context, scrollController) => _PageSheet(
         tab: tab,
         tabCount: tabCount,
-        readerSummary: readerSummary,
-        libraryName: libraryName,
         scrollController: scrollController,
         onDesktopModeChanged: onDesktopModeChanged,
       ),
@@ -80,8 +70,6 @@ class _PageSheet extends ConsumerWidget {
   const _PageSheet({
     required this.tab,
     required this.tabCount,
-    required this.readerSummary,
-    required this.libraryName,
     required this.scrollController,
     required this.onDesktopModeChanged,
   });
@@ -89,11 +77,6 @@ class _PageSheet extends ConsumerWidget {
   final BrowserTab tab;
   final int tabCount;
 
-  /// "24 pages found", or null when the engine found nothing to read.
-  final String? readerSummary;
-
-  /// Series of this page, when the engine knows it.
-  final String? libraryName;
   final ScrollController scrollController;
   final ValueChanged<bool> onDesktopModeChanged;
 
@@ -102,9 +85,6 @@ class _PageSheet extends ConsumerWidget {
     final host = displayHost(tab.url);
     final bookmarked = ref.watch(isBookmarkedProvider(tab.url)).value ?? false;
     final settings = ref.read(browserSettingsRepositoryProvider);
-    final globalAutoReader = ref.watch(autoReaderProvider).value ?? true;
-    final siteAutoReader = ref.watch(effectiveAutoReaderProvider(host));
-    final siteOverride = ref.watch(siteAutoReaderProvider(host)).value;
     final globalAdBlock = ref.watch(adBlockProvider).value ?? true;
     final siteAdBlock = ref.watch(siteAdBlockProvider(host)).value ?? true;
     final blocked = ref.watch(
@@ -167,20 +147,6 @@ class _PageSheet extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: Spacing.sm),
-        ListTile(
-          leading: const TintedIcon(Icons.chrome_reader_mode_outlined),
-          title: const Text('Open reader'),
-          subtitle: Text(readerSummary ?? 'No chapter found on this page yet'),
-          enabled: readerSummary != null,
-          onTap: () => pop(PageAction.readerMode),
-          trailing: readerSummary == null
-              ? null
-              : IconButton(
-                  tooltip: 'What the engine found',
-                  onPressed: () => pop(PageAction.engineDetails),
-                  icon: const Icon(Icons.info_outline_rounded),
-                ),
-        ),
         Builder(
           builder: (context) {
             final rule = ref
@@ -216,33 +182,6 @@ class _PageSheet extends ConsumerWidget {
               'Share this page as a file so the engine can be tested on it',
             ),
             onTap: () => pop(PageAction.savePageForTesting),
-          ),
-        if (libraryName != null && libraryName!.isNotEmpty)
-          Builder(
-            builder: (context) {
-              final inLibrary =
-                  ref
-                      .watch(
-                        libraryEntryProvider((host: host, name: libraryName!)),
-                      )
-                      .value !=
-                  null;
-              return ListTile(
-                leading: TintedIcon(
-                  inLibrary
-                      ? Icons.library_add_check_rounded
-                      : Icons.library_add_outlined,
-                  tint: IconTint.tertiary,
-                ),
-                title: Text(inLibrary ? 'In your library' : 'Add to library'),
-                subtitle: Text(libraryName!),
-                onTap: () => pop(
-                  inLibrary
-                      ? PageAction.openInLibrary
-                      : PageAction.addToLibrary,
-                ),
-              );
-            },
           ),
         if (tab.url.startsWith('http'))
           Builder(
@@ -295,27 +234,6 @@ class _PageSheet extends ConsumerWidget {
         SectionHeader('On $host'),
         SwitchListTile(
           secondary: const TintedIcon(
-            Icons.auto_awesome_outlined,
-            tint: IconTint.tertiary,
-          ),
-          title: const Text('Auto reader mode'),
-          subtitle: Text(
-            siteOverride == null
-                ? 'Follows the browser setting'
-                : 'Set for this site',
-          ),
-          value: siteAutoReader,
-          // Matching the browser setting clears the override, so a later
-          // change of the browser setting applies here too.
-          onChanged: (value) => unawaited(
-            settings.setSiteAutoReader(
-              host,
-              enabled: value == globalAutoReader ? null : value,
-            ),
-          ),
-        ),
-        SwitchListTile(
-          secondary: const TintedIcon(
             Icons.shield_outlined,
             tint: IconTint.secondary,
           ),
@@ -356,14 +274,6 @@ class _PageSheet extends ConsumerWidget {
           onTap: () => pop(PageAction.blockedList),
         ),
         const SectionHeader('Browser'),
-        SwitchListTile(
-          secondary: const TintedIcon(Icons.auto_awesome_rounded),
-          title: const Text('Auto reader mode'),
-          subtitle: const Text('Open the reader when a chapter is found'),
-          value: globalAutoReader,
-          onChanged: (value) =>
-              unawaited(settings.setAutoReader(enabled: value)),
-        ),
         ListTile(
           leading: const TintedIcon(
             Icons.history_edu_rounded,
@@ -404,18 +314,10 @@ class _PageSheet extends ConsumerWidget {
         ListTile(
           leading: const TintedIcon(Icons.menu_rounded, tint: IconTint.neutral),
           title: const Text('Menu'),
-          subtitle: const Text('History, bookmarks, theme and tools'),
+          subtitle: const Text('Bookmarks, theme and tools'),
           onTap: () => pop(PageAction.menu),
         ),
         const SectionHeader('Clear'),
-        ListTile(
-          leading: const TintedIcon(
-            Icons.history_rounded,
-            tint: IconTint.neutral,
-          ),
-          title: const Text('Clear browsing history'),
-          onTap: () => pop(PageAction.clearHistory),
-        ),
         ListTile(
           leading: const TintedIcon(
             Icons.auto_stories_outlined,

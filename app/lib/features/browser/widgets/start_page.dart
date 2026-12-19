@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/format/relative_time.dart';
-import '../../../core/navigation/routes.dart';
 import '../../../data/db/app_database.dart';
 import '../../../data/repositories/reading_progress_repository.dart';
 import '../../../data/repositories/shortcut_repository.dart';
@@ -40,7 +39,7 @@ class StartPage extends ConsumerWidget {
   final VoidCallback onEditShortcuts;
   final ValueChanged<String>? onSiteTap;
 
-  /// A "Recently read" chapter: open it and continue in the reader.
+  /// A "Recently read" chapter: open it in the tab.
   final ValueChanged<String>? onReadingTap;
 
   @override
@@ -267,20 +266,13 @@ class _HomeContent extends ConsumerWidget {
               ),
             ),
           ),
-        SectionHeader(
-          'Recently read',
-          trailing: IconButton(
-            tooltip: 'History',
-            onPressed: () => context.go(AppRoutes.history),
-            icon: const Icon(Icons.history_rounded),
-          ),
-        ),
+        const SectionHeader('Recently read'),
         if (reading.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: Spacing.xl),
             child: Text(
-              'Series you read show up here with the chapter you are on. '
-              'Other pages are in History.',
+              'Comics in your library show up here with the last chapter '
+              'you opened.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: colors.onSurfaceVariant,
               ),

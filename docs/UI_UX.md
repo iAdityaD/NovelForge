@@ -16,7 +16,9 @@
 
 ## Navigation map
 
-Five destinations (DECISIONS.md D32): **Library · Updates · Browse · History · More**. Phones show a bottom navigation bar; from 600 dp a side rail (labels beside the icons from 1200 dp). Each destination keeps its own back stack; tapping the open destination again goes back to its first screen. While a web page fills Browse on a phone, the bar steps aside and the page's top header (D16) takes over; its home button brings the bar back. Settings, the reader, bookmarks and the developer screen open above the shell.
+> **D35 (2026-12-19):** reader mode and History are removed. Four destinations: **Library · Updates · Browse · More**; the address pill's reader toggle is now *Add to library*; the search screen has All · Bookmarks · Library. Sections below that describe the reader, History or auto reader mode are kept for reference only.
+
+Four destinations (DECISIONS.md D32, D35): **Library · Updates · Browse · More**. Phones show a bottom navigation bar; from 600 dp a side rail (labels beside the icons from 1200 dp). Each destination keeps its own back stack; tapping the open destination again goes back to its first screen. While a web page fills Browse on a phone, the bar steps aside and the page's top header (D16) takes over; its home button brings the bar back. Settings, the reader, bookmarks and the developer screen open above the shell.
 
 ```
 Library

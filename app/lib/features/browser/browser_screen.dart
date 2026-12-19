@@ -9,18 +9,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../core/library/library_status.dart';
+import '../../core/library/visit_match.dart';
 import '../../core/navigation/library_hooks.dart';
 import '../../core/navigation/open_url_request.dart';
-import '../../core/navigation/reader_request.dart';
 import '../../core/navigation/routes.dart';
 import '../../core/navigation/site_rule_hooks.dart';
 import '../../core/url/address_input.dart';
 import '../../core/url/search_engine.dart';
-import '../../data/db/app_database.dart';
 import '../../data/repositories/ad_block_repository.dart';
 import '../../data/repositories/browser_settings_repository.dart';
-import '../../data/repositories/history_repository.dart';
 import '../../data/repositories/library_repository.dart';
 import '../../data/repositories/reading_progress_repository.dart';
 import '../../data/repositories/shortcut_repository.dart';
@@ -40,20 +37,16 @@ import 'screens/address_screen.dart';
 import 'screens/tab_switcher_screen.dart';
 import 'state/browser_tab.dart';
 import 'state/desktop_mode.dart';
-import 'state/series_action.dart';
 import 'state/site_data.dart';
 import 'state/tabs_controller.dart';
-import 'state/visited_sites.dart';
 import 'state/web_view_registry.dart';
 import 'state/web_views_enabled.dart';
 import 'widgets/blocked_prompt.dart';
 import 'widgets/blocked_sheet.dart';
 import 'widgets/browser_header.dart';
-import 'widgets/chapter_sheet.dart';
 import 'widgets/home_menu_sheet.dart';
 import 'widgets/link_sheet.dart';
 import 'widgets/page_sheet.dart';
-import 'widgets/reader_chip.dart';
 import 'widgets/shortcuts_editor.dart';
 import 'widgets/start_page.dart';
 import 'widgets/tab_web_view.dart';
@@ -76,19 +69,9 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
 
   bool _barVisible = true;
 
-  /// Page whose Reader chip the user swiped away.
-  String? _dismissedOfferUrl;
-
-  /// While the reader is on screen, auto reader mode stays quiet (the
-  /// reader loads next chapters in this tab itself).
-  bool _readerOpen = false;
-
-  /// Page the reader was opened for on its own, so it opens once per page.
-  String? _autoOpenedUrl;
-
-  /// A "Recently read" chapter loading in the tab; the reader opens as soon
-  /// as the engine finds its pages.
-  String? _readerWhenReadyUrl;
+  /// The last page of each tab checked against the library, so a page is
+  /// marked read once per visit.
+  final Map<String, String> _trackedUrls = {};
 
   /// Tab and page the "Fix this page" picker is running on.
   ({String tabId, String url})? _picker;
@@ -118,12 +101,10 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     } else {
       _load(active, request.url);
     }
-    if (request.openReader) _readerWhenReadyUrl = request.url;
   }
 
   void _load(BrowserTab tab, String url) {
     if (url.isEmpty) return;
-    _readerWhenReadyUrl = null;
     final controller = _registry.controllerFor(tab.id);
     _tabs.navigate(tab.id, url);
     // A tab sent home keeps its WebView, so load into it directly.
@@ -156,19 +137,10 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
       );
 
   Future<void> _openPageSheet(BrowserTab tab, {required int tabCount}) async {
-    final manual = manualReaderOfferFor(
-      ref.read(engineResultsProvider)[tab.id],
-    );
-    final engineState = ref.read(engineResultsProvider)[tab.id];
-    final libraryName =
-        _titlePageInfo(engineState)?.name ??
-        engineState?.analysis?.extraction?.titleName;
     final action = await showPageSheet(
       context,
       tab,
       tabCount: tabCount,
-      readerSummary: manual == null ? null : _readerSummary(manual),
-      libraryName: tab.isPrivate ? null : libraryName,
       onDesktopModeChanged: (enabled) =>
           _tabs.setDesktopMode(tab.id, enabled: enabled),
     );
@@ -184,8 +156,6 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
         await SharePlus.instance.share(
           ShareParams(uri: Uri.tryParse(tab.url), subject: tab.title),
         );
-      case PageAction.readerMode:
-        _openReader(tab);
       case PageAction.openExternal:
         await _openExternally(tab.url);
       case PageAction.tabs:
@@ -196,14 +166,8 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
         _tabs.openTab(isPrivate: true);
       case PageAction.menu:
         await _openHomeMenu();
-      case PageAction.addToLibrary:
-        await _addToLibrary(tab);
       case PageAction.addShortcut:
         await _addShortcut(tab.url);
-      case PageAction.openInLibrary:
-        await _showLibraryTitle(tab);
-      case PageAction.engineDetails:
-        _showEngineDetails(tab);
       case PageAction.fixPage:
         _startPicker(tab);
       case PageAction.savePageForTesting:
@@ -222,56 +186,12 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
         await context.push(AppRoutes.adBlocker);
       case PageAction.clearRecentlyRead:
         await _clearRecentlyRead();
-      case PageAction.clearHistory:
-        await _clearHistory();
       case PageAction.clearSiteData:
         await _clearSiteData();
       case null:
         break;
     }
   }
-
-  static String _readerSummary(ReaderOffer offer) => offer.pageCount > 0
-      ? '${offer.pageCount} ${offer.pageCount == 1 ? 'page' : 'pages'} found'
-      : 'Chapter text found';
-
-  /// The reader toggle: opens what the engine found on this page, even when
-  /// it was not sure enough to offer it on its own.
-  void _openReader(BrowserTab tab) {
-    final offer = manualReaderOfferFor(ref.read(engineResultsProvider)[tab.id]);
-    if (offer == null) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            persist: false,
-            behavior: SnackBarBehavior.floating,
-            content: const Text('No chapter found on this page yet'),
-            action: ref.read(siteRuleHooksProvider) == null
-                ? null
-                : SnackBarAction(
-                    label: 'Fix this page',
-                    onPressed: () => _startPicker(tab),
-                  ),
-          ),
-        );
-      return;
-    }
-    if (_readerCanShow(offer)) {
-      unawaited(_pushReader(tab));
-    } else {
-      unawaited(showChapterSheet(context, offer));
-    }
-  }
-
-  /// Image chapters open in the reader, text chapters in reader mode
-  /// (D33) once the engine sent their text.
-  static bool _readerCanShow(ReaderOffer offer) => switch (offer.kind) {
-    PageKind.chapterImages => offer.pageCount > 0,
-    PageKind.chapterText => offer.analysis.text?.html != null,
-    _ => false,
-  };
 
   /// "Fix this page" / "Report an issue" (UI_UX.md, Element picker).
   void _startPicker(BrowserTab tab) {
@@ -281,69 +201,6 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
       _picker = (tabId: tab.id, url: tab.url);
       _barVisible = true;
     });
-  }
-
-  void _showEngineDetails(BrowserTab tab) {
-    final offer = manualReaderOfferFor(ref.read(engineResultsProvider)[tab.id]);
-    if (offer == null) return;
-    unawaited(
-      showChapterSheet(
-        context,
-        offer,
-        onOpenReader: _readerCanShow(offer) ? () => _pushReader(tab) : null,
-        onFixPage: ref.read(siteRuleHooksProvider) == null
-            ? null
-            : () => _startPicker(tab),
-      ),
-    );
-  }
-
-  Future<void> _pushReader(BrowserTab tab) async {
-    if (_readerOpen || !mounted) return;
-    _readerOpen = true;
-    final isText =
-        ref.read(engineResultsProvider)[tab.id]?.analysis?.kind ==
-        PageKind.chapterText;
-    await context.push<void>(
-      isText ? AppRoutes.textReader : AppRoutes.reader,
-      extra: ReaderRequest(
-        tabId: tab.id,
-        isPrivate: tab.isPrivate,
-        userAgent: tab.desktopMode ? desktopUserAgent : null,
-      ),
-    );
-    _readerOpen = false;
-    if (!mounted) return;
-    // The reader may have moved the tab to another chapter; don't reopen it
-    // on its own for the page the user just closed it on.
-    _autoOpenedUrl = ref.read(engineResultsProvider)[tab.id]?.analysis?.url;
-    setState(() => _barVisible = true);
-  }
-
-  /// Opens the reader on its own when auto reader mode is on and the engine
-  /// is sure, once per page; or for a "Recently read" chapter once its pages
-  /// arrive.
-  void _maybeOpenReaderFor(
-    BrowserTab tab,
-    TabEngineState? engineState, {
-    required bool autoReader,
-  }) {
-    if (_readerOpen) return;
-    final manual = manualReaderOfferFor(engineState);
-    if (manual == null || !_readerCanShow(manual)) return;
-    final url = manual.analysis.url;
-    final waitingFor = _readerWhenReadyUrl;
-    final fromRecent = waitingFor != null && url == waitingFor;
-    final confident = readerOfferFor(engineState)?.isConfident ?? false;
-    final auto =
-        autoReader &&
-        confident &&
-        url != _autoOpenedUrl &&
-        url != _dismissedOfferUrl;
-    if (!fromRecent && !auto) return;
-    _readerWhenReadyUrl = null;
-    _autoOpenedUrl = url;
-    WidgetsBinding.instance.addPostFrameCallback((_) => _pushReader(tab));
   }
 
   // ---- Library ----
@@ -359,77 +216,93 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     return analysis.title;
   }
 
-  /// Opens a library link in this tab; chapters open in the reader once
-  /// their pages are found.
-  void _openLibraryUrl(String url, {bool openReader = false}) {
+  /// Opens a library link in this tab.
+  void _openLibraryUrl(String url) {
     final tab = ref.read(tabsControllerProvider).activeTab;
     if (tab == null) return;
     _load(tab, url);
-    if (openReader) _readerWhenReadyUrl = url;
   }
 
-  /// Adds the series of this page (a title page or a chapter) to Reading.
-  Future<void> _addToLibrary(BrowserTab tab) async {
-    final state = ref.read(engineResultsProvider)[tab.id];
+  /// The header's library button (D35): opens the comic this page belongs
+  /// to, or saves this page as a comic. Nothing is added on its own; the
+  /// user names the comic, and the engine's details fill in the rest only
+  /// when it is sure this is a series page.
+  Future<void> _onLibraryTap(BrowserTab tab) async {
+    if (tab.isPrivate || !tab.url.startsWith('http')) return;
     final library = ref.read(libraryRepositoryProvider);
-    final host = displayHost(tab.url);
-    final title = _titlePageInfo(state);
-    String? name;
-    final hooks = ref.read(libraryHooksProvider);
-    if (title != null && hooks != null) {
-      final pageUrl = state!.analysis!.url;
-      final saved = await hooks.addTitle(context, (
-        name: title.name,
-        host: host,
-        titleUrl: pageUrl,
-        coverUrl: title.coverUrl,
-        coverReferer: pageUrl,
-        chapters: _chapterInputs(title),
-        tags: title.tags,
-      ));
-      if (saved != null) _loadFullChapterList(tab, pageUrl, title);
+    final owner = await library.watchOwner(tab.url).first;
+    if (!mounted) return;
+    if (owner != null) {
+      final hooks = ref.read(libraryHooksProvider);
+      if (hooks != null) {
+        await hooks.showTitle(context, owner.id, _openLibraryUrl);
+      }
       return;
     }
-    if (title != null) {
-      name = title.name;
-      final id = await library.add(
-        name: title.name,
-        host: host,
-        titleUrl: state!.analysis!.url,
-        coverUrl: title.coverUrl,
-        coverReferer: state.analysis!.url,
-      );
-      await library.replaceChapters(
-        id,
-        _chapterInputs(title),
-        keepMissing: title.listPages.isNotEmpty || title.pager != null,
-      );
-      _loadFullChapterList(tab, state.analysis!.url, title);
-    } else {
-      final extraction = state?.analysis?.extraction;
-      name = extraction?.titleName;
-      if (name == null || name.isEmpty) return;
-      await library.add(
-        name: name,
-        host: host,
-        titleUrl: extraction?.chapterList?.url,
-      );
+    final state = ref.read(engineResultsProvider)[tab.id];
+    final title = state?.analysis?.url == tab.url
+        ? _titlePageInfo(state)
+        : null;
+    final name = await _askComicName(
+      title?.name ?? comicNameFromPageTitle(tab.title),
+    );
+    if (name == null || !mounted) return;
+    final host = displayHost(tab.url);
+    final draft = (
+      name: name,
+      host: host,
+      titleUrl: tab.url,
+      coverUrl: title?.coverUrl,
+      coverReferer: title?.coverUrl == null ? null : tab.url,
+      chapters: title == null
+          ? const <LibraryChapterInput>[]
+          : _chapterInputs(title),
+      tags: title?.tags ?? const <String>[],
+    );
+    final hooks = ref.read(libraryHooksProvider);
+    if (hooks != null) {
+      final saved = await hooks.addTitle(context, draft);
+      if (saved != null && title != null) {
+        _loadFullChapterList(tab, tab.url, title);
+      }
+      return;
     }
-    _showSnack('Added $name to Reading');
+    final id = await library.add(
+      name: name,
+      host: host,
+      titleUrl: tab.url,
+      coverUrl: draft.coverUrl,
+      coverReferer: draft.coverReferer,
+    );
+    await library.replaceChapters(id, draft.chapters);
+    _showSnack('Added $name to your library');
   }
 
-  Future<void> _showLibraryTitle(BrowserTab tab) async {
-    final state = ref.read(engineResultsProvider)[tab.id];
-    final name =
-        _titlePageInfo(state)?.name ?? state?.analysis?.extraction?.titleName;
-    final hooks = ref.read(libraryHooksProvider);
-    if (name == null || hooks == null) return;
-    final entry = await ref
-        .read(libraryRepositoryProvider)
-        .watchTitle(displayHost(tab.url), name)
-        .first;
-    if (entry == null || !mounted) return;
-    await hooks.showTitle(context, entry.id, _openLibraryUrl);
+  /// Asks for the comic's name, filled in with a guess.
+  Future<String?> _askComicName(String initial) async {
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) => _ComicNameDialog(initial: initial),
+    );
+    final trimmed = name?.trim() ?? '';
+    return trimmed.isEmpty ? null : trimmed;
+  }
+
+  /// Marks a page read when it is a chapter of a comic in the library,
+  /// once it has loaded. Other pages are not stored (D35).
+  void _onTabs(TabsState? previous, TabsState next) {
+    for (final tab in next.tabs) {
+      if (tab.isPrivate || tab.isStartPage || tab.isLoading) continue;
+      if (!tab.url.startsWith('http') || _trackedUrls[tab.id] == tab.url) {
+        continue;
+      }
+      _trackedUrls[tab.id] = tab.url;
+      unawaited(
+        ref
+            .read(libraryRepositoryProvider)
+            .recordVisit(url: tab.url, pageTitle: tab.title),
+      );
+    }
   }
 
   static List<LibraryChapterInput> _chapterInputs(TitleInfo title) => [
@@ -445,12 +318,6 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
   ) {
     final tabs = ref.read(tabsControllerProvider).tabs;
     for (final entry in next.entries) {
-      _recordOpenedChapter(
-        tabs,
-        entry.key,
-        previous?[entry.key]?.analysis,
-        entry.value.analysis,
-      );
       final title = _titlePageInfo(entry.value);
       if (title == null) continue;
       if (identical(_titlePageInfo(previous?[entry.key]), title)) continue;
@@ -471,45 +338,6 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
       );
       _loadFullChapterList(tab, url, title);
     }
-  }
-
-  /// A chapter of a named series opened in a normal tab counts for
-  /// "Recently read" even if the reader never opens (D22). Plain pages,
-  /// home pages and listings stay in History only.
-  void _recordOpenedChapter(
-    List<BrowserTab> tabs,
-    String tabId,
-    PageAnalysis? previous,
-    PageAnalysis? analysis,
-  ) {
-    final extraction = analysis?.extraction;
-    if (analysis == null ||
-        extraction == null ||
-        analysis.kind != PageKind.chapterImages ||
-        analysis.kindConfidence < readerConfidentThreshold) {
-      return;
-    }
-    final name = extraction.titleName?.trim() ?? '';
-    if (name.isEmpty || extraction.pages.isEmpty) return;
-    // Once per page load, not on every lazy-image update.
-    if (previous != null &&
-        previous.url == analysis.url &&
-        previous.extraction?.titleName == extraction.titleName) {
-      return;
-    }
-    final tab = tabs.where((tab) => tab.id == tabId).firstOrNull;
-    if (tab == null || tab.isPrivate) return;
-    unawaited(
-      ref
-          .read(readingProgressRepositoryProvider)
-          .recordOpened(
-            chapterUrl: extraction.parts?.urls.first ?? analysis.url,
-            host: displayHost(analysis.url),
-            pageCount: extraction.pages.length,
-            titleName: name,
-            chapterLabel: extraction.chapterLabel ?? '',
-          ),
-    );
   }
 
   /// Series whose other chapter-list pages are being read off screen.
@@ -616,23 +444,6 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
     if (!opened) _showSnack('No other browser could open this page');
   }
 
-  Future<void> _clearHistory() async {
-    final cleared = await ref.read(historyRepositoryProvider).clear();
-    if (!mounted || cleared.isEmpty) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        persist: false,
-        content: const Text('Browsing history cleared'),
-        behavior: SnackBarBehavior.floating,
-        action: SnackBarAction(
-          label: 'Undo',
-          onPressed: () =>
-              unawaited(ref.read(historyRepositoryProvider).restore(cleared)),
-        ),
-      ),
-    );
-  }
-
   Future<void> _clearSiteData() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -640,7 +451,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
         icon: const Icon(Icons.cleaning_services_outlined),
         title: const Text('Clear cache and site data?'),
         content: const Text(
-          'Sites will forget your logins and preferences. Your history, '
+          'Sites will forget your logins and preferences. Your library, '
           'bookmarks and shortcuts stay.',
         ),
         actions: [
@@ -858,32 +669,13 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
   @override
   Widget build(BuildContext context) {
     ref.listen(engineResultsProvider, _onEngineResults);
+    ref.listen(tabsControllerProvider, _onTabs);
     ref.listen(openUrlRequestsProvider, (_, request) {
       if (request != null) _consumeOpenUrlRequest();
     });
     final state = ref.watch(tabsControllerProvider);
     final tab = state.activeTab;
     final webViewsEnabled = ref.watch(webViewsEnabledProvider);
-    final engineState = tab == null || tab.isStartPage
-        ? null
-        : ref.watch(engineResultsProvider.select((all) => all[tab.id]));
-    final autoReader =
-        tab != null &&
-        !tab.isStartPage &&
-        ref.watch(effectiveAutoReaderProvider(displayHost(tab.url)));
-    // The chip appears on its own only with auto reader mode on for this
-    // site; the toggle in the header works either way.
-    final found = autoReader ? readerOfferFor(engineState) : null;
-    final offer = found?.analysis.url == _dismissedOfferUrl ? null : found;
-    if (tab != null && !tab.isStartPage) {
-      _maybeOpenReaderFor(tab, engineState, autoReader: autoReader);
-    }
-    final titlePage = tab == null || tab.isPrivate
-        ? null
-        : _titlePageInfo(engineState);
-    final readerToggle = manualReaderOfferFor(engineState) == null
-        ? ReaderToggle.unavailable
-        : ReaderToggle.available;
 
     if (tab == null) {
       return const Scaffold(body: SizedBox.shrink());
@@ -908,7 +700,7 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
         tabCount: tabCount,
         onSearchTap: () => _openAddress(tab),
         onSiteTap: (url) => _load(tab, url),
-        onReadingTap: (url) => _openLibraryUrl(url, openReader: true),
+        onReadingTap: _openLibraryUrl,
         onTabsTap: () => _openTabSwitcher(tab),
         onMenuTap: _openHomeMenu,
         onEditShortcuts: () => showShortcutsEditor(context),
@@ -967,11 +759,14 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
                     heightFactor: _barVisible ? 1 : 0,
                     child: BrowserHeader(
                       tab: tab,
-                      reader: readerToggle,
+                      inLibrary:
+                          !tab.isPrivate &&
+                          ref.watch(libraryOwnerProvider(tab.url)).value !=
+                              null,
                       onBack: () => _goBack(tab),
                       onForward: () => _goForward(tab),
                       onAddressTap: () => _openAddress(tab),
-                      onReaderTap: () => _openReader(tab),
+                      onLibraryTap: () => _onLibraryTap(tab),
                       onReload: () => _reloadOrStop(tab),
                       onMenuTap: () => _openPageSheet(tab, tabCount: tabCount),
                       onHome: () => _goHome(tab),
@@ -998,31 +793,6 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
                             ),
                           ),
                         ),
-                      )
-                    else
-                      Positioned(
-                        left: Spacing.lg,
-                        right: Spacing.lg,
-                        bottom: Spacing.lg,
-                        child: Center(
-                          child: titlePage != null
-                              ? _SeriesBar(
-                                  host: displayHost(tab.url),
-                                  title: titlePage,
-                                  onAdd: () => _addToLibrary(tab),
-                                  onOpen: () => _showLibraryTitle(tab),
-                                  onRead: (url) =>
-                                      _openLibraryUrl(url, openReader: true),
-                                )
-                              : ReaderChipSlot(
-                                  offer: offer,
-                                  onTap: (_) => _openReader(tab),
-                                  onDismissed: (offer) => setState(
-                                    () =>
-                                        _dismissedOfferUrl = offer.analysis.url,
-                                  ),
-                                ),
-                        ),
                       ),
                   ],
                 ),
@@ -1039,84 +809,50 @@ class _BrowserScreenState extends ConsumerState<BrowserScreen> {
   }
 }
 
-/// On a series page: "Add to library" (or the folder it is in, to open its
-/// sheet) next to "Read first" / "Continue" (UI_UX.md, Series bar).
-class _SeriesBar extends ConsumerWidget {
-  const _SeriesBar({
-    required this.host,
-    required this.title,
-    required this.onAdd,
-    required this.onOpen,
-    required this.onRead,
-  });
+/// Names a comic before it is added to the library. Owns its text
+/// controller, so the field outlives the dialog's closing animation.
+class _ComicNameDialog extends StatefulWidget {
+  const _ComicNameDialog({required this.initial});
 
-  final String host;
-  final TitleInfo title;
-  final VoidCallback onAdd;
-  final VoidCallback onOpen;
-  final ValueChanged<String> onRead;
+  final String initial;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final entry = ref
-        .watch(libraryEntryProvider((host: host, name: title.name)))
-        .value;
-    final progress =
-        ref.watch(hostProgressProvider(host)).value ??
-        const <String, ReadingProgressEntry>{};
-    final action = seriesAction(
-      chapters: title.chapters,
-      entry: entry,
-      progress: progress,
-    );
-    return Material(
-      elevation: 3,
-      color: colors.surfaceContainerHigh,
-      shadowColor: Colors.black54,
-      borderRadius: BorderRadius.circular(Radii.pill),
-      child: Padding(
-        padding: const EdgeInsets.all(Spacing.xs),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Flexible(
-              child: TextButton.icon(
-                onPressed: entry != null ? onOpen : onAdd,
-                icon: Icon(
-                  entry != null
-                      ? Icons.library_add_check_rounded
-                      : Icons.library_add_outlined,
-                ),
-                label: Text(
-                  entry != null
-                      ? LibraryStatus.fromWire(entry.status).label
-                      : 'Add to library',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ),
-            if (action != null) ...[
-              const SizedBox(width: Spacing.xs),
-              Flexible(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 240),
-                  child: FilledButton(
-                    onPressed: () => onRead(action.url),
-                    child: Text(
-                      action.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
+  State<_ComicNameDialog> createState() => _ComicNameDialogState();
+}
+
+class _ComicNameDialogState extends State<_ComicNameDialog> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initial,
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      icon: const Icon(Icons.library_add_outlined),
+      title: const Text('Add this comic to your library'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        textCapitalization: TextCapitalization.words,
+        decoration: const InputDecoration(labelText: 'Comic name'),
+        onSubmitted: (value) => Navigator.pop(context, value),
       ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _controller.text),
+          child: const Text('Next'),
+        ),
+      ],
     );
   }
 }

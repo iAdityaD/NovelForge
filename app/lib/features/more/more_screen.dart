@@ -92,7 +92,7 @@ class MoreScreen extends ConsumerWidget {
                 row(
                   Icons.public_rounded,
                   'Browser',
-                  'Search engine, auto reader mode, clearing data',
+                  'Search engine, recently read, clearing data',
                   AppRoutes.browserSettings,
                   tint: IconTint.secondary,
                 ),

@@ -50,7 +50,7 @@ class AboutScreen extends StatelessWidget {
                   leading: Icon(Icons.check_circle_outline_rounded),
                   title: Text('Works here'),
                   subtitle: Text(
-                    'Library, Updates, History, settings, and sites that '
+                    'Library, Updates, settings, and sites that '
                     'allow being shown inside another page.',
                   ),
                 ),
@@ -58,7 +58,7 @@ class AboutScreen extends StatelessWidget {
                   leading: Icon(Icons.phone_android_rounded),
                   title: Text('Needs the Android app'),
                   subtitle: Text(
-                    'The ad-blocker, reader mode, fetching chapter lists '
+                    'The ad-blocker, reading progress, fetching chapter lists '
                     'and most sites. Browsers stop one site from reading '
                     'or blocking another, so these need the app\'s own '
                     'browser.',

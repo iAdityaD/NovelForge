@@ -187,7 +187,10 @@ void main() {
       );
     await letDatabaseFinish();
 
-    await tester.tap(find.text('Add to library'));
+    await tester.tap(find.byTooltip('Add to library'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
     await letDatabaseFinish();
     await tester.tap(find.text('Add to Reading'));
     await letDatabaseFinish();

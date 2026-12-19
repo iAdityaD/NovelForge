@@ -39,12 +39,9 @@ class _TitleScreenState extends ConsumerState<TitleScreen> {
   _ChapterFilter _filter = _ChapterFilter.all;
   bool _oldestFirst = false;
 
-  /// Opens [url] in Browse; with [openReader], the reader opens as soon
-  /// as the engine finds the chapter's pages.
-  void _open(String url, {bool openReader = false}) {
-    ref
-        .read(openUrlRequestsProvider.notifier)
-        .post(OpenUrlRequest(url, openReader: openReader));
+  /// Opens [url] in Browse.
+  void _open(String url) {
+    ref.read(openUrlRequestsProvider.notifier).post(OpenUrlRequest(url));
     context.go(AppRoutes.browse);
   }
 
@@ -142,9 +139,7 @@ class _TitleScreenState extends ConsumerState<TitleScreen> {
       target: target,
       chapterCount: chapters.length,
       readCount: readCount,
-      onContinue: target == null
-          ? null
-          : () => _open(target.url, openReader: target.url != title.titleUrl),
+      onContinue: target == null ? null : () => _open(target.url),
       onFetchAll: () => _fetchAllChapters(title),
       onMigrate: () => context.push(AppRoutes.migrate(title.id)),
       onWebsite: title.titleUrl == null ? null : () => _open(title.titleUrl!),
@@ -228,7 +223,7 @@ class _TitleScreenState extends ConsumerState<TitleScreen> {
               state: states[chapter.url] ?? ChapterState.unread,
               progress: progress[chapter.url],
               isNew: newUrls.contains(chapter.url),
-              onTap: () => _open(chapter.url, openReader: true),
+              onTap: () => _open(chapter.url),
             );
           },
         ),

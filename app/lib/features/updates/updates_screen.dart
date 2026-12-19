@@ -23,15 +23,8 @@ import '../../ui/theme/tokens.dart';
 class UpdatesScreen extends ConsumerWidget {
   const UpdatesScreen({super.key});
 
-  void _open(
-    BuildContext context,
-    WidgetRef ref,
-    String url, {
-    bool openReader = false,
-  }) {
-    ref
-        .read(openUrlRequestsProvider.notifier)
-        .post(OpenUrlRequest(url, openReader: openReader));
+  void _open(BuildContext context, WidgetRef ref, String url) {
+    ref.read(openUrlRequestsProvider.notifier).post(OpenUrlRequest(url));
     context.go(AppRoutes.browse);
   }
 
@@ -110,12 +103,8 @@ class UpdatesScreen extends ConsumerWidget {
                           itemBuilder: (context, index) => _UpdateRow(
                             update: group[index],
                             now: now,
-                            onTap: () => _open(
-                              context,
-                              ref,
-                              group[index].chapter.url,
-                              openReader: true,
-                            ),
+                            onTap: () =>
+                                _open(context, ref, group[index].chapter.url),
                             onTitleTap: () => context.go(
                               AppRoutes.title(group[index].title.id),
                             ),

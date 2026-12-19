@@ -7,7 +7,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/navigation/routes.dart';
 import '../../core/url/search_engine.dart';
 import '../../data/repositories/browser_settings_repository.dart';
-import '../../data/repositories/history_repository.dart';
 import '../../data/repositories/reading_progress_repository.dart';
 import '../../ui/components/grouped_card.dart';
 import '../../ui/components/section_header.dart';
@@ -25,7 +24,6 @@ class BrowserSettingsScreen extends ConsumerWidget {
     final settings = ref.read(browserSettingsRepositoryProvider);
     final engine =
         ref.watch(searchEngineProvider).value ?? SearchEngine.duckDuckGo;
-    final autoReader = ref.watch(autoReaderProvider).value ?? true;
     final recentLimit = ref.watch(recentReadLimitProvider).value ?? 10;
     final adBlock = ref.watch(adBlockProvider).value ?? true;
 
@@ -61,20 +59,6 @@ class BrowserSettingsScreen extends ConsumerWidget {
           const SectionHeader('Reading'),
           GroupedCard(
             children: [
-              SwitchListTile(
-                secondary: const TintedIcon(
-                  Icons.auto_awesome_outlined,
-                  tint: IconTint.tertiary,
-                ),
-                title: const Text('Auto reader mode'),
-                subtitle: const Text(
-                  'Open chapters in the reader when the engine is sure. '
-                  'Sites can override this in the page menu.',
-                ),
-                value: autoReader,
-                onChanged: (value) =>
-                    unawaited(settings.setAutoReader(enabled: value)),
-              ),
               ListTile(
                 leading: const TintedIcon(
                   Icons.history_edu_rounded,
@@ -128,23 +112,6 @@ class BrowserSettingsScreen extends ConsumerWidget {
           const SectionHeader('Clear'),
           GroupedCard(
             children: [
-              ListTile(
-                leading: const TintedIcon(
-                  Icons.history_toggle_off_rounded,
-                  tint: IconTint.neutral,
-                ),
-                title: const Text('Clear browsing history'),
-                onTap: () async {
-                  final repository = ref.read(historyRepositoryProvider);
-                  final cleared = await repository.clear();
-                  if (!context.mounted || cleared.isEmpty) return;
-                  showUndoSnackBar(
-                    context,
-                    message: 'Browsing history cleared',
-                    onUndo: () => unawaited(repository.restore(cleared)),
-                  );
-                },
-              ),
               ListTile(
                 leading: const TintedIcon(
                   Icons.auto_stories_outlined,

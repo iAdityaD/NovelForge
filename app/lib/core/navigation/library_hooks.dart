@@ -4,9 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../library/library_draft.dart';
 import '../library/library_status.dart';
 
-/// Opens [url] in the browser; with [openReader], the reader opens as soon
-/// as the engine finds the chapter's pages.
-typedef OpenLibraryUrl = void Function(String url, {bool openReader});
+/// Opens [url] in the browser.
+typedef OpenLibraryUrl = void Function(String url);
 
 /// The library's widgets for other features (the home page shows shelves,
 /// the browser opens title sheets) without features importing each other
