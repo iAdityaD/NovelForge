@@ -202,7 +202,7 @@ Sunny gave up on Firebase Hosting and asked for an APK built on every merge. The
 Sunny asked for a look at 14 reader and downloader projects (Mihon forks, Suwayomi, Aidoku, Suwatte, manga-downloader and others) to find what the idea lacks. The full write-up is the "NovelForge rethink" doc in the project thread. The finding: none of them guesses what a page is from its images, and none reads only the chapter links drawn on screen. They match the page against known layouts (manga-downloader reaches 606 sites with 53 selector layouts tried in order plus ~50 handlers), and they read the complete list from where the site keeps it (Madara's `ajax/chapters`, WeebCentral's `/full-chapter-list`, `?page=N`).
 
 - **Engine:** a series layout bank with a generic run-of-links fallback (ENGINE.md §6.2). It replaces image-based guessing for home pages and is not wired into the bridge yet.
-- **Full-list requests** would relax D26 ("no hidden API calls"): the request is the one the site's own list script or "show all" button makes, from the series page's own tab and origin, with no login, paywall or bot-check bypass (rule 11). This waits for Sunny's choice before the app makes such requests.
+- **Full-list requests replace D26** ("no hidden API calls"): Sunny said the project has no such rule (2026-12-19). The request is the one the site's own list script or "show all" button makes, from the series page's own tab and origin.
 - **Licences:** manga-downloader is AGPL and Aidoku, Suwatte, OpenManga and copymanga are GPL, so only facts (class names, list addresses) are taken, never code.
 - **Optional later:** a link to a Suwayomi server on Sunny's PC, which runs the ~1,000 keiyoushi parsers, as Aidoku does with its built-in Suwayomi source.
 

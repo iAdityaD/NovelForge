@@ -1,7 +1,7 @@
 /**
  * Series pages (ENGINE.md §6.2): the layout bank first, then the generic
  * run-of-links detector. Not wired into the bridge yet; the app side
- * follows once the full-list requests are agreed (DECISIONS D35).
+ * follows (DECISIONS D36).
  */
 
 import { SERIES_LAYOUTS } from './bank';
