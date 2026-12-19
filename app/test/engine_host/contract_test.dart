@@ -149,4 +149,18 @@ void main() {
     title['pager'] = {'count': 3, 'current': 4};
     expect(parseEngineMessage(raw, expectedNonce: nonce), isNull);
   });
+
+  test('text chapter sample carries reader-mode text (v9)', () {
+    final parsed = parseEngineMessage(
+      load('text_analyzed.json'),
+      expectedNonce: nonce,
+    );
+    final analysis = (parsed! as PageAnalyzed).analysis;
+    expect(analysis.kind, PageKind.chapterText);
+    final text = analysis.text!;
+    expect(text.html, startsWith('<p>Paragraph 1.'));
+    expect(text.paragraphs, 24);
+    expect(text.next, endsWith('chapter-41'));
+    expect(text.prev, endsWith('chapter-39'));
+  });
 }

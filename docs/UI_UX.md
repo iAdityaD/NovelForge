@@ -28,9 +28,10 @@ Library
     newest or oldest first, new chapters marked) · ⋮ Edit, Remove
     └── Migrate: how it works · search the web · your sites
 Updates
-├── Summary (new chapters, tracked series, Check now → tracked series sheet)
+├── Summary (new chapters, tracked series, last check; Check now reads every tracked
+│   series page one by one with progress and Stop; on the web it opens the tracked series sheet)
 ├── New chapters grouped by day; tap reads, cover opens the title
-└── ⚙ → Update settings
+└── ⚙ → Update settings (check on start, how often, skip finished series)
 Browse — the browser below
 History — Reading · Browsing
 More
@@ -117,7 +118,7 @@ The site icons on shortcuts are the favicons the WebView already loaded while br
 - Next/previous load in the tab itself; the reader shows "Loading chapter…" until the engine finds the new chapter's pages (25 s, then "Open page"). A redirect the user did not ask for never replaces the chapter.
 - End of chapter: card with *Next chapter* (primary), *Previous*, *Back to page*.
 - Errors per page: placeholder with Retry and "Open original page".
-- Text chapters keep the chapter sheet for now; the reader shows image chapters.
+- Text chapters open in **reader mode** (D33) instead: the chapter text in one centered column, drawn natively from the engine's sanitized HTML. The top bar shows the chapter and "N min read" and slides away while scrolling down; a thin progress line follows the scroll. The end has *Previous* and *Next chapter*. The **reader mode settings sheet** has theme (app, paper, sepia, night, black), font, text size, line height, width (narrow, medium, wide) and justify; changes apply live and hold for every site. Text can be selected and copied. A chapter too long for the bridge says so and points back to the page.
 
 ### Recently read (home)
 - Only series: chapters opened in the reader, or chapter pages of a named series the engine is sure about (opened in a normal tab). Plain pages, home pages and listings are only in History (the History button on the section header). Up to the limit set in the page menu (5, 10, 20 or 50; default 10), one row per title: site icon, title, "Chapter · page N of M · time ago", a thin progress bar and a play icon. Tapping loads the chapter and opens the reader as soon as its pages are found. "Clear recently read" in the page menu, with Undo. Private tabs record nothing.

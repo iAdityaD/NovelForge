@@ -9,6 +9,7 @@ import 'package:novelforge/data/recipes/recipe_file.dart';
 import 'package:novelforge/data/repositories/recipe_source_repository.dart';
 import 'package:novelforge/engine_host/adblock/filter_download.dart';
 import 'package:novelforge/engine_host/bridge/engine_models.dart';
+import 'package:novelforge/engine_host/library_update_checker.dart';
 import 'package:novelforge/engine_host/page_analyzer.dart';
 import 'package:novelforge/features/browser/state/web_views_enabled.dart';
 
@@ -52,6 +53,8 @@ List<Override> testOverrides({
             throw const FilterDownloadException('No network in tests'),
   ),
   pageAnalyzerProvider.overrideWithValue(pageAnalyzer ?? FakePageAnalyzer()),
+  // No automatic update check on start; tests run checks themselves.
+  startupUpdateCheckProvider.overrideWith((ref) async {}),
 ];
 
 /// Off-screen page loads answered from a map; unknown pages give nothing.

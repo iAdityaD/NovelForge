@@ -31,4 +31,7 @@ abstract final class AppRoutes {
 
   /// Full-screen reader; pass a ReaderRequest as the route's extra.
   static const reader = '/reader';
+
+  /// Reader mode for text chapters; pass a ReaderRequest as the extra.
+  static const textReader = '/reader/text';
 }

@@ -5,7 +5,7 @@
  * mirror in app/lib/engine_host/bridge/ and bump PROTOCOL_VERSION in both.
  */
 
-export const PROTOCOL_VERSION = 8;
+export const PROTOCOL_VERSION = 9;
 
 /** Name of the flutter_inappwebview JavaScript handler the engine posts to. */
 export const HANDLER_NAME = 'nf';
@@ -27,6 +27,8 @@ export const LIMITS = {
   maxTitleTags: 20,
   maxTagLength: 40,
   maxSelectorLength: 512,
+  /** v9: sanitized chapter text for reader mode, in characters. */
+  maxTextHtmlLength: 600_000,
 } as const;
 
 export type MessageType =
@@ -225,6 +227,22 @@ export interface WireTitle {
   readonly pager?: { readonly count: number; readonly current: number };
 }
 
+/**
+ * v9: a text chapter, sanitized to p, h1-h4, em, strong, br, img,
+ * blockquote and hr. `html` is left out (and `tooLong` set) above
+ * LIMITS.maxTextHtmlLength rather than cut mid-tag.
+ */
+export interface WireText {
+  readonly html?: string;
+  readonly tooLong?: true;
+  readonly paragraphs: number;
+  readonly titleName?: string;
+  readonly chapterLabel?: string;
+  readonly chapterNumber?: number;
+  readonly next?: string;
+  readonly prev?: string;
+}
+
 export interface PageAnalyzedPayload {
   readonly url: string;
   /** Increases with every analysis message on this page. */
@@ -234,6 +252,8 @@ export interface PageAnalyzedPayload {
   readonly signals: readonly string[];
   readonly extraction?: WireExtraction;
   readonly textParagraphs?: number;
+  /** v9: a text chapter for reader mode (only when kind is chapter_text). */
+  readonly text?: WireText;
   readonly title?: WireTitle;
   /** v5: the site rule matched ('applied') or no longer does ('stale'). */
   readonly rule?: 'applied' | 'stale';
