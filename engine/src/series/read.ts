@@ -8,6 +8,7 @@
 import { parseChapterNumber, parseChapterNumberFromUrl } from '../extract/meta/chapter_number';
 import { hostOf, siteOf, toAbsoluteUrl, withoutHash } from '../util/url';
 import {
+  fillSeriesPath,
   matchesSelector,
   queryAll,
   queryFirst,
@@ -43,6 +44,28 @@ function textWithout(element: Element, noise: string | undefined): string {
   const copy = element.cloneNode(true) as Element;
   for (const child of queryAll(copy, noise)) child.remove();
   return cleanText(copy.textContent);
+}
+
+/** [url] is one of the series' own chapters, for layouts that say where those live. */
+export function isOwnChapter(layout: SeriesLayout, url: string, seriesUrl: string): boolean {
+  if (layout.chapterPath === undefined) return true;
+  const prefix = fillSeriesPath(layout.chapterPath, seriesUrl);
+  return prefix !== null && new URL(url).pathname.startsWith(prefix);
+}
+
+function isSkipped(layout: SeriesLayout, row: Element): boolean {
+  if (layout.skip === undefined) return false;
+  const pattern = safePattern(layout.skip.pattern);
+  return pattern !== null && queryAll(row, layout.skip.selector).some((element) => pattern.test(element.textContent ?? ''));
+}
+
+function onHomePath(layout: SeriesLayout, pageUrl: string): boolean {
+  if (layout.homePath === undefined) return true;
+  try {
+    return safePattern(layout.homePath)?.test(new URL(pageUrl).pathname) ?? false;
+  } catch {
+    return false;
+  }
 }
 
 function hostAllowed(layout: SeriesLayout, url: string): boolean {
@@ -92,16 +115,17 @@ export function readRows(
   const seen = new Set<string>();
   const chapters: SeriesChapter[] = [];
   for (const row of queryAll(root, rowsSelector)) {
-    const anchor = layout.link !== undefined ? queryFirst(row, layout.link) : row.matches('a') ? row : row.querySelector('a[href]');
+    if (isSkipped(layout, row)) continue;
+    const anchor = row.matches('a[href]') ? row : queryFirst(row, layout.link ?? 'a[href]');
     const href = anchor?.getAttribute('href');
     if (!href) continue;
     const absolute = toAbsoluteUrl(href, baseUrl);
     if (absolute === null || !/^https?:/.test(absolute)) continue;
     const url = withoutHash(absolute);
-    if (siteOf(url) !== site || seen.has(url)) continue;
+    if (siteOf(url) !== site || seen.has(url) || !isOwnChapter(layout, url, baseUrl)) continue;
     seen.add(url);
     const labelElement = layout.label !== undefined ? queryFirst(row, layout.label) : null;
-    const label = cleanText(labelElement?.textContent ?? anchor?.textContent ?? row.textContent).slice(0, 200);
+    const label = textWithout(labelElement ?? anchor ?? row, layout.labelNoise).slice(0, 200);
     const locked =
       layout.locked !== undefined && (matchesSelector(row, layout.locked) || queryFirst(row, layout.locked) !== null);
     chapters.push({ url, label, number: numberFrom(layout, row, url, label), locked });
@@ -115,20 +139,22 @@ function needsFetch(spec: FullListSpec): boolean {
 
 /** What [layout] reads on [document], or null when it does not fit the page. */
 export function readWithLayout(document: Document, layout: SeriesLayout, pageUrl: string): SeriesListing | null {
-  if (!layoutApplies(document, layout, pageUrl)) return null;
+  if (!layoutApplies(document, layout, pageUrl) || !onHomePath(layout, pageUrl)) return null;
   const titleElement = queryFirst(document, layout.title);
   const title = titleElement === null ? '' : textWithout(titleElement, layout.titleNoise).slice(0, 200);
   if (title === '') return null;
   const chapters = readRows(document, layout, pageUrl);
   const fetchable = layout.fullList.some(needsFetch);
   // A list that loads after the page (Madara's empty holder) still fits,
-  // but only for layouts that name the theme with detect marks.
-  if (chapters.length === 0 && !(fetchable && layout.detect !== undefined)) return null;
+  // but only for layouts that name the theme or the home page's address.
+  const sure = layout.detect !== undefined || layout.homePath !== undefined;
+  if (chapters.length === 0 && !(fetchable && sure)) return null;
   const coverElement = queryFirst(document, layout.cover);
   const coverRaw =
     coverElement?.getAttribute('data-src') ??
     coverElement?.getAttribute('data-lazy-src') ??
     coverElement?.getAttribute('src') ??
+    coverElement?.getAttribute('content') ??
     null;
   const cover = coverRaw ? toAbsoluteUrl(coverRaw, pageUrl) : null;
   return { layoutId: layout.id, title, cover, chapters, partial: fetchable };

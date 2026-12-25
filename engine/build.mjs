@@ -31,6 +31,18 @@ await build({
   define: { __ENGINE_VERSION__: JSON.stringify(pkg.version) },
   logLevel: 'warning',
 });
+// Series layouts for the web simulation (scripts/browse.mjs, never shipped).
+await build({
+  entryPoints: ['src/sim_entry.ts'],
+  outfile: 'dist/engine.sim.js',
+  bundle: true,
+  format: 'iife',
+  minify: true,
+  target: ['chrome80'],
+  legalComments: 'none',
+  logLevel: 'warning',
+});
+
 const analyzerSize = (await stat('dist/engine.test.js')).size;
 console.log(`analyzer (test bundle): ${analyzerSize} bytes`);
 if (analyzerSize > MAX_BUNDLE_BYTES) {

@@ -50,6 +50,7 @@ cd engine && npm ci && npm test          # unit tests
 cd engine && npm run typecheck           # tsc --noEmit
 cd engine && npm run e2e                 # build + Playwright fixture tests
                                          # (PLAYWRIGHT_CHROMIUM_PATH=... to use a preinstalled Chromium)
+cd engine && npm run browse -- <url>...  # web simulation: series layouts on live comic pages
 cd engine && npm run build               # → dist/engine.js (+ dist/engine.test.js for e2e)
 python3 engine/scripts/generate_synthetic_fixtures.py   # rewrite synthetic fixtures
 ./scripts/sync_engine.sh [--build]       # copy bundle into app/assets/engine/
