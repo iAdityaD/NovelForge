@@ -206,3 +206,13 @@ Sunny asked for a look at 14 reader and downloader projects (Mihon forks, Suwayo
 - **Licences:** manga-downloader is AGPL and Aidoku, Suwatte, OpenManga and copymanga are GPL, so only facts (class names, list addresses) are taken, never code.
 - **Optional later:** a link to a Suwayomi server on Sunny's PC, which runs the ~1,000 keiyoushi parsers, as Aidoku does with its built-in Suwayomi source.
 
+## D37 — Site recipes from open-source readers, checked in a web simulation (2026-12-25)
+
+Sunny asked for recipes for the manga sites, built by running the app on the web and browsing them.
+
+- **Where the recipes come from:** the page markup and list addresses that the open-source keiyoushi extensions (Apache-2.0) use, read on 2026-12-25. Only facts are taken (class names, addresses, field names), no code.
+- **The simulation is a real browser with the engine in it** (`npm run browse`), not the Flutter web build: a web page cannot read another site (D32), but Chromium with the engine injected is what the Android WebView does.
+- **Two kinds of proof, kept apart.** Every layout has a made-up page it must read, in happy-dom and in Chromium. That proves the recipe is consistent with its source, not that the live site still looks that way. A recipe counts as checked only after a visit to the live site, recorded in `docs/SITE_RECIPES.md`.
+- **JSON lists stay on the series page's own origin**, like the other list requests (D36). Sites whose list comes from another host (MangaDex) are not covered yet.
+- **No way around bot checks** (rule 11): the simulation reports a site that shows one, and stops there.
+- The bank names sites so the engine can recognize them. The app still doesn't suggest or list sites (D15).

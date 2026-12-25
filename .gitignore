@@ -35,3 +35,4 @@ engine/coverage/
 # Web database runtime, fetched by scripts/fetch_web_assets.sh
 app/web/sqlite3.wasm
 app/web/drift_worker.js
+engine/browse-results/

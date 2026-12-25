@@ -7,8 +7,10 @@
  * another site.
  */
 
-import { readValue, safePattern, type FullListSpec, type SeriesLayout } from './layout';
-import { readRows, type SeriesChapter } from './read';
+import { parseChapterNumber, parseChapterNumberFromUrl } from '../extract/meta/chapter_number';
+import { siteOf, toAbsoluteUrl } from '../util/url';
+import { fillSeriesPath, readValue, safePattern, type FullListSpec, type JsonListSpec, type SeriesLayout } from './layout';
+import { isOwnChapter, readRows, type SeriesChapter } from './read';
 
 /** Most pages a paged list is walked for. */
 export const MAX_LIST_PAGES = 100;
@@ -25,21 +27,66 @@ export interface ListRequest {
 export type ListPlan =
   | { readonly kind: 'visible' }
   | { readonly kind: 'request'; readonly request: ListRequest }
-  | { readonly kind: 'paged'; readonly param: string; readonly firstPage: ListRequest };
+  | { readonly kind: 'paged'; readonly param: string; readonly firstPage: ListRequest }
+  /** Walk with [jsonRequest] from page 1 when [paged], read each reply with [readJsonReply]. */
+  | { readonly kind: 'json'; readonly spec: JsonListSpec; readonly paged: boolean; readonly request: ListRequest };
 
-function seriesPathOf(url: URL): string {
-  return url.pathname.replace(/\/+$/, '');
+/** [template] with the series path and the groups of [from] filled in, or null when [from] does not match. */
+function fillTemplate(template: string, from: string | undefined, seriesUrl: string): string | null {
+  const filled = fillSeriesPath(template, seriesUrl);
+  if (filled === null || from === undefined) return filled;
+  const match = safePattern(from)?.exec(new URL(seriesUrl).pathname);
+  return match ? filled.replace(/\$(\d)/g, (_, index: string) => match[Number(index)] ?? '') : null;
+}
+
+/** The request for page [page] of a JSON list, or null when it cannot be built or leaves the site. */
+export function jsonRequest(spec: JsonListSpec, seriesUrl: string, page: number): ListRequest | null {
+  const path = fillTemplate(spec.path, spec.from, seriesUrl);
+  const url = path === null ? null : toAbsoluteUrl(path.replaceAll('{page}', String(page)), seriesUrl);
+  if (url === null || new URL(url).origin !== new URL(seriesUrl).origin) return null;
+  return { url, method: 'GET', ...(spec.path.includes('{page}') ? { page } : {}) };
+}
+
+function field(value: unknown, key: string): unknown {
+  return typeof value === 'object' && value !== null && Object.hasOwn(value, key)
+    ? (value as Record<string, unknown>)[key]
+    : undefined;
+}
+
+function textField(item: unknown, key: string): string | null {
+  const value = field(item, key);
+  return typeof value === 'string' || typeof value === 'number' ? String(value) : null;
+}
+
+/** The chapters in a JSON list reply. Items without an address on this site are dropped. */
+export function readJsonReply(reply: unknown, layout: SeriesLayout, spec: JsonListSpec, seriesUrl: string): SeriesChapter[] {
+  const items = spec.items.split('.').reduce(field, reply);
+  const template = fillTemplate(spec.chapterUrl, spec.from, seriesUrl);
+  if (!Array.isArray(items) || template === null) return [];
+  const chapters = new Map<string, SeriesChapter>();
+  for (const item of items as unknown[]) {
+    let complete = true;
+    const path = template.replace(/\{:(\w+)\}/g, (_, key: string) => {
+      const value = textField(item, key);
+      if (value === null || value === '') complete = false;
+      return value ?? '';
+    });
+    const url = complete ? toAbsoluteUrl(path, seriesUrl) : null;
+    if (url === null || !/^https?:/.test(url) || siteOf(url) !== siteOf(seriesUrl) || chapters.has(url)) continue;
+    if (!isOwnChapter(layout, url, seriesUrl)) continue;
+    const rawNumber = spec.number === undefined ? null : textField(item, spec.number);
+    const number = rawNumber === null || rawNumber.trim() === '' ? Number.NaN : Number(rawNumber);
+    const name = (textField(item, spec.label) ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    const known = Number.isFinite(number) ? number : (parseChapterNumber(name) ?? parseChapterNumberFromUrl(url));
+    chapters.set(url, { url, label: name || (known === null ? '' : `Chapter ${known}`), number: known, locked: false });
+  }
+  return [...chapters.values()];
 }
 
 /** The request one `request` spec makes, or null when it cannot be built here. */
 function requestFor(spec: Extract<FullListSpec, { kind: 'request' }>, document: Document, series: URL): ListRequest | null {
-  const seriesPath = seriesPathOf(series);
-  let path = spec.path.replaceAll('{path}', seriesPath);
-  if (spec.from !== undefined) {
-    const match = safePattern(spec.from)?.exec(series.pathname);
-    if (!match) return null;
-    path = path.replace(/\$(\d)/g, (_, index: string) => match[Number(index)] ?? '');
-  }
+  const path = fillTemplate(spec.path, spec.from, series.href);
+  if (path === null) return null;
   let body = spec.body;
   if (body !== undefined && body.includes('{id}')) {
     const id = readValue(document, spec.idFrom);
@@ -88,6 +135,9 @@ export function planFullList(layout: SeriesLayout, document: Document, seriesUrl
       if (second !== null && /^[\w-]{1,20}$/.test(spec.param)) {
         plans.push({ kind: 'paged', param: spec.param, firstPage: second });
       }
+    } else if (spec.kind === 'json') {
+      const request = jsonRequest(spec, seriesUrl, 1);
+      if (request !== null) plans.push({ kind: 'json', spec, paged: request.page !== undefined, request });
     } else {
       const request = requestFor(spec, document, series);
       if (request !== null) plans.push({ kind: 'request', request });

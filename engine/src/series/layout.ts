@@ -42,7 +42,28 @@ export type FullListSpec =
       readonly from?: string;
       readonly body?: string;
       readonly idFrom?: readonly ValueSource[];
-    };
+    }
+  | JsonListSpec;
+
+/**
+ * The site's own script loads the list as JSON. [path] is a template like
+ * the one of `request` (`{path}`, `{slug}`, `$1`...); with `{page}` in it,
+ * pages are asked for from 1 until one adds nothing. The rest says where
+ * things are in the reply.
+ */
+export interface JsonListSpec {
+  readonly kind: 'json';
+  readonly path: string;
+  readonly from?: string;
+  /** Dotted keys to the array of chapters, like "data.chapters". */
+  readonly items: string;
+  /** Address of one chapter: the same templates plus `{:key}` for a field of the item. */
+  readonly chapterUrl: string;
+  /** Field with the chapter's name. */
+  readonly label: string;
+  /** Field with the chapter's number. */
+  readonly number?: string;
+}
 
 export interface SeriesLayout {
   /** Short id shown in signals, like "madara". */
@@ -51,6 +72,8 @@ export interface SeriesLayout {
   readonly detect?: readonly string[];
   /** Only for these hosts (and their subdomains). */
   readonly hosts?: readonly string[];
+  /** A pattern the path of a comic's home page matches; other pages are left alone. */
+  readonly homePath?: string;
   /** The series name. */
   readonly title: string;
   /** Elements inside the title to leave out, like a "HOT" badge. */
@@ -62,6 +85,15 @@ export interface SeriesLayout {
   readonly link?: string;
   /** The label inside a row; the row's text otherwise. */
   readonly label?: string;
+  /** Elements inside the label to leave out, like a date. */
+  readonly labelNoise?: string;
+  /**
+   * What the path of this comic's own chapters starts with (`{path}`,
+   * `{slug}`), so links to other comics' chapters on the page are dropped.
+   */
+  readonly chapterPath?: string;
+  /** Rows to leave out: [selector] inside the row has text matching [pattern], like "Upcoming". */
+  readonly skip?: { readonly selector: string; readonly pattern: string };
   /** An attribute of the row that holds the chapter number, like data-num. */
   readonly numberAttribute?: string;
   /** A pattern on the chapter URL whose first group is the number; a second group is the decimal part. */
@@ -76,6 +108,16 @@ export interface SeriesLayout {
   readonly replyRows?: string;
   /** Tried in order; the first that gives chapters wins. */
   readonly fullList: readonly FullListSpec[];
+}
+
+/** Fills `{path}` (the series path, no trailing slash) and `{slug}` (its last part) in [template]. */
+export function fillSeriesPath(template: string, seriesUrl: string): string | null {
+  try {
+    const path = new URL(seriesUrl).pathname.replace(/\/+$/, '');
+    return template.replaceAll('{path}', path).replaceAll('{slug}', path.slice(path.lastIndexOf('/') + 1));
+  } catch {
+    return null;
+  }
 }
 
 /** A selector that is safe to run, or undefined. */

@@ -32,8 +32,17 @@ export function findSeries(
 }
 
 export { SERIES_LAYOUTS } from './bank';
-export { mergeChapters, pagedRequest, pagedWalkDone, planFullList, readFullListReply } from './full_list';
+export {
+  jsonRequest,
+  mergeChapters,
+  pagedRequest,
+  pagedWalkDone,
+  planFullList,
+  readFullListReply,
+  readJsonReply,
+} from './full_list';
+export { fetchFullList, type FullListResult, type ListFetcher } from './walk';
 export type { ListPlan, ListRequest } from './full_list';
-export type { FullListSpec, SeriesLayout } from './layout';
+export type { FullListSpec, JsonListSpec, SeriesLayout } from './layout';
 export { seriesUrlFor } from './read';
 export type { SeriesChapter, SeriesListing } from './read';
