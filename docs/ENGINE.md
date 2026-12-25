@@ -174,6 +174,14 @@ When the page is classified `title_details`, the engine adds `title` (protocol v
 - **Tags** (v4): same-site links to one genre or tag listing (`/genres/action`, `/manga-genre/x/`, `?genre=drama`), outside menus, sidebars, headers and footers; at most 20, else none (a genre directory, not this series).
 Fixtures: `title-details`, `title-details-sidebar`.
 
+### 6.2 Series layouts and the full chapter list (D36)
+`src/series/` reads a comic's home page the way downloaders that reach hundreds of sites do: by trying known layouts in order, not by guessing from images. It is pure and tested (`tests/unit/series.test.ts`) and not wired into the bridge yet.
+- **Layout** (`layout.ts`): data only. Title (+ noise to strip), cover, chapter rows, link and label inside a row, number from an attribute or a URL pattern, locked rows, how to reach the series page from a chapter (a link or a path pattern), optional host list and detect marks, and `fullList`: how to get the complete list.
+- **Matching** (`read.ts`): the first layout that applies (host, detect marks) and finds a title and at least one same-site chapter row wins. A themed layout with a list that loads after the page (Madara's empty holder) fits with zero rows and reports `partial`.
+- **Full list** (`full_list.ts`): split like small reader plugins. `planFullList` says which request to make: `visible`, `paged` (`?page=2, 3...` until a page adds nothing, ≤ 100 pages) or `request` (a path template such as `{path}/ajax/chapters/` or `$1/full-chapter-list`, with an optional form body and an id read from the page). The app makes the request from the series page's own tab; `readFullListReply` parses the reply and `mergeChapters` merges by URL. Requests to another origin, ids that are not plain tokens and invalid patterns are dropped.
+- **Generic fallback** (`generic.ts`): the longest run of same-site links that share one path pattern with the numbers taken out and carry at least three distinct chapter numbers. A sidebar of other comics has a different slug per link, so it never wins; a chapter page (whose own path is in the run) is not a home page. A page with no run is not a comic home page, however many images it has.
+- **Bank** (`bank.ts`): WeebCentral, Madara, MangaThemesia. Site layouts go before the themes they resemble. Layouts for Sunny's sites are added from *Save page for testing* captures.
+
 ## 7. Site rules (user-assisted)
 
 When heuristics fail or are uncertain, the user opens **Fix this page**:
